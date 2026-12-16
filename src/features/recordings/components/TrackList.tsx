@@ -1,4 +1,5 @@
 import { Volume1, VolumeX } from "lucide-react";
+import { useMemo } from "react";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { Waveform } from "@/components/ui/Waveform";
 import { audioSourceLabels } from "@/lib/audio-source-labels";
@@ -25,6 +26,14 @@ type TrackListProps = {
 };
 
 export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProps) {
+  const levels = useMemo(
+    () => ({
+      microphone: halve(waveforms?.microphone ?? []),
+      system: halve(waveforms?.system ?? []),
+    }),
+    [waveforms],
+  );
+
   return (
     <section
       aria-labelledby="tracks-title"
@@ -61,7 +70,7 @@ export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProp
               </span>
             </div>
             <Waveform
-              levels={halve(waveforms?.[kind] ?? [])}
+              levels={levels[kind]}
               strokeWidth={2}
               className={cn(
                 "h-7 min-w-20 flex-1",

@@ -83,3 +83,32 @@
     background-clip: content-box;
   }
 }
+
+/* `--fill` goes from 0 to 1. The knob touches both ends of the track. */
+@utility slider {
+  --knob: 14px;
+  appearance: none;
+  height: var(--knob);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--color-primary), var(--color-primary)) left center /
+      calc(var(--knob) / 2 + (100% - var(--knob)) * var(--fill)) 4px no-repeat,
+    linear-gradient(var(--color-meter-off), var(--color-meter-off)) center / 100% 4px no-repeat;
+
+  &::-webkit-slider-runnable-track {
+    appearance: none;
+    height: var(--knob);
+    background: transparent;
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--knob);
+    height: var(--knob);
+    border: none;
+    border-radius: 50%;
+    background: var(--color-primary);
+  }
+  &:disabled {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+}

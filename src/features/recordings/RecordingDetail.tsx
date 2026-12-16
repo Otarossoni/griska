@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Waveform } from "@/components/ui/Waveform";
@@ -34,10 +34,10 @@ export function RecordingDetail({
   const badge = recordingBadge(recording);
   const player = usePlayer(id, onError);
   const waveforms = useWaveforms(id);
-  const tracks = Object.values(waveforms ?? {});
-  const mixedLevels =
-    tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0))) ??
-    recording.waveform;
+  const mixedLevels = useMemo(() => {
+    const tracks = Object.values(waveforms ?? {});
+    return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
+  }, [waveforms]);
 
   async function openFolder() {
     try {
@@ -126,7 +126,7 @@ export function RecordingDetail({
       {state !== "failed" && (
         <Player
           player={player}
-          levels={mixedLevels}
+          levels={mixedLevels ?? recording.waveform}
           durationSeconds={recording.durationSeconds}
           isLocked={isRecording}
         />

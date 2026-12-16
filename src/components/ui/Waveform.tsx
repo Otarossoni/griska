@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 type WaveformProps = {
   /** Normalized amplitudes, from 0 to 1. */
   levels: number[];
@@ -22,8 +24,15 @@ function buildPath(levels: number[]): string {
     .join("");
 }
 
-/** Static waveform. Stretches to its box and takes the current text color. */
-export function Waveform({ levels, strokeWidth = 3, className }: WaveformProps) {
+/**
+ * Static waveform. Stretches to its box and takes the current text color. Only drawn again
+ * when its levels change, because the player updates the screen many times per second.
+ */
+export const Waveform = memo(function Waveform({
+  levels,
+  strokeWidth = 3,
+  className,
+}: WaveformProps) {
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -41,4 +50,4 @@ export function Waveform({ levels, strokeWidth = 3, className }: WaveformProps) 
       />
     </svg>
   );
-}
+});
