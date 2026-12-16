@@ -1,8 +1,11 @@
 mod audio;
 mod json_file;
 mod library;
+mod recorder;
+mod resample;
 mod settings;
 mod storage;
+mod wav;
 
 pub fn run() {
     tauri::Builder::default()
