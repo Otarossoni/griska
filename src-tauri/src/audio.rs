@@ -1,3 +1,7 @@
+use std::sync::Arc;
+#[cfg(any(target_os = "linux", test))]
+use std::sync::{Mutex, PoisonError};
+
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde::Serialize;
 
@@ -58,16 +62,47 @@ fn describe(
         .collect()
 }
 
+/// A value created once and replaced only when it stops working.
+#[cfg(any(target_os = "linux", test))]
+struct Shared<T>(Mutex<Option<Arc<T>>>);
+
+#[cfg(any(target_os = "linux", test))]
+impl<T> Shared<T> {
+    fn get<E>(
+        &self,
+        works: impl FnOnce(&T) -> bool,
+        create: impl FnOnce() -> Result<T, E>,
+    ) -> Result<Arc<T>, E> {
+        let mut shared = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(current) = shared.take() {
+            if works(&current) {
+                return Ok(shared.insert(current).clone());
+            }
+        }
+        let created = Arc::new(create()?);
+        *shared = Some(created.clone());
+        Ok(created)
+    }
+}
+
 /// PipeWire is covered too, through its PulseAudio server. The raw ALSA fallback of
 /// `default_host` is avoided because it lists plugins as if they were devices.
+///
+/// The connection is shared because the PulseAudio client never closes it, even when
+/// dropped. One per call would use up the limit of the server in a few minutes, and then
+/// no program could play or record.
 #[cfg(target_os = "linux")]
-pub fn audio_host() -> Result<cpal::Host, cpal::Error> {
-    cpal::host_from_id(cpal::HostId::PulseAudio)
+pub fn audio_host() -> Result<Arc<cpal::Host>, cpal::Error> {
+    static HOST: Shared<cpal::Host> = Shared(Mutex::new(None));
+    HOST.get(
+        |host| host.devices().is_ok(),
+        || cpal::host_from_id(cpal::HostId::PulseAudio),
+    )
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn audio_host() -> Result<cpal::Host, cpal::Error> {
-    Ok(cpal::default_host())
+pub fn audio_host() -> Result<Arc<cpal::Host>, cpal::Error> {
+    Ok(Arc::new(cpal::default_host()))
 }
 
 fn audio_devices() -> Result<AudioDevices, cpal::Error> {
@@ -95,6 +130,19 @@ mod tests {
             "pulseaudio:alsa_output.usb-headset.analog-stereo.monitor"
         ));
         assert!(!is_monitor("pulseaudio:alsa_input.usb-mic.mono-fallback"));
+    }
+
+    #[test]
+    fn keeps_one_connection_until_it_fails() {
+        let shared = Shared(Mutex::new(None));
+        let get = |works, next: Result<u32, &'static str>| shared.get(|_| works, || next);
+
+        assert_eq!(get(true, Err("no server")), Err("no server"));
+        assert_eq!(get(true, Ok(1)).as_deref(), Ok(&1));
+        assert_eq!(get(true, Ok(2)).as_deref(), Ok(&1));
+        // The audio server restarted.
+        assert_eq!(get(false, Err("no server")), Err("no server"));
+        assert_eq!(get(true, Ok(3)).as_deref(), Ok(&3));
     }
 
     #[test]
