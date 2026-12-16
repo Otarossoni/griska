@@ -1,0 +1,114 @@
+import { Captions, House, Library, Settings, type LucideIcon } from "lucide-react";
+import { Waveform } from "@/components/ui/Waveform";
+import { recordings } from "@/data/recordings";
+import { cn } from "@/lib/cn";
+import { describeReadiness } from "@/lib/describe-readiness";
+import type { Screen } from "@/lib/screens";
+import type { AudioSources } from "@/lib/use-audio-sources";
+import { RecordingStatus } from "./RecordingStatus";
+import { SidebarDevice } from "./SidebarDevice";
+import { SidebarItem } from "./SidebarItem";
+import { StorageIndicator } from "./StorageIndicator";
+
+type NavItem = {
+  label: string;
+  icon: LucideIcon;
+  /** Missing while the section has no screen. */
+  screen?: Screen;
+  badge?: number;
+};
+
+const navItems: NavItem[] = [
+  { label: "Início", icon: House, screen: "home" },
+  { label: "Gravações", icon: Library, screen: "recordings", badge: recordings.length },
+  { label: "Ditado", icon: Captions },
+  { label: "Configurações", icon: Settings },
+];
+
+const RECENT_LIMIT = 4;
+/** More bars than this merge into a blob at the thumbnail size. */
+const THUMBNAIL_BARS = 4;
+
+function SectionLabel({ children }: { children: string }) {
+  return <h2 className="mx-2.5 mt-5.5 mb-2 text-xs text-subtle">{children}</h2>;
+}
+
+type SidebarProps = {
+  isExpanded: boolean;
+  /** Width in pixels while expanded. */
+  width: number;
+  isResizing: boolean;
+  audioSources: AudioSources;
+  screen: Screen;
+  onNavigate: (screen: Screen) => void;
+};
+
+export function Sidebar({
+  isExpanded,
+  width,
+  isResizing,
+  audioSources,
+  screen,
+  onNavigate,
+}: SidebarProps) {
+  return (
+    <aside
+      className={cn(
+        "@container flex shrink-0 flex-col overflow-hidden border-r border-line-subtle",
+        !isExpanded && "w-16",
+        // Animates collapsing only; while dragging, the width must follow the pointer.
+        !isResizing && "transition-[width] duration-200",
+      )}
+      style={isExpanded ? { width } : undefined}
+    >
+      <RecordingStatus isExpanded={isExpanded} readiness={describeReadiness(audioSources)} />
+
+      <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
+        <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
+          {navItems.map(({ label, icon: Icon, screen: target, badge }) => (
+            <SidebarItem
+              key={label}
+              label={label}
+              isExpanded={isExpanded}
+              isActive={target === screen}
+              onClick={target && (() => onNavigate(target))}
+              icon={<Icon size={17} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />}
+              trailing={badge ? <span className="text-2xs text-faint">{badge}</span> : undefined}
+            />
+          ))}
+        </nav>
+
+        {isExpanded && (
+          <>
+            <SectionLabel>Dispositivos</SectionLabel>
+            <SidebarDevice kind="microphone" source={audioSources.microphone} />
+            <SidebarDevice kind="system" source={audioSources.system} />
+
+            {recordings.length > 0 && <SectionLabel>Recentes</SectionLabel>}
+            {recordings.slice(0, RECENT_LIMIT).map((recording) => (
+              <SidebarItem
+                key={recording.id}
+                label={recording.name}
+                className="h-8.5"
+                icon={
+                  <span
+                    data-tone={recording.tone}
+                    className="cover-gradient grid size-5 shrink-0 place-items-center rounded-xs text-(--tone-highlight)"
+                  >
+                    <Waveform
+                      levels={recording.waveform.slice(0, THUMBNAIL_BARS)}
+                      strokeWidth={2}
+                      className="h-2.5 w-3.5"
+                    />
+                  </span>
+                }
+              />
+            ))}
+          </>
+        )}
+      </div>
+
+      <StorageIndicator isExpanded={isExpanded} />
+    </aside>
+  );
+}

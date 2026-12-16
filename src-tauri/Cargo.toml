@@ -1,0 +1,22 @@
+[package]
+name = "griska"
+version = "0.1.0"
+description = "Gravador de reuniões local-first"
+edition = "2021"
+# Cargo picks dependency versions compatible with this toolchain.
+rust-version = "1.90"
+resolver = "3"
+
+[lib]
+# The suffix avoids a name clash between the lib and the bin on Windows.
+name = "griska_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cpal = { version = "0.18.2", features = ["pulseaudio"] }
+fs4 = "1.1.1"
+serde = { version = "1.0.230", features = ["derive"] }
+tauri = { version = "2", features = [] }

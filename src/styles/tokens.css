@@ -1,0 +1,125 @@
+/*
+ * Griska design tokens. Single source for colors, type, radii and atmosphere.
+ * Every token below becomes a Tailwind utility (e.g. `bg-surface`, `text-muted`).
+ */
+@theme {
+  /* Surfaces */
+  --color-background: #0a0f10;
+  --color-surface: #0f1719;
+  --color-surface-translucent: rgb(14 21 23 / 0.75);
+  --color-menu: #111a1c;
+  --color-surface-hover: #162023;
+  --color-surface-active: #1b2528;
+
+  /* Borders, from most to least discreet */
+  --color-window-edge: rgb(238 243 243 / 0.05);
+  --color-line-subtle: #1a2325;
+  --color-line: #1e2a2c;
+  --color-line-strong: #233033;
+  --color-line-control: #2d3a3d;
+  --color-line-control-hover: #3a4a4d;
+
+  /* Text, from most to least prominent */
+  --color-foreground: #eef3f3;
+  --color-soft: #d3dcdc;
+  --color-nav: #b6c1c2;
+  --color-window-control: #9aa7a9;
+  --color-muted: #8e9c9e;
+  --color-subtle: #7d8b8d;
+  --color-faint: #66767a;
+
+  /* Brand and state. `record` is reserved for recording. */
+  --color-primary: #50e3a4;
+  --color-primary-hover: #70edb8;
+  --color-primary-foreground: #04241a;
+  --color-record: #f05261;
+  --color-warning: #e5b567;
+  --color-danger: #c4313f;
+  --color-meter-off: #2a3537;
+
+  /* Hero */
+  --color-hero-title: #7ff0bd;
+  --color-hero-eyebrow: #e6f4ee;
+  --text-shadow-hero: 3px 3px 0 #1a6a52, 6px 6px 0 #0a2a22;
+
+  /* Typography */
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-2xs: 11.5px;
+  --text-xs: 12px;
+  --text-sm: 12.5px;
+  --text-md: 13px;
+  --text-base: 13.5px;
+  --text-lg: 14px;
+  --text-xl: 15px;
+  --text-2xl: 17px;
+  --text-3xl: 19px;
+  --text-eyebrow: 26px;
+  --text-display: 76px;
+
+  /* Radii */
+  --radius-*: initial;
+  --radius-2xs: 2px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-window: 8px;
+
+  /* Layout */
+  --container-content: 1400px;
+
+  /* Atmosphere */
+  --background-image-window:
+    radial-gradient(1100px 700px at 100% 105%, rgb(30 92 80 / 0.28), transparent 70%),
+    radial-gradient(700px 400px at 55% -20%, rgb(30 80 72 / 0.12), transparent 70%);
+  --background-image-hero: linear-gradient(100deg, #0b1213 0%, #0c1a1a 40%, #12382f 75%, #1d5c4b 100%);
+  --background-image-hero-beams: linear-gradient(
+    115deg,
+    transparent 52%,
+    rgb(160 255 215 / 0.07) 52% 60%,
+    transparent 60% 66%,
+    rgb(160 255 215 / 0.05) 66% 69%,
+    transparent 69%
+  );
+  --background-image-empty-library: linear-gradient(180deg, rgb(18 56 47 / 0.35), rgb(14 21 23 / 0.6));
+  --background-image-cover-caption: linear-gradient(180deg, transparent, rgb(5 9 10 / 0.92) 60%);
+
+  /* Elevation */
+  --shadow-menu: 0 18px 40px -14px rgb(0 0 0 / 0.8);
+
+  /* Motion */
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
+
+  @keyframes float {
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Recording cover tones: `base` tints the gradient, `highlight` the glow, dots and wave. */
+[data-tone="blue"] {
+  --tone-base: #0d2f3b;
+  --tone-highlight: #58c4dd;
+}
+[data-tone="green"] {
+  --tone-base: #18321f;
+  --tone-highlight: #9be38a;
+}
+[data-tone="amber"] {
+  --tone-base: #33291a;
+  --tone-highlight: #e5b567;
+}

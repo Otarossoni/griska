@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "./tokens.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    line-height: normal;
+  }
+
+  body {
+    overflow: hidden;
+    /* The window is transparent; AppShell paints it, so its corners can be rounded. */
+    background: transparent;
+    color: var(--color-foreground);
+    font-size: var(--text-base);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility cover-gradient {
+  background:
+    radial-gradient(
+      90% 80% at 85% 10%,
+      color-mix(in srgb, var(--tone-highlight) 33%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(165deg, var(--tone-base), #090e0f 90%);
+}
+
+@utility cover-dots {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--tone-highlight) 33%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 5px 5px;
+  mask-image: linear-gradient(200deg, #000, transparent 65%);
+}
+
+@utility hero-dots {
+  background-image: radial-gradient(rgb(120 240 190 / 0.22) 1px, transparent 1.3px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(100deg, transparent 30%, #000 75%);
+}
+
+@utility empty-dots {
+  background-image: radial-gradient(rgb(120 240 190 / 0.16) 1px, transparent 1.3px);
+  background-size: 5px 5px;
+  mask-image: radial-gradient(ellipse 40% 60% at 50% 0%, #000, transparent);
+}
+
+@utility scroll-area {
+  overflow: hidden auto;
+
+  &::-webkit-scrollbar {
+    width: 10px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #1c2729;
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+}
