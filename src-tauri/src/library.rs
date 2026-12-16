@@ -88,6 +88,9 @@ pub struct Metadata {
     /// Missing in recordings made before transcriptions existed.
     #[serde(default)]
     pub transcription: TranscriptionState,
+    /// Times that the pending transcription started and the app did not close normally.
+    #[serde(default)]
+    pub transcription_attempts: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -218,6 +221,7 @@ impl Library {
         json_file::write(&self.dir(id)?.join(TRANSCRIPT_FILE), transcript)?;
         self.update_locked(id, |metadata| {
             metadata.transcription = TranscriptionState::Done;
+            metadata.transcription_attempts = 0;
         })?;
         Ok(())
     }
@@ -367,6 +371,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
         warnings: Vec::new(),
         waveform: Vec::new(),
         transcription: TranscriptionState::None,
+        transcription_attempts: 0,
     }
 }
 

@@ -17,6 +17,8 @@ pub struct Chunk {
     /// In seconds, from the start of the recording.
     pub start: f64,
     pub samples: Vec<f32>,
+    /// Whether there is nothing to transcribe.
+    pub is_silent: bool,
 }
 
 /// `read` gives mono audio at the rate of the recordings, and 0 at the end.
@@ -42,20 +44,22 @@ impl<R: FnMut(&mut [f32]) -> io::Result<usize>> Chunks<R> {
         })
     }
 
-    /// The next piece with sound, of at most 30 seconds, or `None` at the end.
+    /// The next piece, of at most 30 seconds, or `None` at the end.
     pub fn next(&mut self) -> io::Result<Option<Chunk>> {
-        loop {
-            self.fill()?;
-            if self.waiting.is_empty() {
-                return Ok(None);
-            }
-            let start = self.taken as f64 / f64::from(MODEL_RATE);
-            let samples: Vec<_> = self.waiting.drain(..self.cut()).collect();
-            self.taken += samples.len() as u64;
-            if samples.chunks(FRAME).any(|frame| loudness(frame) > SILENCE) {
-                return Ok(Some(Chunk { start, samples }));
-            }
+        self.fill()?;
+        if self.waiting.is_empty() {
+            return Ok(None);
         }
+        let start = self.taken as f64 / f64::from(MODEL_RATE);
+        let samples: Vec<_> = self.waiting.drain(..self.cut()).collect();
+        self.taken += samples.len() as u64;
+        Ok(Some(Chunk {
+            start,
+            is_silent: samples
+                .chunks(FRAME)
+                .all(|frame| loudness(frame) <= SILENCE),
+            samples,
+        }))
     }
 
     fn fill(&mut self) -> io::Result<()> {
@@ -147,10 +151,16 @@ mod tests {
     }
 
     #[test]
-    fn skips_silence() {
+    fn returns_silence_in_pieces() {
         let mut chunks = chunks(10 * 60, |_| false);
 
-        assert!(chunks.next().unwrap().is_none());
+        let mut pieces = 0;
+        while let Some(chunk) = chunks.next().unwrap() {
+            assert!(chunk.is_silent);
+            pieces += 1;
+        }
+
+        assert!(pieces >= 20, "the caller can stop between them");
         assert!(chunks.waiting.capacity() <= 64 * MODEL_RATE as usize);
     }
 
@@ -158,10 +168,7 @@ mod tests {
     fn keeps_the_start_after_silence() {
         let chunks = all(chunks(65, |at| at >= 60.0));
 
-        let first = chunks
-            .iter()
-            .find(|chunk| chunk.start + seconds(chunk) > 60.1)
-            .unwrap();
+        let first = chunks.iter().find(|chunk| !chunk.is_silent).unwrap();
         assert!(first.start <= 60.0);
         let loud = first
             .samples

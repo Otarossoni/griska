@@ -45,11 +45,17 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let model_dir = storage_dir(app)?.join("models").join(model::NAME);
+    let repaired_dir = model_dir.clone();
     let recording_app = app.clone();
     let transcriber = Arc::new(Transcriber::new(
         library.clone(),
         Arc::new(TranscriptionEvents(app.clone())),
         Box::new(move |progress, keep_going| prepare_model(&model_dir, progress, keep_going)),
+        Box::new(move || {
+            if let Err(error) = model::remove_damaged(&repaired_dir, &model::FILES) {
+                eprintln!("Could not check the model: {error}");
+            }
+        }),
         // The recorder is only created below.
         Box::new(move || {
             recording_app
@@ -94,7 +100,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         for summary in worker_library.list().into_iter().rev() {
             let metadata = summary.metadata;
             if metadata.transcription == TranscriptionState::Pending {
-                request_or_log(&worker_transcriber, &metadata.id);
+                worker_transcriber.resume(&metadata.id);
             }
         }
         unfinished
@@ -166,14 +172,10 @@ impl AutomaticTranscription {
             .is_ok_and(|metadata| metadata.state == RecordingState::Ready);
         let mode = settings::load(&self.settings_path).transcription;
         if is_ready && mode == TranscriptionMode::Automatic {
-            request_or_log(&self.transcriber, id);
+            if let Err(error) = self.transcriber.request(id) {
+                eprintln!("Could not transcribe {id}: {error}");
+            }
         }
-    }
-}
-
-fn request_or_log(transcriber: &Transcriber, id: &str) {
-    if let Err(error) = transcriber.request(id) {
-        eprintln!("Could not transcribe {id}: {error}");
     }
 }
 
@@ -304,7 +306,21 @@ pub fn get_recorder_state(state: State<'_, AppState>) -> RecorderState {
 
 #[tauri::command(async)]
 pub fn list_recordings(state: State<'_, AppState>) -> Vec<RecordingSummary> {
-    state.library.list()
+    let mut recordings = state.library.list();
+    for RecordingSummary { metadata, .. } in &mut recordings {
+        // Nothing would ever finish it. Better to let the user ask again.
+        if metadata.transcription == TranscriptionState::Pending
+            && !state.transcriber.is_queued(&metadata.id)
+        {
+            metadata.transcription = TranscriptionState::None;
+        }
+    }
+    recordings
+}
+
+/// Must be called when the app closes.
+pub fn close(app: &AppHandle) {
+    app.state::<AppState>().transcriber.close();
 }
 
 #[tauri::command(async)]

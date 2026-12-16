@@ -105,14 +105,24 @@ fn update_with_retries(
     id: &str,
     change: impl Fn(&mut Metadata),
 ) -> Result<(), LibraryError> {
+    with_retries(id, || library.update(id, &change).map(|_| ()))
+}
+
+/// For changes that must not be lost because of a passing error.
+pub fn with_retries(
+    id: &str,
+    change: impl Fn() -> Result<(), LibraryError>,
+) -> Result<(), LibraryError> {
     for delay in RETRY_DELAYS {
-        match library.update(id, &change) {
-            Ok(_) => return Ok(()),
-            Err(error) => eprintln!("Could not update {id}, trying again: {error}"),
+        match change() {
+            Err(error) if !matches!(error, LibraryError::NotFound) => {
+                eprintln!("Could not update {id}, trying again: {error}");
+            }
+            result => return result,
         }
         std::thread::sleep(delay);
     }
-    library.update(id, change).map(|_| ())
+    change()
 }
 
 enum Outcome {

@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Recording } from "./recording";
 import { useTauriEvent } from "./use-tauri-event";
 
@@ -7,8 +7,13 @@ import { useTauriEvent } from "./use-tauri-event";
 export function useRecordings() {
   const [recordings, setRecordings] = useState<Recording[]>();
 
+  const latestRequest = useRef(0);
+
   async function refresh() {
+    const request = ++latestRequest.current;
     const all = isTauri() ? await invoke<Recording[]>("list_recordings") : [];
+    // Replies may arrive out of order, and an old one must not win.
+    if (request !== latestRequest.current) return;
     setRecordings(all.filter(({ state }) => state !== "recording"));
   }
 

@@ -13,7 +13,7 @@ mod stretch;
 mod transcription;
 mod wav;
 
-use tauri::{Manager, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
     tauri::Builder::default()
@@ -60,6 +60,11 @@ pub fn run() {
             commands::get_transcript,
             commands::get_transcription_state,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                commands::close(app);
+            }
+        });
 }
