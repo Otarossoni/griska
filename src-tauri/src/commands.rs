@@ -12,7 +12,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::{
     convert::convert_recording,
-    library::{Library, RecordingState, RecordingSummary},
+    library::{Library, RecordingState, RecordingSummary, TrackKind},
+    player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
     },
@@ -24,6 +25,7 @@ use crate::{
 pub struct AppState {
     library: Library,
     recorder: Recorder,
+    player: Player,
     settings_path: PathBuf,
 }
 
@@ -60,6 +62,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             Box::new(open_sources),
             Box::new(available_bytes),
         ),
+        player: Player::new(PlayerEvents(app.clone())),
         library,
         settings_path: app.path().app_config_dir()?.join("settings.json"),
     });
@@ -110,6 +113,18 @@ impl RecorderObserver for Events {
     }
 }
 
+struct PlayerEvents(AppHandle);
+
+impl PlayerObserver for PlayerEvents {
+    fn state_changed(&self, state: &PlayerState) {
+        emit(&self.0, "player-state", state);
+    }
+
+    fn failed(&self, message: &str) {
+        emit(&self.0, "notice", message);
+    }
+}
+
 fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(error) = app.emit(event, payload) {
         eprintln!("Could not emit {event}: {error}");
@@ -126,6 +141,8 @@ pub fn start_recording(
     microphone_id: Option<String>,
     system_id: Option<String>,
 ) -> Result<(), String> {
+    // Otherwise the playback would end up in the system track.
+    state.player.close();
     let request = Request {
         microphone_id,
         system_id,
@@ -176,6 +193,7 @@ pub fn delete_recording(
     state: State<'_, AppState>,
     id: &str,
 ) -> Result<(), String> {
+    state.player.close();
     state
         .library
         .delete(id)
@@ -193,4 +211,47 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(), String> {
     settings::save(&state.settings_path, &settings)
         .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))
+}
+
+#[tauri::command(async)]
+pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    if state.recorder.state() != RecorderState::Idle {
+        return Err("Pare a gravação para ouvir.".to_owned());
+    }
+
+    let metadata = state.library.load(&id).map_err(|error| error.to_string())?;
+    let dir = state.library.dir(&id).map_err(|error| error.to_string())?;
+    let tracks = metadata
+        .tracks
+        .iter()
+        .map(|track| Ok((track.kind, TrackReader::open(&dir.join(&track.file))?)))
+        .collect::<std::io::Result<Vec<_>>>()
+        .map_err(|error| format!("Não foi possível abrir o áudio: {error}"))?;
+    state.player.load(id, Mixer::new(tracks));
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn player_play(state: State<'_, AppState>) {
+    state.player.play();
+}
+
+#[tauri::command(async)]
+pub fn player_pause(state: State<'_, AppState>) {
+    state.player.pause();
+}
+
+#[tauri::command(async)]
+pub fn player_seek(state: State<'_, AppState>, seconds: f64) {
+    state.player.seek(seconds);
+}
+
+#[tauri::command(async)]
+pub fn player_set_muted(state: State<'_, AppState>, kind: TrackKind, muted: bool) {
+    state.player.set_muted(kind, muted);
+}
+
+#[tauri::command(async)]
+pub fn player_close(state: State<'_, AppState>) {
+    state.player.close();
 }

@@ -130,7 +130,7 @@ pub fn same_samples(wav: &Path, flac: &Path) -> io::Result<bool> {
     }
 }
 
-fn encode(wav: &Path, flac: &Path) -> io::Result<()> {
+pub fn encode(wav: &Path, flac: &Path) -> io::Result<()> {
     let mut wav = open_wav(wav)?;
     let output = BufWriter::new(File::create(flac)?);
     let mut writer = FlacSampleWriter::new(output, Options::default(), SAMPLE_RATE, 16, 1, None)

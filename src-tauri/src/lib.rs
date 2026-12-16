@@ -3,6 +3,7 @@ mod commands;
 mod convert;
 mod json_file;
 mod library;
+mod player;
 mod recorder;
 mod recovery;
 mod resample;
@@ -42,6 +43,12 @@ pub fn run() {
             commands::delete_recording,
             commands::get_settings,
             commands::save_settings,
+            commands::player_load,
+            commands::player_play,
+            commands::player_pause,
+            commands::player_seek,
+            commands::player_set_muted,
+            commands::player_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
