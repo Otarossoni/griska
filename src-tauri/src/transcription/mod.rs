@@ -22,7 +22,7 @@ use crate::{
 use chunks::Chunks;
 use engine::Engine;
 use model::ModelError;
-use transcript::{merge, sentences, Line, Transcript, Word};
+use transcript::{merge, Transcript, Word};
 
 const TRANSCRIPT_VERSION: u32 = 1;
 /// How often to check whether the recording in progress ended.
@@ -270,11 +270,10 @@ impl Shared {
                     text: word.text,
                 }));
             }
-            let lines: &mut Vec<Line> = match track.kind {
-                TrackKind::Microphone => &mut microphone,
-                TrackKind::System => &mut system,
-            };
-            lines.extend(sentences(track.kind, &words));
+            match track.kind {
+                TrackKind::Microphone => microphone = words,
+                TrackKind::System => system = words,
+            }
         }
         if self.lock().is_cancelled {
             return Err(Failure::Cancelled);
@@ -284,7 +283,7 @@ impl Shared {
             &Transcript {
                 version: TRANSCRIPT_VERSION,
                 model: model::NAME.to_owned(),
-                lines: merge(microphone, system),
+                lines: merge(&microphone, &system),
             },
         )?;
         Ok(())

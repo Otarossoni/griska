@@ -36,38 +36,36 @@ const LETTERS_BEFORE_NUMBER: usize = 4;
 
 const ECHO_MIN_WORDS: usize = 3;
 const ECHO_SIMILARITY: f64 = 0.7;
-/// How far the microphone may be from the sound it picked up.
-const ECHO_TOLERANCE: f64 = 1.5;
+/// How far apart the same word may be heard in both tracks, in seconds. A person repeating
+/// what was said takes longer than that.
+const ECHO_DELAY: f64 = 0.6;
 
 const GROUP_PAUSE: f64 = 2.0;
 const GROUP_SECONDS: f64 = 60.0;
 
 pub fn sentences(kind: TrackKind, words: &[Word]) -> Vec<Line> {
-    let mut lines: Vec<Line> = Vec::new();
-    let mut previous: Option<&Word> = None;
+    split(words).map(|words| to_line(kind, words)).collect()
+}
 
-    for word in words {
-        let text = separate_number(&word.text);
-        let continues = previous.is_some_and(|previous| {
-            !previous.text.ends_with(['.', '?', '!', '…'])
-                && word.start - previous.start <= SENTENCE_PAUSE
-        });
-        match lines.last_mut() {
-            Some(line) if continues => {
-                line.text.push(' ');
-                line.text.push_str(&text);
-                line.end = word.end;
-            }
-            _ => lines.push(Line {
-                kind,
-                start: word.start,
-                end: word.end,
-                text,
-            }),
-        }
-        previous = Some(word);
+/// The words of each sentence.
+fn split(words: &[Word]) -> impl Iterator<Item = &[Word]> {
+    words.chunk_by(|word, next| {
+        !word.text.ends_with(['.', '?', '!', '…']) && next.start - word.start <= SENTENCE_PAUSE
+    })
+}
+
+/// `words` must not be empty.
+fn to_line(kind: TrackKind, words: &[Word]) -> Line {
+    let texts: Vec<_> = words
+        .iter()
+        .map(|word| separate_number(&word.text))
+        .collect();
+    Line {
+        kind,
+        start: words[0].start,
+        end: words[words.len() - 1].end,
+        text: texts.join(" "),
     }
-    lines
 }
 
 /// The model sometimes glues a number to the word before it.
@@ -89,53 +87,70 @@ fn separate_number(word: &str) -> String {
 }
 
 /// Both sides in order. What the microphone picked up from the speakers is left out.
-pub fn merge(microphone: Vec<Line>, system: Vec<Line>) -> Vec<Line> {
-    let mut lines: Vec<_> = microphone
-        .into_iter()
-        .filter(|line| !is_echo(line, &system))
+pub fn merge(microphone: &[Word], system: &[Word]) -> Vec<Line> {
+    let played = plain_words(system);
+    let mut lines: Vec<_> = split(microphone)
+        .filter(|words| !is_echo(words, &played))
+        .map(|words| to_line(TrackKind::Microphone, words))
         .collect();
-    lines.extend(system);
+    lines.extend(sentences(TrackKind::System, system));
     lines.sort_by(|a, b| a.start.total_cmp(&b.start));
     lines
 }
 
 /// When in doubt it is not: repeating a sentence is better than losing one.
-fn is_echo(line: &Line, system: &[Line]) -> bool {
-    let spoken = plain_words(&line.text);
+fn is_echo(sentence: &[Word], played: &[PlainWord]) -> bool {
+    let spoken = plain_words(sentence);
     if spoken.len() < ECHO_MIN_WORDS {
         return false;
     }
-    let played: Vec<_> = system
-        .iter()
-        .filter(|other| {
-            other.start <= line.end + ECHO_TOLERANCE && other.end >= line.start - ECHO_TOLERANCE
-        })
-        .flat_map(|other| plain_words(&other.text))
-        .collect();
-    let matched = common_subsequence(&spoken, &played);
+    let from = played.partition_point(|word| word.start < spoken[0].start - ECHO_DELAY);
+    let to =
+        played.partition_point(|word| word.start <= spoken[spoken.len() - 1].start + ECHO_DELAY);
+    let matched = common_subsequence(&spoken, &played[from..to.max(from)]);
     matched as f64 >= spoken.len() as f64 * ECHO_SIMILARITY
 }
 
-fn plain_words(text: &str) -> Vec<String> {
-    text.split_whitespace()
-        .map(|word| {
-            word.chars()
-                .filter(|character| character.is_alphanumeric())
-                .flat_map(char::to_lowercase)
-                .collect::<String>()
-        })
-        .filter(|word| !word.is_empty())
-        .collect()
+/// A word without capital letters and punctuation, to be compared.
+struct PlainWord {
+    start: f64,
+    text: String,
 }
 
-/// Length of the longest sequence of words that appears in both, in the same order.
-fn common_subsequence(a: &[String], b: &[String]) -> usize {
+impl PlainWord {
+    fn is_heard_with(&self, other: &Self) -> bool {
+        self.text == other.text && (self.start - other.start).abs() <= ECHO_DELAY
+    }
+}
+
+fn plain_words(words: &[Word]) -> Vec<PlainWord> {
+    let mut plain = Vec::with_capacity(words.len());
+    for word in words {
+        for text in separate_number(&word.text).split(' ') {
+            let text: String = text
+                .chars()
+                .filter(|character| character.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect();
+            if !text.is_empty() {
+                plain.push(PlainWord {
+                    start: word.start,
+                    text,
+                });
+            }
+        }
+    }
+    plain
+}
+
+/// Length of the longest sequence of words heard in both, in the same order.
+fn common_subsequence(a: &[PlainWord], b: &[PlainWord]) -> usize {
     let mut row = vec![0; b.len() + 1];
     for word in a {
         let mut diagonal = 0;
         for (index, other) in b.iter().enumerate() {
             let above = row[index + 1];
-            row[index + 1] = if word == other {
+            row[index + 1] = if word.is_heard_with(other) {
                 diagonal + 1
             } else {
                 above.max(row[index])
@@ -222,26 +237,32 @@ mod tests {
         assert_eq!(texts(&lines), ["mundo acabar 22 vezes mp3 H264 até10"]);
     }
 
+    /// The words of `text`, spread evenly from `start` to `end`.
+    fn said(start: f64, end: f64, text: &str) -> Vec<Word> {
+        let texts: Vec<_> = text.split(' ').collect();
+        let step = (end - start) / texts.len() as f64;
+        texts
+            .iter()
+            .enumerate()
+            .map(|(index, text)| Word {
+                start: start + index as f64 * step,
+                end: start + (index + 1) as f64 * step,
+                text: (*text).to_owned(),
+            })
+            .collect()
+    }
+
     #[test]
     fn drops_the_echo() {
-        let microphone = vec![
-            line(Microphone, 1.2, 8.9, "Testando a gravação, agora vamos!"),
-            line(
-                Microphone,
-                8.9,
-                12.1,
-                "Esse ano eu vi o mundo acabar 22 vezes.",
-            ),
-            line(Microphone, 18.9, 20.5, "Show de bola!"),
-        ];
-        let system = vec![line(
-            System,
-            8.7,
-            12.1,
-            "esse ano eu vi o mundo acabar vinte e duas vezes",
-        )];
+        let microphone = [
+            said(1.2, 8.0, "Testando a gravação, agora vamos!"),
+            said(8.9, 12.1, "Esse ano eu vi o mundo acabar22 vezes."),
+            said(18.9, 20.5, "Show de bola!"),
+        ]
+        .concat();
+        let system = said(8.7, 12.1, "esse ano eu vi o mundo acabar 22 vezes");
 
-        let lines = merge(microphone, system);
+        let lines = merge(&microphone, &system);
 
         let kinds: Vec<_> = lines.iter().map(|line| line.kind).collect();
         assert_eq!(kinds, [Microphone, System, Microphone]);
@@ -250,37 +271,79 @@ mod tests {
 
     #[test]
     fn keeps_what_is_not_an_echo() {
-        let system = || {
-            vec![
-                line(System, 10.0, 12.0, "Vamos fechar o contrato hoje."),
-                line(System, 13.0, 13.4, "Sim."),
-            ]
-        };
-        for (start, text) in [
-            (22.0, "Vamos fechar o contrato hoje."),
-            (13.0, "Sim."),
-            (10.0, "Não sei se dá tempo."),
-        ] {
-            let lines = merge(vec![line(Microphone, start, start + 2.0, text)], system());
-            assert_eq!(lines.len(), 3, "{text}");
+        let cases = [
+            (
+                "Vamos fechar o contrato hoje.",
+                10.0,
+                12.0,
+                22.0,
+                24.0,
+                "Vamos fechar o contrato hoje.",
+            ),
+            ("Sim.", 13.0, 13.4, 13.0, 13.4, "Sim."),
+            (
+                "Vamos fechar o contrato hoje.",
+                10.0,
+                12.0,
+                10.0,
+                12.0,
+                "Não sei se dá tempo.",
+            ),
+            // A reply that uses the words of the question.
+            (
+                "Eu queria saber se você acha que o prazo não dá.",
+                10.0,
+                16.0,
+                17.0,
+                18.5,
+                "Eu acho que não.",
+            ),
+            // An answer that repeats the question right after it.
+            (
+                "Vamos fechar o contrato hoje?",
+                10.0,
+                13.0,
+                14.0,
+                16.0,
+                "Vamos fechar o contrato hoje.",
+            ),
+            // Common words said over a long sentence.
+            (
+                "Eu falei com o cliente ontem e ele disse que não vai dar para entregar.",
+                10.0,
+                20.0,
+                14.0,
+                15.0,
+                "Eu não vou entregar.",
+            ),
+        ];
+        for (played, from, to, start, end, spoken) in cases {
+            let lines = merge(&said(start, end, spoken), &said(from, to, played));
+            assert_eq!(lines.len(), 2, "{spoken}");
         }
     }
 
     #[test]
     fn merges_in_order_and_groups() {
-        let lines = merge(
-            vec![
-                line(Microphone, 0.0, 2.0, "Oi."),
-                line(Microphone, 3.0, 4.0, "Tudo bem?"),
-                line(Microphone, 9.0, 10.0, "Alô?"),
-            ],
-            vec![line(System, 11.0, 12.0, "Opa.")],
-        );
+        let microphone = [
+            said(0.0, 2.0, "Oi."),
+            said(3.0, 4.0, "Tudo bem?"),
+            said(9.0, 10.0, "Alô?"),
+        ]
+        .concat();
+        let lines = merge(&microphone, &said(5.0, 6.0, "Opa."));
+        assert_eq!(texts(&lines), ["Oi.", "Tudo bem?", "Opa.", "Alô?"]);
 
         let grouped = group(lines);
 
-        assert_eq!(texts(&grouped), ["Oi. Tudo bem?", "Alô?", "Opa."]);
+        assert_eq!(texts(&grouped), ["Oi. Tudo bem?", "Opa.", "Alô?"]);
         assert_eq!((grouped[0].start, grouped[0].end), (0.0, 4.0));
+    }
+
+    #[test]
+    fn does_not_group_across_a_pause() {
+        let lines = vec![line(System, 0.0, 1.0, "a"), line(System, 6.0, 7.0, "b")];
+        assert_eq!(group(lines).len(), 2);
     }
 
     #[test]
