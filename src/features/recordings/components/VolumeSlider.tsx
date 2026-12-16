@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 
-/** Each change makes the player prepare the audio again, so they are sent in groups. */
-const SEND_INTERVAL_MS = 60;
+/** The pointer moves more often than the volume has to change. */
+const SEND_INTERVAL_MS = 30;
 
 type VolumeSliderProps = {
   label: string;

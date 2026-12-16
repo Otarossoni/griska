@@ -3,6 +3,9 @@
 //! Plays short pieces at their normal pace, but skips or repeats a little between them. Each
 //! piece starts where its wave best continues the previous one, so that the splice is not heard.
 
+/// One sample of each track. They are cut at the same places, to stay in sync.
+pub type Frame = [f32; 2];
+
 /// New audio in each piece: 30 ms at 48 kHz. Speeds in steps of 0.25 keep its advance exact.
 const PIECE: usize = 1_440;
 /// Fade between two pieces: 10 ms.
@@ -13,9 +16,9 @@ const SEARCH: usize = 720;
 pub struct Stretcher {
     speed: f32,
     /// Received, but not played yet.
-    input: Vec<f32>,
+    input: Vec<Frame>,
     /// What would come after the last piece. Empty before the first one.
-    tail: Vec<f32>,
+    tail: Vec<Frame>,
 }
 
 impl Stretcher {
@@ -36,7 +39,7 @@ impl Stretcher {
         self.input.len()
     }
 
-    pub fn push(&mut self, input: &[f32]) -> Vec<f32> {
+    pub fn push(&mut self, input: &[Frame]) -> Vec<Frame> {
         if self.speed == 1.0 {
             return input.to_vec();
         }
@@ -57,7 +60,7 @@ impl Stretcher {
     }
 
     /// Gives what is left, at the end of the audio.
-    pub fn finish(&mut self) -> Vec<f32> {
+    pub fn finish(&mut self) -> Vec<Frame> {
         let mut out = Vec::new();
         fade(&self.tail, &self.input, &mut out);
         self.clear();
@@ -72,16 +75,18 @@ impl Stretcher {
 }
 
 /// Adds `piece` to `out`, coming gradually from `tail`.
-fn fade(tail: &[f32], piece: &[f32], out: &mut Vec<f32>) {
+fn fade(tail: &[Frame], piece: &[Frame], out: &mut Vec<Frame>) {
     out.extend(piece.iter().enumerate().map(|(i, sample)| {
-        tail.get(i).map_or(*sample, |previous| {
-            previous + (sample - previous) * i as f32 / OVERLAP as f32
-        })
+        let Some(previous) = tail.get(i) else {
+            return *sample;
+        };
+        let weight = i as f32 / OVERLAP as f32;
+        [0, 1].map(|track| previous[track] + (sample[track] - previous[track]) * weight)
     }));
 }
 
 /// Where the input is most similar to `tail`, whatever the volume of each.
-fn best_start(tail: &[f32], input: &[f32]) -> usize {
+fn best_start(tail: &[Frame], input: &[Frame]) -> usize {
     let mut best = (0, 0.0);
     if tail.is_empty() {
         return 0;
@@ -90,8 +95,8 @@ fn best_start(tail: &[f32], input: &[f32]) -> usize {
         let (mut product, mut energy) = (0.0, f32::EPSILON);
         // Every other sample is enough for the comparison.
         for i in (0..OVERLAP).step_by(2) {
-            let sample = input[start + i];
-            product += tail[i] * sample;
+            let sample = input[start + i][0] + input[start + i][1];
+            product += (tail[i][0] + tail[i][1]) * sample;
             energy += sample * sample;
         }
         let similarity = product / energy.sqrt();
@@ -110,16 +115,17 @@ mod tests {
 
     /// One second and a half of a steady tone, delivered in uneven blocks.
     fn stretch_tone(hertz: f32, speed: f32) -> Vec<f32> {
-        let tone: Vec<f32> = (0..RATE * 3 / 2)
+        let tone: Vec<Frame> = (0..RATE * 3 / 2)
             .map(|i| (i as f32 * hertz * std::f32::consts::TAU / RATE as f32).sin() * 0.5)
+            .map(|sample| [sample, 0.0])
             .collect();
         let mut stretcher = Stretcher::new(speed);
-        let mut out: Vec<f32> = tone
+        let mut out: Vec<Frame> = tone
             .chunks(1_777)
             .flat_map(|block| stretcher.push(block))
             .collect();
         out.extend(stretcher.finish());
-        out
+        out.into_iter().map(|frame| frame[0]).collect()
     }
 
     #[test]
@@ -160,12 +166,12 @@ mod tests {
         assert!(stretcher.push(&[]).is_empty());
         assert!(stretcher.finish().is_empty());
 
-        assert!(stretcher.push(&[0.25; 100]).is_empty());
+        assert!(stretcher.push(&[[0.25, 0.5]; 100]).is_empty());
         assert_eq!(stretcher.pending(), 100);
-        assert_eq!(stretcher.finish(), [0.25; 100]);
+        assert_eq!(stretcher.finish(), [[0.25, 0.5]; 100]);
         assert_eq!(stretcher.pending(), 0);
 
-        let out = stretcher.push(&[0.0; 48_000]);
-        assert!(!out.is_empty() && out.iter().all(|sample| *sample == 0.0));
+        let out = stretcher.push(&[[0.0; 2]; 48_000]);
+        assert!(!out.is_empty() && out.iter().all(|frame| *frame == [0.0; 2]));
     }
 }

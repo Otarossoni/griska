@@ -7,7 +7,7 @@ use std::{
     io::{self, BufReader},
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
         Arc, Mutex, PoisonError,
     },
@@ -25,12 +25,14 @@ use serde::Serialize;
 use crate::{
     audio::{audio_host, is_fatal},
     library::TrackKind,
-    stretch::Stretcher,
+    stretch::{Frame, Stretcher},
     wav::SAMPLE_RATE,
 };
 
 /// Audio decoded ahead of time: 200 ms.
 const QUEUE_FRAMES: usize = SAMPLE_RATE as usize / 5;
+/// Change of volume per frame. Going from silence to full takes 40 ms, without clicks.
+const GAIN_STEP: f32 = 1.0 / (SAMPLE_RATE / 25) as f32;
 const FILL_INTERVAL: Duration = Duration::from_millis(20);
 const REPORT_INTERVAL: Duration = Duration::from_millis(100);
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
@@ -134,10 +136,34 @@ fn to_f32(sample: i32) -> f32 {
     sample as f32 / 32_768.0
 }
 
-/// Sums the tracks. Muted ones keep advancing, so they come back in the right place.
+/// Volume of each track. Applied when the audio leaves, so that changes are heard right away
+/// and the audio that waits in the queue is left alone.
+#[derive(Default)]
+struct Gains([AtomicU32; 2]);
+
+impl Gains {
+    fn set(&self, track: usize, gain: f32) {
+        self.0[track].store(gain.to_bits(), Ordering::Relaxed);
+    }
+
+    fn get(&self) -> Frame {
+        [0, 1].map(|track| f32::from_bits(self.0[track].load(Ordering::Relaxed)))
+    }
+}
+
+/// Sums the tracks, taking `gains` one step towards `target`.
+fn mix(frame: Frame, gains: &mut Frame, target: Frame) -> f32 {
+    for (gain, target) in gains.iter_mut().zip(target) {
+        *gain += (target - *gain).clamp(-GAIN_STEP, GAIN_STEP);
+    }
+    (frame[0] * gains[0] + frame[1] * gains[1]).clamp(-1.0, 1.0)
+}
+
+/// Reads the tracks together. Muted ones keep advancing, so they come back in the right place.
 pub struct Mixer {
     tracks: Vec<MixerTrack>,
     volume: f32,
+    gains: Arc<Gains>,
     scratch: Vec<f32>,
 }
 
@@ -150,9 +176,11 @@ struct MixerTrack {
 
 impl Mixer {
     pub fn new(tracks: Vec<(TrackKind, TrackReader)>) -> Self {
-        Self {
+        let mixer = Self {
             tracks: tracks
                 .into_iter()
+                // There is one for each kind.
+                .take(2)
                 .map(|(kind, reader)| MixerTrack {
                     kind,
                     reader,
@@ -161,26 +189,33 @@ impl Mixer {
                 })
                 .collect(),
             volume: 1.0,
+            gains: Arc::default(),
             scratch: Vec::new(),
-        }
+        };
+        mixer.update_gains();
+        mixer
     }
 
     /// Returns the length of the longest track read, which is 0 at the end.
-    pub fn read(&mut self, out: &mut [f32]) -> io::Result<usize> {
-        out.fill(0.0);
+    pub fn read(&mut self, out: &mut [Frame]) -> io::Result<usize> {
+        out.fill([0.0; 2]);
         self.scratch.resize(out.len(), 0.0);
         let mut longest = 0;
-        for track in &mut self.tracks {
+        for (index, track) in self.tracks.iter_mut().enumerate() {
             let len = track.reader.read(&mut self.scratch)?;
             longest = longest.max(len);
-            if !track.is_muted {
-                let volume = track.volume * self.volume;
-                for (target, sample) in out.iter_mut().zip(&self.scratch[..len]) {
-                    *target = (*target + sample * volume).clamp(-1.0, 1.0);
-                }
+            for (target, sample) in out.iter_mut().zip(&self.scratch[..len]) {
+                target[index] = *sample;
             }
         }
         Ok(longest)
+    }
+
+    fn update_gains(&self) {
+        for (index, track) in self.tracks.iter().enumerate() {
+            let gain = if track.is_muted { 0.0 } else { track.volume };
+            self.gains.set(index, gain * self.volume);
+        }
     }
 
     pub fn seek(&mut self, frame: u64) -> io::Result<()> {
@@ -195,11 +230,13 @@ impl Mixer {
                 track.is_muted = muted;
             }
         }
+        self.update_gains();
     }
 
     /// From 0 to 1.
     pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
+        self.update_gains();
     }
 
     /// From 0 to 1, on top of the volume of the whole.
@@ -209,6 +246,7 @@ impl Mixer {
                 track.volume = volume.clamp(0.0, 1.0);
             }
         }
+        self.update_gains();
     }
 
     fn muted(&self) -> Vec<TrackKind> {
@@ -390,7 +428,7 @@ impl Playback {
         }
 
         let missing = QUEUE_FRAMES.saturating_sub(output.queued());
-        let mut block = vec![0.0; (missing as f32 * self.stretcher.speed()) as usize];
+        let mut block = vec![[0.0; 2]; (missing as f32 * self.stretcher.speed()) as usize];
         let len = self.mixer.read(&mut block)?;
         self.position += len as u64;
         output.push(&self.stretcher.push(&block[..len]));
@@ -466,7 +504,8 @@ fn run(commands: &Receiver<Command>, observer: &dyn PlayerObserver) {
 fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
     match command {
         Command::Play if playback.output.is_none() => {
-            playback.output = Some(Output::open().map_err(io::Error::other)?);
+            playback.output =
+                Some(Output::open(playback.mixer.gains.clone()).map_err(io::Error::other)?);
             playback.fill()
         }
         Command::Pause => playback.pause(),
@@ -477,17 +516,14 @@ fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
             playback.fill()
         }
         Command::SetMuted(kind, muted) => {
-            playback.rewind_queue()?;
             playback.mixer.set_muted(kind, muted);
             playback.fill()
         }
         Command::SetVolume(volume) => {
-            playback.rewind_queue()?;
             playback.mixer.set_volume(volume);
             playback.fill()
         }
         Command::SetTrackVolume(kind, volume) => {
-            playback.rewind_queue()?;
             playback.mixer.set_track_volume(kind, volume);
             playback.fill()
         }
@@ -520,13 +556,13 @@ fn output_config(channels: u16) -> StreamConfig {
 
 /// The default output of the system, fed from a queue.
 struct Output {
-    queue: Arc<Mutex<VecDeque<f32>>>,
+    queue: Arc<Mutex<VecDeque<Frame>>>,
     is_broken: Arc<AtomicBool>,
     _stream: cpal::Stream,
 }
 
 impl Output {
-    fn open() -> Result<Self, cpal::Error> {
+    fn open(volumes: Arc<Gains>) -> Result<Self, cpal::Error> {
         let device = audio_host()?
             .default_output_device()
             .ok_or_else(|| cpal::Error::new(cpal::ErrorKind::DeviceNotAvailable))?;
@@ -536,13 +572,16 @@ impl Output {
         let queue = Arc::new(Mutex::new(VecDeque::with_capacity(QUEUE_FRAMES)));
         let is_broken = Arc::new(AtomicBool::new(false));
         let source = queue.clone();
+        let mut gains = volumes.get();
         let broken = is_broken.clone();
         let stream = device.build_output_stream(
             config,
             move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
                 let mut queue = source.lock().unwrap_or_else(PoisonError::into_inner);
+                let target = volumes.get();
                 for frame in out.chunks_mut(usize::from(channels)) {
-                    frame.fill(queue.pop_front().unwrap_or(0.0));
+                    let next = queue.pop_front().unwrap_or_default();
+                    frame.fill(mix(next, &mut gains, target));
                 }
             },
             move |error: cpal::Error| {
@@ -561,7 +600,7 @@ impl Output {
         })
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<f32>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Frame>> {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -569,7 +608,7 @@ impl Output {
         self.lock().len()
     }
 
-    fn push(&self, samples: &[f32]) {
+    fn push(&self, samples: &[Frame]) {
         self.lock().extend(samples);
     }
 
@@ -641,6 +680,30 @@ mod tests {
         }
     }
 
+    /// What would be played next, once the volumes settle.
+    fn hear(mixer: &mut Mixer, len: usize) -> Vec<f32> {
+        let mut block = vec![[0.0; 2]; len];
+        let len = mixer.read(&mut block).unwrap();
+        let target = mixer.gains.get();
+        let mut gains = target;
+        block[..len]
+            .iter()
+            .map(|frame| mix(*frame, &mut gains, target))
+            .collect()
+    }
+
+    #[test]
+    fn volume_changes_are_gradual_and_quick() {
+        let mut gains = [1.0, 1.0];
+        let heard: Vec<f32> = (0..SAMPLE_RATE / 20)
+            .map(|_| mix([0.5, 0.0], &mut gains, [0.0, 1.0]))
+            .collect();
+        let jump = heard.windows(2).map(|w| w[0] - w[1]).fold(0.0, f32::max);
+        assert!(0.5 - heard[0] < 0.001 && jump < 0.001, "jump of {jump}");
+        assert_eq!(heard.last(), Some(&0.0));
+        assert_eq!(gains, [0.0, 1.0]);
+    }
+
     #[test]
     fn mixes_and_clamps() {
         let dir = tempfile::tempdir().unwrap();
@@ -651,8 +714,8 @@ mod tests {
             ),
             (TrackKind::System, constant(dir.path(), "b.wav", 26_214, 20)),
         ]);
-        let mut out = [0.0; 30];
-        assert_eq!(mixer.read(&mut out).unwrap(), 20);
+        let out = hear(&mut mixer, 30);
+        assert_eq!(out.len(), 20);
         assert_eq!(out[0], 1.0);
         assert!((out[15] - 0.8).abs() < 0.001);
     }
@@ -667,11 +730,11 @@ mod tests {
         let mut mixer = Mixer::new(vec![(TrackKind::System, reader)]);
 
         mixer.set_muted(TrackKind::System, true);
-        let mut out = [0.5; 10_000];
-        assert_eq!(mixer.read(&mut out).unwrap(), 10_000);
+        let out = hear(&mut mixer, 10_000);
+        assert_eq!(out.len(), 10_000);
         assert!(out.iter().all(|sample| *sample == 0.0));
         mixer.set_muted(TrackKind::System, false);
-        mixer.read(&mut out).unwrap();
+        let out = hear(&mut mixer, 1);
         assert_eq!(out[0], f32::from(audio[10_000]) / 32_768.0);
     }
 
@@ -687,13 +750,10 @@ mod tests {
         ]);
         mixer.set_volume(0.5);
         mixer.set_track_volume(TrackKind::Microphone, 0.5);
-        let mut out = [0.0; 1];
-        mixer.read(&mut out).unwrap();
-        assert_eq!(out[0], 0.5 * (0.5 * 0.5 + 0.25));
+        assert_eq!(hear(&mut mixer, 1)[0], 0.5 * (0.5 * 0.5 + 0.25));
         mixer.set_volume(7.0);
         mixer.set_track_volume(TrackKind::System, -1.0);
-        mixer.read(&mut out).unwrap();
-        assert_eq!(out[0], 0.25);
+        assert_eq!(hear(&mut mixer, 1)[0], 0.25);
     }
 
     #[test]
