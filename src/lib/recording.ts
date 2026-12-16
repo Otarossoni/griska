@@ -18,6 +18,8 @@ export type Recording = {
   warnings: string[];
   /** Normalized amplitudes, from 0 to 1. */
   waveform: number[];
+  /** `pending` from the request to the end of the transcription. */
+  transcription: "none" | "pending" | "done";
 };
 
 const coverTones = ["blue", "green", "amber"] as const;

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Waveform } from "@/components/ui/Waveform";
@@ -9,11 +9,14 @@ import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 import { usePlayer } from "@/lib/use-player";
+import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { EditableTitle } from "./components/EditableTitle";
 import { FileInfoDialog } from "./components/FileInfoDialog";
 import { Player } from "./components/Player";
 import { TrackList } from "./components/TrackList";
+import { TranscribeButton } from "./components/TranscribeButton";
+import { TranscriptView } from "./components/TranscriptView";
 
 type RecordingDetailProps = {
   recording: Recording;
@@ -34,10 +37,18 @@ export function RecordingDetail({
   const badge = recordingBadge(recording);
   const player = usePlayer(id, onError);
   const waveforms = useWaveforms(id);
+  const transcription = useTranscription(recording, onError);
+  const transcriptRef = useRef<HTMLElement>(null);
   const mixedLevels = useMemo(() => {
     const tracks = Object.values(waveforms ?? {});
     return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
   }, [waveforms]);
+
+  function showTranscript() {
+    const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    transcriptRef.current?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
+    transcriptRef.current?.focus({ preventScroll: true });
+  }
 
   async function openFolder() {
     try {
@@ -98,6 +109,14 @@ export function RecordingDetail({
         </div>
         <div className="flex gap-2 pb-1">
           <Button onClick={() => void openFolder()}>Abrir pasta</Button>
+          {state !== "failed" && (
+            <TranscribeButton
+              status={transcription.status}
+              isConverting={isConverting}
+              onStart={transcription.start}
+              onShow={showTranscript}
+            />
+          )}
           <Button
             size="icon"
             aria-label="Excluir gravação"
@@ -142,6 +161,7 @@ export function RecordingDetail({
           isLocked={isRecording}
         />
       )}
+      {transcription.lines && <TranscriptView ref={transcriptRef} lines={transcription.lines} />}
       <ConfirmDialog
         isOpen={isConfirming}
         onOpenChange={setIsConfirming}
