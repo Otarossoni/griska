@@ -1,6 +1,6 @@
 # Griska
 
-Aplicação desktop (Windows e Linux) para gravação de reuniões. Grava o microfone e o áudio do sistema em faixas separadas, em FLAC ou WAV, e permite ouvir, renomear e excluir as gravações. Tudo fica no computador.
+Aplicação desktop (Windows e Linux) para gravação de reuniões. Grava o microfone e o áudio do sistema em faixas separadas, em FLAC ou WAV, e permite ouvir, transcrever, renomear e excluir as gravações. Tudo fica no computador: a transcrição também é feita nele, com um modelo de cerca de 670 MB, baixado na primeira vez.
 
 O que falta está em [`docs/PENDENCIAS.md`](docs/PENDENCIAS.md).
 

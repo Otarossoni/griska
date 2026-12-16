@@ -25,11 +25,17 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
 - [ ] **Wizard de instalação**
   - O quê: instalar o app no Linux e no Windows já com tudo o que ele precisa, incluindo o modelo de transcrição.
   - Por quê: o app é distribuído como executável, e a pessoa não deve precisar instalar nem baixar nada depois.
+- [ ] **Compilar a versão distribuída em um Linux mais antigo**
+  - O quê: gerar o executável em um sistema com uma versão antiga da glibc.
+  - Por quê: compilado no computador de desenvolvimento, ele exige glibc 2.43 e não abre em distribuições mais antigas.
 
-## Transcrição (próxima etapa)
+## Transcrição
 
-- [ ] Transcrever no próprio computador, com Whisper
-- [ ] Tela da transcrição em formato de conversa, em que clicar numa fala leva o áudio àquele ponto
+- [x] Transcrever no próprio computador, com o Parakeet TDT 0.6B v3
+- [ ] **Testar a transcrição em Windows, em um notebook básico e com uma reunião longa**
+  - O quê: baixar o modelo, transcrever nos modos manual e automático, e medir o tempo e a memória.
+  - Por quê: só foi testada em um computador potente com Linux, com até 10 minutos de áudio repetido. O uso de memória chega a cerca de 2 GB.
+- [ ] Clicar numa fala da transcrição leva o áudio àquele ponto
 - [ ] Exportar para Markdown, TXT e SRT
 - [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
