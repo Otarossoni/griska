@@ -18,7 +18,7 @@ pub struct DiskUsage {
 ///
 /// Recordings have no configurable location yet, so this is the app data
 /// directory. Once that setting exists, only this function has to change.
-fn storage_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+pub fn storage_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     app.path().app_local_data_dir()
 }
 
@@ -33,6 +33,11 @@ fn disk_usage(path: &Path) -> io::Result<DiskUsage> {
         total_bytes: fs4::total_space(existing)?,
         available_bytes: fs4::available_space(existing)?,
     })
+}
+
+/// Space left on the disk that holds `path`, even if `path` was not created yet.
+pub fn available_bytes(path: &Path) -> io::Result<u64> {
+    disk_usage(path).map(|usage| usage.available_bytes)
 }
 
 #[tauri::command(async)]

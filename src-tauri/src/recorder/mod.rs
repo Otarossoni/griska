@@ -211,7 +211,7 @@ impl Shared {
         let reason = self.record(&mut session, start, &events, stopped, &publish);
 
         let total = start.elapsed().min(MAX_DURATION);
-        drop(opened);
+        drop(opened.streams);
         for event in events.try_iter() {
             let _ = write_event(&mut session, event, start);
         }
@@ -454,7 +454,10 @@ mod tests {
         setup.recorder.stop();
 
         assert_eq!(setup.recorder.state(), RecorderState::Idle);
-        assert_eq!(*setup.log.finished.lock().unwrap(), [id.clone()]);
+        assert_eq!(
+            *setup.log.finished.lock().unwrap(),
+            std::slice::from_ref(&id)
+        );
         assert!(*setup.log.levels.lock().unwrap() > 0);
         let metadata = setup.library.load(&id).unwrap();
         assert_eq!(metadata.state, RecordingState::Ready);

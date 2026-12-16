@@ -250,7 +250,7 @@ mod tests {
             .update(&id, |m| m.state = RecordingState::Converting)
             .unwrap();
 
-        assert_eq!(recover(&library), [id.clone()]);
+        assert_eq!(recover(&library), std::slice::from_ref(&id));
         assert!(!library.load(&id).unwrap().recovered);
     }
 

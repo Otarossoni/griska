@@ -1,4 +1,5 @@
 mod audio;
+mod commands;
 mod convert;
 mod json_file;
 mod library;
@@ -9,11 +10,38 @@ mod settings;
 mod storage;
 mod wav;
 
+use tauri::{Manager, WindowEvent};
+
 pub fn run() {
     tauri::Builder::default()
+        // Must come first: a second instance would damage a recording in progress.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| commands::setup(app.handle()))
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if commands::confirm_close(window.app_handle()) {
+                    api.prevent_close();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             audio::list_audio_devices,
-            storage::get_disk_usage
+            storage::get_disk_usage,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::stop_and_quit,
+            commands::get_recorder_state,
+            commands::list_recordings,
+            commands::rename_recording,
+            commands::delete_recording,
+            commands::get_settings,
+            commands::save_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
