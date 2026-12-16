@@ -1,4 +1,5 @@
 mod audio;
+mod convert;
 mod json_file;
 mod library;
 mod recorder;
