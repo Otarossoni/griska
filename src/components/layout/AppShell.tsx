@@ -22,6 +22,7 @@ type AppShellProps = {
   onDismissNotice: () => void;
   screen: Screen;
   onNavigate: (screen: Screen) => void;
+  onOpenRecording: (id: string) => void;
   query: string;
   onQueryChange: (query: string) => void;
   children: ReactNode;
@@ -35,6 +36,7 @@ export function AppShell({
   onDismissNotice,
   screen,
   onNavigate,
+  onOpenRecording,
   query,
   onQueryChange,
   children,
@@ -65,6 +67,7 @@ export function AppShell({
           isRecording={recorder.state.status === "recording"}
           screen={screen}
           onNavigate={onNavigate}
+          onOpenRecording={onOpenRecording}
         />
         {isSidebarExpanded && (
           <SidebarResizer

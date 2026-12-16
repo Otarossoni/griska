@@ -42,6 +42,7 @@ type SidebarProps = {
   recordings: Recording[];
   screen: Screen;
   onNavigate: (screen: Screen) => void;
+  onOpenRecording: (id: string) => void;
 };
 
 export function Sidebar({
@@ -53,6 +54,7 @@ export function Sidebar({
   recordings,
   screen,
   onNavigate,
+  onOpenRecording,
 }: SidebarProps) {
   return (
     <aside
@@ -96,6 +98,7 @@ export function Sidebar({
               <SidebarItem
                 key={recording.id}
                 label={recording.title}
+                onClick={() => onOpenRecording(recording.id)}
                 className="h-8.5"
                 icon={
                   <span

@@ -2,13 +2,20 @@ import { Waveform } from "./Waveform";
 import { formatDuration } from "@/lib/format-duration";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 
-export function RecordingCard({ recording }: { recording: Recording }) {
+type RecordingCardProps = {
+  recording: Recording;
+  onOpen: (id: string) => void;
+};
+
+export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
   const badge = recordingBadge(recording);
 
   return (
-    <div
+    <button
+      type="button"
+      onClick={() => onOpen(recording.id)}
       data-tone={recordingTone(recording.id)}
-      className="group relative h-38 overflow-hidden rounded-xl border border-line-strong transition-colors duration-150 hover:border-line-control-hover"
+      className="group relative h-38 w-full overflow-hidden text-left rounded-xl border border-line-strong transition-colors duration-150 hover:border-line-control-hover"
     >
       <div className="cover-gradient absolute inset-0 transition-transform duration-350 group-hover:scale-[1.035]">
         <div className="cover-dots absolute inset-0" />
@@ -30,6 +37,6 @@ export function RecordingCard({ recording }: { recording: Recording }) {
           {formatDuration(recording.durationSeconds)}
         </span>
       </div>
-    </div>
+    </button>
   );
 }

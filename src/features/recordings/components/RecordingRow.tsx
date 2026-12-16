@@ -6,14 +6,22 @@ import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 
 const THUMBNAIL_BARS = 8;
 
-export function RecordingRow({ recording }: { recording: Recording }) {
+type RecordingRowProps = {
+  recording: Recording;
+  onOpen: (id: string) => void;
+};
+
+export function RecordingRow({ recording, onOpen }: RecordingRowProps) {
   const badge = recordingBadge(recording);
 
   return (
-    <li
-      data-tone={recordingTone(recording.id)}
-      className="flex items-center gap-3.5 border-t border-line-subtle py-2 pr-4 pl-2.5 text-sm first:border-t-0"
-    >
+    <li className="border-t border-line-subtle first:border-t-0">
+      <button
+        type="button"
+        onClick={() => onOpen(recording.id)}
+        data-tone={recordingTone(recording.id)}
+        className="flex w-full items-center gap-3.5 py-2 pr-4 pl-2.5 text-left text-sm -outline-offset-2 hover:bg-surface-hover"
+      >
       <span className="cover-gradient grid size-10 shrink-0 place-items-center rounded-md border border-line-strong text-(--tone-highlight)">
         <Waveform
           levels={recording.waveform.slice(0, THUMBNAIL_BARS)}
@@ -38,6 +46,7 @@ export function RecordingRow({ recording }: { recording: Recording }) {
       <span className="w-15 text-right text-soft">{formatDuration(recording.durationSeconds)}</span>
       <span className="w-17.5 text-right text-subtle">{formatBytes(recording.sizeBytes)}</span>
       <span className="w-10 text-right text-2xs text-faint uppercase">{recording.format}</span>
+      </button>
     </li>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Home } from "@/features/home/Home";
+import { RecordingDetail } from "@/features/recordings/RecordingDetail";
 import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
 import { Settings } from "@/features/settings/Settings";
@@ -19,9 +20,17 @@ export function App() {
   const { recordings, isLoading } = useRecordings();
   const library = useLibrary(recordings);
 
+  const [openId, setOpenId] = useState<string>();
+  const openRecording = recordings.find(({ id }) => id === openId);
+
+  function navigate(next: Screen) {
+    setOpenId(undefined);
+    setScreen(next);
+  }
+
   function handleQueryChange(query: string) {
     library.setQuery(query);
-    setScreen("recordings");
+    navigate("recordings");
   }
 
   return (
@@ -32,19 +41,29 @@ export function App() {
       notice={notice}
       onDismissNotice={() => setNotice(undefined)}
       screen={screen}
-      onNavigate={setScreen}
+      onNavigate={navigate}
+      onOpenRecording={setOpenId}
       query={library.query}
       onQueryChange={handleQueryChange}
     >
-      {screen === "home" ? (
+      {openRecording ? (
+        <RecordingDetail
+          key={openRecording.id}
+          recording={openRecording}
+          isRecording={recorder.state.status === "recording"}
+          onBack={() => setOpenId(undefined)}
+          onError={setNotice}
+        />
+      ) : screen === "home" ? (
         <Home
           audioSources={audioSources}
           recorder={recorder}
           recordings={recordings}
-          onShowAllRecordings={() => setScreen("recordings")}
+          onShowAllRecordings={() => navigate("recordings")}
+          onOpenRecording={setOpenId}
         />
       ) : screen === "recordings" ? (
-        <Recordings library={library} recorder={recorder} isLoading={isLoading} />
+        <Recordings library={library} recorder={recorder} isLoading={isLoading} onOpen={setOpenId} />
       ) : (
         <Settings onError={setNotice} />
       )}

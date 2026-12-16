@@ -8,7 +8,14 @@ import { LibraryToolbar } from "./components/LibraryToolbar";
 import { RecordingRow } from "./components/RecordingRow";
 import type { Library } from "./use-library";
 
-function LibraryContent({ library }: { library: Library }) {
+type RecordingsProps = {
+  library: Library;
+  recorder: Recorder;
+  isLoading: boolean;
+  onOpen: (id: string) => void;
+};
+
+function LibraryContent({ library, onOpen }: Pick<RecordingsProps, "library" | "onOpen">) {
   const { items, view, reset } = library;
 
   if (items.length === 0) {
@@ -29,7 +36,7 @@ function LibraryContent({ library }: { library: Library }) {
     return (
       <ul className="overflow-hidden rounded-xl border border-line bg-surface-translucent">
         {items.map((recording) => (
-          <RecordingRow key={recording.id} recording={recording} />
+          <RecordingRow key={recording.id} recording={recording} onOpen={onOpen} />
         ))}
       </ul>
     );
@@ -39,7 +46,7 @@ function LibraryContent({ library }: { library: Library }) {
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-3.5">
       {items.map((recording) => (
         <li key={recording.id} className="flex flex-col gap-2">
-          <RecordingCard recording={recording} />
+          <RecordingCard recording={recording} onOpen={onOpen} />
           <div className="flex justify-between gap-2 px-0.5 text-xs text-subtle">
             <span>{formatRecordedAt(recording.recordedAt)}</span>
             <span>{formatBytes(recording.sizeBytes)}</span>
@@ -50,13 +57,7 @@ function LibraryContent({ library }: { library: Library }) {
   );
 }
 
-type RecordingsProps = {
-  library: Library;
-  recorder: Recorder;
-  isLoading: boolean;
-};
-
-export function Recordings({ library, recorder, isLoading }: RecordingsProps) {
+export function Recordings({ library, recorder, isLoading, onOpen }: RecordingsProps) {
   const { items, totalCount, totalBytes } = library;
   // Loading takes a few milliseconds; nothing is better than flashing an empty library.
   if (isLoading) return null;
@@ -72,7 +73,7 @@ export function Recordings({ library, recorder, isLoading }: RecordingsProps) {
             {items.length} de {totalCount} {totalCount === 1 ? "gravação" : "gravações"} ·{" "}
             {formatBytes(totalBytes)}
           </p>
-          <LibraryContent library={library} />
+          <LibraryContent library={library} onOpen={onOpen} />
         </>
       )}
     </div>

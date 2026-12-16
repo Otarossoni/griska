@@ -14,9 +14,16 @@ type HomeProps = {
   recorder: Recorder;
   recordings: Recording[];
   onShowAllRecordings: () => void;
+  onOpenRecording: (id: string) => void;
 };
 
-export function Home({ audioSources, recorder, recordings, onShowAllRecordings }: HomeProps) {
+export function Home({
+  audioSources,
+  recorder,
+  recordings,
+  onShowAllRecordings,
+  onOpenRecording,
+}: HomeProps) {
   const isLocked = recorder.state.status === "recording";
   const hasRecordings = recordings.length > 0;
 
@@ -44,7 +51,7 @@ export function Home({ audioSources, recorder, recordings, onShowAllRecordings }
           <ul className="grid grid-cols-5 gap-3">
             {recordings.slice(0, RECENT_LIMIT).map((recording) => (
               <li key={recording.id}>
-                <RecordingCard recording={recording} />
+                <RecordingCard recording={recording} onOpen={onOpenRecording} />
               </li>
             ))}
           </ul>
