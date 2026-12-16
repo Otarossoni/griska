@@ -1,6 +1,8 @@
 # Griska
 
-Aplicação desktop (Windows e Linux) para gravação de reuniões. Estágio atual: fundação técnica e interface da Home. Armazenamento e dispositivos de áudio são lidos do sistema; a gravação ainda não existe.
+Aplicação desktop (Windows e Linux) para gravação de reuniões. Grava o microfone e o áudio do sistema em faixas separadas, em FLAC ou WAV, e permite ouvir, renomear e excluir as gravações. Tudo fica no computador.
+
+O que falta está em [`docs/PENDENCIAS.md`](docs/PENDENCIAS.md).
 
 ## Stack
 
@@ -21,6 +23,9 @@ pnpm dev            # executa só a interface, em http://localhost:1420
 pnpm typecheck      # verifica os tipos
 pnpm build          # verifica os tipos e gera o frontend em dist/
 pnpm tauri build    # gera os instaladores do sistema atual
+
+cd src-tauri
+cargo test          # testa o backend
 ```
 
 ## Estrutura
@@ -30,13 +35,17 @@ src/
 ├── components/
 │   ├── layout/     # janela, barra de título, sidebar e barra superior
 │   └── ui/         # componentes reutilizáveis
-├── data/           # gravações (uma fictícia, por enquanto)
-├── features/       # telas: home e recordings
-├── lib/            # funções utilitárias
+├── features/       # telas: home, recordings e settings
+├── lib/            # funções utilitárias e ponte com o Rust
 └── styles/         # tokens de design e estilos globais
-mocks/              # áudio fictício, fora do pacote final
+docs/               # pendências, design e planos
 src-tauri/          # backend nativo, permissões, ícones e empacotamento
 ```
+
+As gravações ficam em uma pasta por reunião, dentro de `recordings/`, na pasta de dados do app:
+
+- Linux: `~/.local/share/com.otarossoni.griska/`
+- Windows: `%LOCALAPPDATA%\com.otarossoni.griska\`
 
 Cores, fontes, raios e gradientes ficam em `src/styles/tokens.css`.
 

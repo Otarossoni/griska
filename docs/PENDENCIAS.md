@@ -12,6 +12,9 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
 
 ## Gravação
 
+- [ ] **Testar a gravação em um computador com Windows**
+  - O quê: gravar, ouvir, desconectar um dispositivo e fechar o app durante uma gravação.
+  - Por quê: o suporte foi programado, mas só o Linux foi testado.
 - [ ] Pausar e retomar
 - [ ] Cortar trechos do áudio
 - [ ] Escolher a pasta onde as gravações são salvas
