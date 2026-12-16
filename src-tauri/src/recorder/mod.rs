@@ -8,7 +8,7 @@ use std::{
     path::Path,
     sync::{
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, PoisonError, TryLockError,
     },
     thread::JoinHandle,
     time::{Duration, Instant},
@@ -123,6 +123,13 @@ impl Recorder {
 
     pub fn state(&self) -> RecorderState {
         self.shared.state()
+    }
+
+    /// Whether recording, starting or stopping. Never waits.
+    pub fn is_busy(&self) -> bool {
+        // The lock is taken for as long as a start or a stop lasts.
+        matches!(self.active.try_lock(), Err(TryLockError::WouldBlock))
+            || self.state() != RecorderState::Idle
     }
 
     /// Returns once audio is being recorded. Errors are texts for the user.
@@ -283,6 +290,9 @@ impl Shared {
     ) -> StopReason {
         let mut last_levels = start;
         let mut last_flush = start;
+        // How far the queue was read. After a slow write it is behind the clock, and what is
+        // still queued must not be replaced by silence.
+        let mut read_until = start;
 
         loop {
             match events.recv_timeout(LEVELS_INTERVAL / 4) {
@@ -296,13 +306,19 @@ impl Shared {
                     }
                 }
                 Ok(event) => {
+                    if let SourceEvent::Audio { at, .. } = &event {
+                        read_until = *at;
+                    }
                     if let Err(error) = write_event(session, event, start) {
                         eprintln!("Could not write audio: {error}");
                         return StopReason::WriteFailed;
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => std::thread::sleep(LEVELS_INTERVAL / 4),
+                Err(RecvTimeoutError::Timeout) => read_until = Instant::now(),
+                Err(RecvTimeoutError::Disconnected) => {
+                    std::thread::sleep(LEVELS_INTERVAL / 4);
+                    read_until = Instant::now();
+                }
             }
 
             if stopped.try_recv() != Err(mpsc::TryRecvError::Empty) {
@@ -314,11 +330,13 @@ impl Shared {
             }
             if last_flush.elapsed() >= FLUSH_INTERVAL {
                 last_flush = Instant::now();
-                let elapsed = start.elapsed();
-                if let Some(reason) = limit_reached(elapsed, self.free_bytes()) {
+                if let Some(reason) = limit_reached(start.elapsed(), self.free_bytes()) {
                     return reason;
                 }
-                if let Err(error) = session.tick(elapsed).and_then(|()| session.flush()) {
+                if let Err(error) = session
+                    .tick(read_until - start)
+                    .and_then(|()| session.flush())
+                {
                     eprintln!("Could not save audio: {error}");
                     return StopReason::WriteFailed;
                 }
@@ -464,6 +482,64 @@ mod tests {
         assert!((0.3..2.0).contains(&metadata.duration_seconds));
         let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
         assert!(audio.iter().filter(|sample| **sample != 0).count() >= 4_700);
+    }
+
+    #[test]
+    fn a_slow_disk_does_not_lose_queued_audio() {
+        let mut setup = setup(BOTH, u64::MAX);
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        Arc::get_mut(&mut setup.recorder.shared).unwrap().free_space = Box::new(move |_| {
+            // The second call comes from the recording loop.
+            if calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 1 {
+                std::thread::sleep(Duration::from_millis(2_500));
+            }
+            Ok(u64::MAX)
+        });
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        for _ in 0..50 {
+            std::thread::sleep(Duration::from_millis(100));
+            events
+                .send(SourceEvent::Audio {
+                    kind: TrackKind::Microphone,
+                    samples: vec![0.5; 4_800],
+                    at: Instant::now(),
+                })
+                .unwrap();
+        }
+        setup.recorder.stop();
+
+        let id = setup.library.list()[0].metadata.id.clone();
+        let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
+        let heard = audio.iter().filter(|sample| **sample != 0).count();
+        assert!(heard > 50 * 4_800 - 9_600, "{heard} of 240000");
+    }
+
+    #[test]
+    fn is_busy_while_opening_devices() {
+        let mut setup = setup(BOTH, u64::MAX);
+        let (opening, entered) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let sync = Mutex::new((opening, released));
+        Arc::get_mut(&mut setup.recorder.shared).unwrap().open = Box::new(move |_, _| {
+            let sync = sync.lock().unwrap();
+            sync.0.send(()).unwrap();
+            sync.1.recv().unwrap();
+            Opened {
+                sources: Vec::new(),
+                failed: Vec::new(),
+                streams: Box::new(()),
+            }
+        });
+        assert!(!setup.recorder.is_busy());
+        std::thread::scope(|scope| {
+            scope.spawn(|| setup.recorder.start(request(), AudioFormat::Wav));
+            entered.recv().unwrap();
+            let is_busy = setup.recorder.is_busy();
+            release.send(()).unwrap();
+            assert!(is_busy);
+        });
+        assert!(!setup.recorder.is_busy());
     }
 
     #[test]

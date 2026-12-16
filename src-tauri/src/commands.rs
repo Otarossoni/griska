@@ -25,7 +25,7 @@ use crate::{
 pub struct AppState {
     library: Library,
     recorder: Recorder,
-    player: Player,
+    player: Arc<Player>,
     settings_path: PathBuf,
 }
 
@@ -55,14 +55,21 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         library: library.clone(),
         conversions: Mutex::new(conversions),
     });
+    let player = Arc::new(Player::new(PlayerEvents(app.clone())));
+    let recording_player = player.clone();
+    let open = move |request: &Request, events| {
+        // Otherwise the playback would end up in the system track.
+        recording_player.close();
+        open_sources(request, events)
+    };
     app.manage(AppState {
         recorder: Recorder::new(
             library.clone(),
             observer,
-            Box::new(open_sources),
+            Box::new(open),
             Box::new(available_bytes),
         ),
-        player: Player::new(PlayerEvents(app.clone())),
+        player,
         library,
         settings_path: app.path().app_config_dir()?.join("settings.json"),
     });
@@ -141,8 +148,6 @@ pub fn start_recording(
     microphone_id: Option<String>,
     system_id: Option<String>,
 ) -> Result<(), String> {
-    // Otherwise the playback would end up in the system track.
-    state.player.close();
     let request = Request {
         microphone_id,
         system_id,
@@ -213,12 +218,16 @@ pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(
         .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))
 }
 
-#[tauri::command(async)]
-pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    if state.recorder.state() != RecorderState::Idle {
+fn refuse_while_recording(state: &AppState) -> Result<(), String> {
+    if state.recorder.is_busy() {
         return Err("Pare a gravação para ouvir.".to_owned());
     }
+    Ok(())
+}
 
+#[tauri::command(async)]
+pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    refuse_while_recording(&state)?;
     let metadata = state.library.load(&id).map_err(|error| error.to_string())?;
     let dir = state.library.dir(&id).map_err(|error| error.to_string())?;
     let tracks = metadata
@@ -232,8 +241,10 @@ pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String>
 }
 
 #[tauri::command(async)]
-pub fn player_play(state: State<'_, AppState>) {
+pub fn player_play(state: State<'_, AppState>) -> Result<(), String> {
+    refuse_while_recording(&state)?;
     state.player.play();
+    Ok(())
 }
 
 #[tauri::command(async)]

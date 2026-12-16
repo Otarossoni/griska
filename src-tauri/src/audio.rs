@@ -28,6 +28,15 @@ pub fn device_id(device: &cpal::Device) -> Option<String> {
 
 /// Skips devices that disappear or fail while being described, so that a single
 /// faulty device does not hide the others.
+/// Whether a stream stops for good after this error.
+///
+/// Backends end the stream on errors they do not classify, so only the ones known to be
+/// harmless are left out. Otherwise the app would seem to work without any audio.
+pub fn is_fatal(kind: cpal::ErrorKind) -> bool {
+    use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
+    !matches!(kind, DeviceChanged | RealtimeDenied | Xrun)
+}
+
 fn describe(
     devices: impl Iterator<Item = cpal::Device>,
     default: Option<cpal::Device>,
@@ -86,6 +95,25 @@ mod tests {
             "pulseaudio:alsa_output.usb-headset.analog-stereo.monitor"
         ));
         assert!(!is_monitor("pulseaudio:alsa_input.usb-mic.mono-fallback"));
+    }
+
+    #[test]
+    fn unknown_stream_errors_are_fatal() {
+        use cpal::ErrorKind;
+        for kind in [
+            ErrorKind::DeviceNotAvailable,
+            ErrorKind::StreamInvalidated,
+            ErrorKind::BackendError,
+        ] {
+            assert!(is_fatal(kind), "{kind:?}");
+        }
+        for kind in [
+            ErrorKind::Xrun,
+            ErrorKind::DeviceChanged,
+            ErrorKind::RealtimeDenied,
+        ] {
+            assert!(!is_fatal(kind), "{kind:?}");
+        }
     }
 
     /// Needs a machine with an audio server: `cargo test -- --ignored --nocapture`.

@@ -17,7 +17,7 @@ use cpal::{
 
 use super::{session::Source, Opened, Request, SourceEvent};
 use crate::{
-    audio::{audio_host, device_id},
+    audio::{audio_host, device_id, is_fatal},
     library::TrackKind,
     wav::SAMPLE_RATE,
 };
@@ -85,12 +85,7 @@ fn open_source(
         let events = events.clone();
         move |error: cpal::Error| {
             eprintln!("Audio stream error: {error}");
-            if matches!(
-                error.kind(),
-                ErrorKind::DeviceNotAvailable
-                    | ErrorKind::StreamInvalidated
-                    | ErrorKind::HostUnavailable
-            ) {
+            if is_fatal(error.kind()) {
                 let _ = events.try_send(SourceEvent::Lost { kind });
             }
         }

@@ -40,7 +40,11 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
         return Ok(metadata.state);
     }
 
-    let repaired = repair_tracks(&dir, &metadata);
+    let repaired = match repair_tracks(&dir, &metadata) {
+        // Left as it is, to be tried again the next time the app opens.
+        Err(error) if !is_damage(&error) => return Err(error.into()),
+        repaired => repaired,
+    };
     let metadata = library.update(id, |metadata| {
         metadata.recovered = true;
         match repaired {
@@ -68,6 +72,14 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
     Ok(metadata.state)
 }
 
+/// Whether the file itself is bad, and not the access to it.
+fn is_damage(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof | io::ErrorKind::NotFound
+    )
+}
+
 struct Repaired {
     tracks: Vec<Track>,
     frames: u64,
@@ -84,19 +96,31 @@ fn repair_tracks(dir: &Path, metadata: &Metadata) -> io::Result<Repaired> {
                 frames = frames.max(length);
                 tracks.push(track.clone());
             }
-            Err(error) => eprintln!("Could not repair {}: {error}", track.file),
+            Err(error) if is_damage(&error) => {
+                eprintln!("Could not repair {}: {error}", track.file);
+            }
+            Err(error) => return Err(error),
         }
     }
     if tracks.is_empty() {
-        return Err(io::Error::other("no readable track"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "no readable track",
+        ));
     }
 
     let paths: Vec<_> = tracks.iter().map(|track| dir.join(&track.file)).collect();
     for path in &paths {
-        wav::pad(path, frames)?;
+        // The player copes with tracks of different lengths.
+        if let Err(error) = wav::pad(path, frames) {
+            eprintln!("Could not pad {}: {error}", path.display());
+        }
     }
     Ok(Repaired {
-        waveform: waveform(&paths, WAVEFORM_BARS)?,
+        waveform: waveform(&paths, WAVEFORM_BARS).unwrap_or_else(|error| {
+            eprintln!("Could not draw the waveform: {error}");
+            vec![0.0; WAVEFORM_BARS]
+        }),
         tracks,
         frames,
     })
@@ -220,6 +244,45 @@ mod tests {
         assert_eq!(metadata.state, RecordingState::Failed);
         assert_eq!(metadata.warnings.len(), 1);
         assert_eq!(fs::read(&path).unwrap(), b"garbage");
+    }
+
+    #[test]
+    fn a_missing_waveform_does_not_condemn_the_audio() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[TrackKind::Microphone]);
+        let path = library.dir(&id).unwrap().join("microphone.wav");
+        // Readable, but too wide for the waveform.
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: SAMPLE_RATE,
+            bits_per_sample: 24,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&path, spec).unwrap();
+        (0..100).for_each(|_| writer.write_sample(1 << 20).unwrap());
+        writer.finalize().unwrap();
+
+        recover(&library);
+
+        assert_eq!(library.load(&id).unwrap().state, RecordingState::Ready);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn temporary_errors_are_retried_next_time() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[TrackKind::Microphone]);
+        let path = library.dir(&id).unwrap().join("microphone.wav");
+        write_interrupted(&path, SECOND);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+
+        recover(&library);
+        assert_eq!(library.load(&id).unwrap().state, RecordingState::Recording);
+
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        recover(&library);
+        assert_eq!(library.load(&id).unwrap().state, RecordingState::Ready);
     }
 
     #[test]

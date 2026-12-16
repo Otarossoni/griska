@@ -22,7 +22,11 @@ use flac_codec::{decode::FlacSampleReader, metadata::Metadata as _};
 use hound::WavReader;
 use serde::Serialize;
 
-use crate::{audio::audio_host, library::TrackKind, wav::SAMPLE_RATE};
+use crate::{
+    audio::{audio_host, is_fatal},
+    library::TrackKind,
+    wav::SAMPLE_RATE,
+};
 
 /// Audio decoded ahead of time: 200 ms.
 const QUEUE_FRAMES: usize = SAMPLE_RATE as usize / 5;
@@ -439,12 +443,7 @@ impl Output {
             },
             move |error: cpal::Error| {
                 eprintln!("Audio output error: {error}");
-                if matches!(
-                    error.kind(),
-                    cpal::ErrorKind::DeviceNotAvailable
-                        | cpal::ErrorKind::StreamInvalidated
-                        | cpal::ErrorKind::HostUnavailable
-                ) {
+                if is_fatal(error.kind()) {
                     broken.store(true, Ordering::Relaxed);
                 }
             },
