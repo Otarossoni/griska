@@ -1,0 +1,379 @@
+//! One recording in progress, independent from real devices and from the real clock.
+
+use std::{io, path::PathBuf, time::Duration};
+
+use serde::Serialize;
+
+use super::track::{waveform, TrackWriter};
+use crate::{
+    library::{Library, LibraryError, RecordingState, Track, TrackKind},
+    recovery::WAVEFORM_BARS,
+    settings::AudioFormat,
+};
+
+pub const MIN_FREE_TO_START: u64 = 1024 * 1024 * 1024;
+pub const MIN_FREE_TO_CONTINUE: u64 = 500 * 1024 * 1024;
+/// A longer WAV would go beyond the 4 GB its header can describe.
+pub const MAX_DURATION: Duration = Duration::from_secs(12 * 60 * 60);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopReason {
+    User,
+    LowDisk,
+    MaxDuration,
+    AllSourcesLost,
+    WriteFailed,
+}
+
+impl StopReason {
+    /// Text for the user. `None` when stopping was their choice.
+    pub fn message(self) -> Option<&'static str> {
+        match self {
+            Self::User => None,
+            Self::LowDisk => Some("A gravação parou porque o disco está quase cheio."),
+            Self::MaxDuration => Some("A gravação parou ao atingir o limite de 12 horas."),
+            Self::AllSourcesLost => {
+                Some("A gravação parou porque os dispositivos foram desconectados.")
+            }
+            Self::WriteFailed => {
+                Some("A gravação parou porque não foi possível salvar o áudio no disco.")
+            }
+        }
+    }
+}
+
+/// An audio source that was opened successfully.
+#[derive(Debug, Clone)]
+pub struct Source {
+    pub kind: TrackKind,
+    pub device_name: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceStatus {
+    pub kind: TrackKind,
+    pub device_name: String,
+    pub is_lost: bool,
+}
+
+/// Peaks since the previous report, from 0 to 1. `None` when the source is not recorded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Levels {
+    pub microphone: Option<f32>,
+    pub system: Option<f32>,
+}
+
+pub fn limit_reached(elapsed: Duration, free_bytes: Option<u64>) -> Option<StopReason> {
+    if elapsed >= MAX_DURATION {
+        Some(StopReason::MaxDuration)
+    } else if free_bytes.is_some_and(|free| free < MIN_FREE_TO_CONTINUE) {
+        Some(StopReason::LowDisk)
+    } else {
+        None
+    }
+}
+
+pub struct Session {
+    library: Library,
+    id: String,
+    tracks: Vec<SessionTrack>,
+}
+
+struct SessionTrack {
+    status: SourceStatus,
+    path: PathBuf,
+    writer: TrackWriter,
+}
+
+impl Session {
+    /// Creates the files of a recording that already exists in the library.
+    pub fn create(library: Library, id: &str, sources: &[Source]) -> Result<Self, LibraryError> {
+        let dir = library.dir(id)?;
+        let mut tracks = Vec::new();
+        let mut saved = Vec::new();
+
+        for source in sources {
+            let file = format!("{}.wav", source.kind.file_stem());
+            let path = dir.join(&file);
+            tracks.push(SessionTrack {
+                status: SourceStatus {
+                    kind: source.kind,
+                    device_name: source.device_name.clone(),
+                    is_lost: false,
+                },
+                writer: TrackWriter::create(&path, source.sample_rate, source.channels)?,
+                path,
+            });
+            saved.push(Track {
+                kind: source.kind,
+                file,
+                device_name: source.device_name.clone(),
+            });
+        }
+
+        // Saved up front, so that the audio can be recovered if the app is killed.
+        library.update(id, |metadata| metadata.tracks = saved)?;
+        Ok(Self {
+            library,
+            id: id.to_owned(),
+            tracks,
+        })
+    }
+
+    pub fn sources(&self) -> Vec<SourceStatus> {
+        self.tracks
+            .iter()
+            .map(|track| track.status.clone())
+            .collect()
+    }
+
+    pub fn audio(&mut self, kind: TrackKind, samples: &[f32], end: Duration) -> io::Result<()> {
+        match self.track(kind) {
+            Some(track) if !track.status.is_lost => track.writer.push(samples, end),
+            _ => Ok(()),
+        }
+    }
+
+    /// Returns the text for the user, or `None` if the source was already lost.
+    pub fn lose(&mut self, kind: TrackKind) -> Option<&'static str> {
+        let track = self.track(kind)?;
+        if std::mem::replace(&mut track.status.is_lost, true) {
+            return None;
+        }
+        let message = match kind {
+            TrackKind::Microphone => {
+                "O microfone foi desconectado. A faixa dele segue em silêncio."
+            }
+            TrackKind::System => {
+                "A saída de áudio foi desconectada. A faixa do sistema segue em silêncio."
+            }
+        };
+        // Only explains what the user will hear, so failing to save it is not worth stopping.
+        let _ = self.library.update(&self.id, |metadata| {
+            metadata.warnings.push(message.to_owned())
+        });
+        Some(message)
+    }
+
+    pub fn all_lost(&self) -> bool {
+        self.tracks.iter().all(|track| track.status.is_lost)
+    }
+
+    pub fn tick(&mut self, now: Duration) -> io::Result<()> {
+        self.tracks
+            .iter_mut()
+            .try_for_each(|track| track.writer.tick(now))
+    }
+
+    pub fn flush(&mut self) -> io::Result<()> {
+        self.tracks
+            .iter_mut()
+            .try_for_each(|track| track.writer.flush())
+    }
+
+    pub fn take_levels(&mut self) -> Levels {
+        let mut level = |kind| self.track(kind).map(|track| track.writer.take_level());
+        Levels {
+            microphone: level(TrackKind::Microphone),
+            system: level(TrackKind::System),
+        }
+    }
+
+    /// Closes the files and publishes the recording in the library.
+    pub fn finish(self, total: Duration, reason: StopReason) -> Result<(), LibraryError> {
+        let mut paths = Vec::new();
+        for track in self.tracks {
+            track.writer.finish(total)?;
+            paths.push(track.path);
+        }
+        let waveform = waveform(&paths, WAVEFORM_BARS)?;
+
+        self.library.update(&self.id, |metadata| {
+            metadata.duration_seconds = total.as_secs_f64();
+            metadata.waveform = waveform;
+            metadata
+                .warnings
+                .extend(reason.message().map(str::to_owned));
+            metadata.state = match metadata.format {
+                AudioFormat::Flac => RecordingState::Converting,
+                AudioFormat::Wav => RecordingState::Ready,
+            };
+        })?;
+        Ok(())
+    }
+
+    fn track(&mut self, kind: TrackKind) -> Option<&mut SessionTrack> {
+        self.tracks
+            .iter_mut()
+            .find(|track| track.status.kind == kind)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Local;
+
+    use super::*;
+    use crate::wav::test_support::read;
+
+    const SECOND: usize = 48_000;
+
+    fn source(kind: TrackKind) -> Source {
+        Source {
+            kind,
+            device_name: "Device".to_owned(),
+            sample_rate: 48_000,
+            channels: 1,
+        }
+    }
+
+    fn session(
+        format: AudioFormat,
+        kinds: &[TrackKind],
+    ) -> (tempfile::TempDir, Library, String, Session) {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        let id = library.create(Local::now(), format).unwrap().id;
+        let sources: Vec<_> = kinds.iter().copied().map(source).collect();
+        let session = Session::create(library.clone(), &id, &sources).unwrap();
+        (dir, library, id, session)
+    }
+
+    const BOTH: [TrackKind; 2] = [TrackKind::Microphone, TrackKind::System];
+
+    #[test]
+    fn records_two_tracks_of_equal_length() {
+        let (_dir, library, id, mut session) = session(AudioFormat::Flac, &BOTH);
+        for second in 1..=2 {
+            let end = Duration::from_secs(second);
+            session
+                .audio(TrackKind::Microphone, &vec![0.5; SECOND], end)
+                .unwrap();
+            if second == 1 {
+                session
+                    .audio(TrackKind::System, &vec![0.25; SECOND], end)
+                    .unwrap();
+            }
+        }
+        assert_eq!(
+            session.take_levels(),
+            Levels {
+                microphone: Some(0.5),
+                system: Some(0.25)
+            }
+        );
+        session
+            .finish(Duration::from_secs(2), StopReason::User)
+            .unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        let folder = library.dir(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Converting);
+        assert_eq!(metadata.duration_seconds, 2.0);
+        assert_eq!(metadata.waveform, [1.0; 34]);
+        assert!(metadata.warnings.is_empty());
+        assert_eq!(metadata.tracks.len(), 2);
+        for track in &metadata.tracks {
+            assert_eq!(read(&folder.join(&track.file)).len(), 2 * SECOND);
+        }
+    }
+
+    #[test]
+    fn lists_tracks_from_the_start() {
+        let (_dir, library, id, _session) = session(AudioFormat::Wav, &BOTH);
+        // Recovery depends on this if the app is killed.
+        let files: Vec<_> = library
+            .load(&id)
+            .unwrap()
+            .tracks
+            .into_iter()
+            .map(|track| track.file)
+            .collect();
+        assert_eq!(files, ["microphone.wav", "system.wav"]);
+    }
+
+    #[test]
+    fn lost_source_becomes_silence() {
+        let (_dir, library, id, mut session) = session(AudioFormat::Wav, &BOTH);
+        let two = Duration::from_secs(2);
+        for kind in BOTH {
+            session.audio(kind, &vec![0.5; 2 * SECOND], two).unwrap();
+        }
+
+        assert!(session.lose(TrackKind::System).is_some());
+        assert!(session.lose(TrackKind::System).is_none());
+        assert!(!session.all_lost());
+        assert!(session.sources()[1].is_lost);
+        let five = Duration::from_secs(5);
+        for kind in BOTH {
+            // The system may keep sending audio from another device. It must be ignored.
+            session.audio(kind, &vec![0.5; 3 * SECOND], five).unwrap();
+        }
+        session.finish(five, StopReason::User).unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        let folder = library.dir(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.warnings.len(), 1);
+        let microphone = read(&folder.join("microphone.wav"));
+        let system = read(&folder.join("system.wav"));
+        assert_eq!((microphone.len(), system.len()), (5 * SECOND, 5 * SECOND));
+        assert!(microphone.iter().all(|sample| *sample != 0));
+        assert!(system[2 * SECOND..].iter().all(|sample| *sample == 0));
+    }
+
+    #[test]
+    fn knows_when_every_source_is_lost() {
+        let (_dir, _library, _id, mut session) = session(AudioFormat::Wav, &BOTH);
+        session.lose(TrackKind::System);
+        session.lose(TrackKind::Microphone);
+        assert!(session.all_lost());
+    }
+
+    #[test]
+    fn stops_on_low_disk() {
+        let now = Duration::from_secs(60);
+        assert_eq!(limit_reached(now, Some(500 * 1024 * 1024)), None);
+        assert_eq!(
+            limit_reached(now, Some(500 * 1024 * 1024 - 1)),
+            Some(StopReason::LowDisk)
+        );
+        assert_eq!(limit_reached(now, None), None);
+    }
+
+    #[test]
+    fn stops_at_twelve_hours() {
+        let limit = Duration::from_secs(43_200);
+        assert_eq!(limit_reached(limit - Duration::from_millis(1), None), None);
+        assert_eq!(limit_reached(limit, None), Some(StopReason::MaxDuration));
+    }
+
+    #[test]
+    fn unplanned_stop_is_explained_in_the_recording() {
+        let (_dir, library, id, session) = session(AudioFormat::Wav, &BOTH);
+        session
+            .finish(Duration::from_secs(1), StopReason::LowDisk)
+            .unwrap();
+        assert_eq!(
+            library.load(&id).unwrap().warnings,
+            ["A gravação parou porque o disco está quase cheio."]
+        );
+    }
+
+    #[test]
+    fn stop_without_audio_is_valid() {
+        let (_dir, library, id, session) = session(AudioFormat::Wav, &BOTH);
+        session.finish(Duration::ZERO, StopReason::User).unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.duration_seconds, 0.0);
+        assert_eq!(metadata.waveform, [0.0; 34]);
+        let file = library.dir(&id).unwrap().join("system.wav");
+        assert!(read(&file).is_empty());
+    }
+}

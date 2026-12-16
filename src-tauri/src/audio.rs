@@ -22,7 +22,7 @@ fn is_monitor(device_id: &str) -> bool {
     cfg!(target_os = "linux") && device_id.ends_with(".monitor")
 }
 
-fn device_id(device: &cpal::Device) -> Option<String> {
+pub fn device_id(device: &cpal::Device) -> Option<String> {
     device.id().ok().map(|id| id.to_string())
 }
 
@@ -52,12 +52,12 @@ fn describe(
 /// PipeWire is covered too, through its PulseAudio server. The raw ALSA fallback of
 /// `default_host` is avoided because it lists plugins as if they were devices.
 #[cfg(target_os = "linux")]
-fn audio_host() -> Result<cpal::Host, cpal::Error> {
+pub fn audio_host() -> Result<cpal::Host, cpal::Error> {
     cpal::host_from_id(cpal::HostId::PulseAudio)
 }
 
 #[cfg(not(target_os = "linux"))]
-fn audio_host() -> Result<cpal::Host, cpal::Error> {
+pub fn audio_host() -> Result<cpal::Host, cpal::Error> {
     Ok(cpal::default_host())
 }
 

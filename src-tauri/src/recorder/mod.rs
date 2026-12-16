@@ -1,1 +1,529 @@
+pub mod capture;
+pub mod session;
 pub mod track;
+
+use std::{
+    any::Any,
+    io,
+    path::Path,
+    sync::{
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+        Arc, Mutex, PoisonError,
+    },
+    thread::JoinHandle,
+    time::{Duration, Instant},
+};
+
+use chrono::Local;
+use serde::Serialize;
+
+use crate::{
+    library::{Library, TrackKind},
+    recovery,
+    settings::AudioFormat,
+};
+use session::{
+    limit_reached, Levels, Session, Source, SourceStatus, StopReason, MAX_DURATION,
+    MIN_FREE_TO_START,
+};
+
+/// Blocks waiting to be written. At about 20 ms each, enough for a slow disk.
+const QUEUE_BLOCKS: usize = 1_024;
+const LEVELS_INTERVAL: Duration = Duration::from_millis(100);
+const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
+
+pub enum SourceEvent {
+    Audio {
+        kind: TrackKind,
+        /// Interleaved, as delivered by the device.
+        samples: Vec<f32>,
+        /// When the last frame arrived.
+        at: Instant,
+    },
+    Lost {
+        kind: TrackKind,
+    },
+}
+
+/// What to record. `None` leaves the source out.
+#[derive(Debug, Clone, Default)]
+pub struct Request {
+    pub microphone_id: Option<String>,
+    pub system_id: Option<String>,
+}
+
+pub struct Opened {
+    pub sources: Vec<Source>,
+    /// Requested sources that could not be opened.
+    pub failed: Vec<TrackKind>,
+    /// Keeps the devices capturing until dropped.
+    pub streams: Box<dyn Any>,
+}
+
+pub type OpenSources = dyn Fn(&Request, SyncSender<SourceEvent>) -> Opened + Send + Sync;
+pub type FreeSpace = dyn Fn(&Path) -> io::Result<u64> + Send + Sync;
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "status")]
+pub enum RecorderState {
+    Idle,
+    #[serde(rename_all = "camelCase")]
+    Recording {
+        id: String,
+        /// Unix time in milliseconds.
+        started_at_ms: i64,
+        sources: Vec<SourceStatus>,
+    },
+}
+
+pub trait RecorderObserver: Send + Sync {
+    fn state_changed(&self, state: &RecorderState);
+    fn levels(&self, levels: &Levels);
+    fn notice(&self, message: &str);
+    fn finished(&self, id: &str);
+}
+
+pub struct Recorder {
+    shared: Arc<Shared>,
+    /// Held while starting and stopping, so that both are never concurrent.
+    active: Mutex<Option<Active>>,
+}
+
+struct Shared {
+    library: Library,
+    observer: Arc<dyn RecorderObserver>,
+    open: Box<OpenSources>,
+    free_space: Box<FreeSpace>,
+    state: Mutex<RecorderState>,
+}
+
+struct Active {
+    stop: mpsc::Sender<()>,
+    thread: JoinHandle<()>,
+}
+
+impl Recorder {
+    pub fn new(
+        library: Library,
+        observer: Arc<dyn RecorderObserver>,
+        open: Box<OpenSources>,
+        free_space: Box<FreeSpace>,
+    ) -> Self {
+        Self {
+            shared: Arc::new(Shared {
+                library,
+                observer,
+                open,
+                free_space,
+                state: Mutex::new(RecorderState::Idle),
+            }),
+            active: Mutex::new(None),
+        }
+    }
+
+    pub fn state(&self) -> RecorderState {
+        self.shared.state()
+    }
+
+    /// Returns once audio is being recorded. Errors are texts for the user.
+    pub fn start(&self, request: Request, format: AudioFormat) -> Result<(), String> {
+        let mut active = self.lock_active();
+        if self.state() != RecorderState::Idle {
+            return Err("Já existe uma gravação em andamento.".to_owned());
+        }
+
+        let (stop, stopped) = mpsc::channel();
+        let (ready, started) = mpsc::channel();
+        let shared = self.shared.clone();
+        // Audio streams cannot change threads on every system, so one thread owns them.
+        let thread = std::thread::spawn(move || shared.run(&request, format, &ready, &stopped));
+
+        started
+            .recv()
+            .unwrap_or_else(|_| Err("Não foi possível iniciar a gravação.".to_owned()))?;
+        *active = Some(Active { stop, thread });
+        Ok(())
+    }
+
+    /// Returns once the files are final. Does nothing when idle.
+    pub fn stop(&self) {
+        if let Some(active) = self.lock_active().take() {
+            let _ = active.stop.send(());
+            let _ = active.thread.join();
+        }
+    }
+
+    fn lock_active(&self) -> std::sync::MutexGuard<'_, Option<Active>> {
+        self.active.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Shared {
+    fn state(&self) -> RecorderState {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set_state(&self, state: RecorderState) {
+        *self.state.lock().unwrap_or_else(PoisonError::into_inner) = state.clone();
+        self.observer.state_changed(&state);
+    }
+
+    /// Free space where the recordings are, even before their folder exists.
+    fn free_bytes(&self) -> Option<u64> {
+        (self.free_space)(self.library.root()).ok()
+    }
+
+    /// The whole life of a recording.
+    fn run(
+        &self,
+        request: &Request,
+        format: AudioFormat,
+        ready: &mpsc::Sender<Result<(), String>>,
+        stopped: &Receiver<()>,
+    ) {
+        let (sender, events) = mpsc::sync_channel(QUEUE_BLOCKS);
+        let (id, mut session, opened) = match self.prepare(request, format, sender) {
+            Ok(prepared) => prepared,
+            Err(message) => {
+                let _ = ready.send(Err(message));
+                return;
+            }
+        };
+
+        let start = Instant::now();
+        let started_at_ms = Local::now().timestamp_millis();
+        let publish = |session: &Session| {
+            self.set_state(RecorderState::Recording {
+                id: id.clone(),
+                started_at_ms,
+                sources: session.sources(),
+            });
+        };
+        publish(&session);
+        let _ = ready.send(Ok(()));
+        for kind in &opened.failed {
+            self.observer.notice(failed_source_message(*kind));
+        }
+
+        let reason = self.record(&mut session, start, &events, stopped, &publish);
+
+        let total = start.elapsed().min(MAX_DURATION);
+        drop(opened);
+        for event in events.try_iter() {
+            let _ = write_event(&mut session, event, start);
+        }
+        if let Err(error) = session.finish(total, reason) {
+            eprintln!("Could not finish {id}: {error}");
+            // Only this one: others may be in the middle of a conversion.
+            if let Err(error) = recovery::recover_one(&self.library, &id) {
+                eprintln!("Could not recover {id}: {error}");
+            }
+        }
+
+        if let Some(message) = reason.message() {
+            self.observer.notice(message);
+        }
+        self.set_state(RecorderState::Idle);
+        self.observer.finished(&id);
+    }
+
+    fn prepare(
+        &self,
+        request: &Request,
+        format: AudioFormat,
+        events: SyncSender<SourceEvent>,
+    ) -> Result<(String, Session, Opened), String> {
+        if self
+            .free_bytes()
+            .is_some_and(|free| free < MIN_FREE_TO_START)
+        {
+            return Err("É preciso ter pelo menos 1 GB livre no disco para gravar.".to_owned());
+        }
+
+        let opened = (self.open)(request, events);
+        if opened.sources.is_empty() {
+            return Err("Não foi possível abrir nenhum dispositivo de áudio.".to_owned());
+        }
+
+        let id = self
+            .library
+            .create(Local::now(), format)
+            .map_err(|error| error.to_string())?
+            .id;
+        let session = self
+            .library
+            .update(&id, |metadata| {
+                metadata.warnings = opened
+                    .failed
+                    .iter()
+                    .map(|kind| failed_source_message(*kind).to_owned())
+                    .collect();
+            })
+            .and_then(|_| Session::create(self.library.clone(), &id, &opened.sources));
+
+        match session {
+            Ok(session) => Ok((id, session, opened)),
+            Err(error) => {
+                let _ = self.library.discard(&id);
+                Err(error.to_string())
+            }
+        }
+    }
+
+    fn record(
+        &self,
+        session: &mut Session,
+        start: Instant,
+        events: &Receiver<SourceEvent>,
+        stopped: &Receiver<()>,
+        publish: &dyn Fn(&Session),
+    ) -> StopReason {
+        let mut last_levels = start;
+        let mut last_flush = start;
+
+        loop {
+            match events.recv_timeout(LEVELS_INTERVAL / 4) {
+                Ok(SourceEvent::Lost { kind }) => {
+                    if let Some(message) = session.lose(kind) {
+                        publish(session);
+                        if session.all_lost() {
+                            return StopReason::AllSourcesLost;
+                        }
+                        self.observer.notice(message);
+                    }
+                }
+                Ok(event) => {
+                    if let Err(error) = write_event(session, event, start) {
+                        eprintln!("Could not write audio: {error}");
+                        return StopReason::WriteFailed;
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => std::thread::sleep(LEVELS_INTERVAL / 4),
+            }
+
+            if stopped.try_recv() != Err(mpsc::TryRecvError::Empty) {
+                return StopReason::User;
+            }
+            if last_levels.elapsed() >= LEVELS_INTERVAL {
+                last_levels = Instant::now();
+                self.observer.levels(&session.take_levels());
+            }
+            if last_flush.elapsed() >= FLUSH_INTERVAL {
+                last_flush = Instant::now();
+                let elapsed = start.elapsed();
+                if let Some(reason) = limit_reached(elapsed, self.free_bytes()) {
+                    return reason;
+                }
+                if let Err(error) = session.tick(elapsed).and_then(|()| session.flush()) {
+                    eprintln!("Could not save audio: {error}");
+                    return StopReason::WriteFailed;
+                }
+            }
+        }
+    }
+}
+
+fn write_event(session: &mut Session, event: SourceEvent, start: Instant) -> io::Result<()> {
+    match event {
+        // Audio from before the start belongs to nobody.
+        SourceEvent::Audio { kind, samples, at } if at > start => {
+            session.audio(kind, &samples, at - start)
+        }
+        _ => Ok(()),
+    }
+}
+
+fn failed_source_message(kind: TrackKind) -> &'static str {
+    match kind {
+        TrackKind::Microphone => "Não foi possível gravar o microfone.",
+        TrackKind::System => "Não foi possível gravar o áudio do sistema.",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{library::RecordingState, wav::test_support::read};
+
+    #[derive(Default)]
+    struct Log {
+        notices: Mutex<Vec<String>>,
+        finished: Mutex<Vec<String>>,
+        levels: Mutex<usize>,
+    }
+
+    impl RecorderObserver for Log {
+        fn state_changed(&self, _state: &RecorderState) {}
+        fn levels(&self, _levels: &Levels) {
+            *self.levels.lock().unwrap() += 1;
+        }
+        fn notice(&self, message: &str) {
+            self.notices.lock().unwrap().push(message.to_owned());
+        }
+        fn finished(&self, id: &str) {
+            self.finished.lock().unwrap().push(id.to_owned());
+        }
+    }
+
+    struct Setup {
+        _dir: tempfile::TempDir,
+        library: Library,
+        log: Arc<Log>,
+        recorder: Recorder,
+        events: Arc<Mutex<Option<SyncSender<SourceEvent>>>>,
+    }
+
+    fn setup(working: &'static [TrackKind], free: u64) -> Setup {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        let log = Arc::new(Log::default());
+        let events = Arc::new(Mutex::new(None));
+        let sender = events.clone();
+        let open = move |_: &Request, events| {
+            *sender.lock().unwrap() = Some(events);
+            Opened {
+                sources: working
+                    .iter()
+                    .map(|kind| Source {
+                        kind: *kind,
+                        device_name: "Device".to_owned(),
+                        sample_rate: 48_000,
+                        channels: 1,
+                    })
+                    .collect(),
+                failed: [TrackKind::Microphone, TrackKind::System]
+                    .into_iter()
+                    .filter(|kind| !working.contains(kind))
+                    .collect(),
+                streams: Box::new(()),
+            }
+        };
+        Setup {
+            recorder: Recorder::new(
+                library.clone(),
+                log.clone(),
+                Box::new(open),
+                Box::new(move |_| Ok(free)),
+            ),
+            _dir: dir,
+            library,
+            log,
+            events,
+        }
+    }
+
+    const BOTH: &[TrackKind] = &[TrackKind::Microphone, TrackKind::System];
+
+    fn request() -> Request {
+        Request {
+            microphone_id: Some("mic".to_owned()),
+            system_id: Some("out".to_owned()),
+        }
+    }
+
+    fn wait_until(condition: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !condition() {
+            assert!(start.elapsed() < Duration::from_secs(5), "timed out");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn records_until_stopped() {
+        let setup = setup(BOTH, u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        let RecorderState::Recording { id, sources, .. } = setup.recorder.state() else {
+            panic!("not recording");
+        };
+        assert_eq!(sources.len(), 2);
+
+        std::thread::sleep(Duration::from_millis(300));
+        let events = setup.events.lock().unwrap().take().unwrap();
+        events
+            .send(SourceEvent::Audio {
+                kind: TrackKind::Microphone,
+                samples: vec![0.5; 4_800],
+                at: Instant::now(),
+            })
+            .unwrap();
+        setup.recorder.stop();
+
+        assert_eq!(setup.recorder.state(), RecorderState::Idle);
+        assert_eq!(*setup.log.finished.lock().unwrap(), [id.clone()]);
+        assert!(*setup.log.levels.lock().unwrap() > 0);
+        let metadata = setup.library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert!((0.3..2.0).contains(&metadata.duration_seconds));
+        let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
+        assert!(audio.iter().filter(|sample| **sample != 0).count() >= 4_700);
+    }
+
+    #[test]
+    fn second_start_fails() {
+        let setup = setup(BOTH, u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        assert_eq!(
+            setup.recorder.start(request(), AudioFormat::Wav),
+            Err("Já existe uma gravação em andamento.".to_owned())
+        );
+        assert_eq!(setup.library.list().len(), 1);
+        setup.recorder.stop();
+        setup.recorder.stop();
+    }
+
+    #[test]
+    fn refuses_to_start_below_one_gigabyte() {
+        let setup = setup(BOTH, 1024 * 1024 * 1024 - 1);
+        let error = setup
+            .recorder
+            .start(request(), AudioFormat::Wav)
+            .unwrap_err();
+        assert!(error.contains("1 GB"), "{error}");
+        assert!(setup.library.list().is_empty());
+    }
+
+    #[test]
+    fn failed_start_leaves_nothing() {
+        let setup = setup(&[], u64::MAX);
+        assert!(setup.recorder.start(request(), AudioFormat::Wav).is_err());
+        assert!(setup.library.list().is_empty());
+        assert_eq!(setup.recorder.state(), RecorderState::Idle);
+    }
+
+    #[test]
+    fn records_what_opens_and_explains_the_rest() {
+        let setup = setup(&[TrackKind::Microphone], u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup.recorder.stop();
+
+        assert_eq!(setup.log.notices.lock().unwrap().len(), 1);
+        let metadata = &setup.library.list()[0].metadata;
+        assert_eq!(metadata.tracks.len(), 1);
+        assert_eq!(metadata.warnings.len(), 1);
+    }
+
+    #[test]
+    fn stops_when_every_source_is_lost() {
+        let setup = setup(BOTH, u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        for kind in BOTH {
+            events.send(SourceEvent::Lost { kind: *kind }).unwrap();
+        }
+        wait_until(|| setup.recorder.state() == RecorderState::Idle);
+        assert_eq!(
+            setup.library.list()[0].metadata.state,
+            RecordingState::Ready
+        );
+
+        // The recorder is usable again without an explicit stop.
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup.recorder.stop();
+        assert_eq!(setup.library.list().len(), 2);
+    }
+}

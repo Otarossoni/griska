@@ -27,7 +27,8 @@ pub fn recover(library: &Library) -> Vec<String> {
     pending
 }
 
-fn recover_one(library: &Library, id: &str) -> Result<RecordingState, LibraryError> {
+/// Returns the state the recording ends up in.
+pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, LibraryError> {
     let metadata = library.load(id)?;
     let dir = library.dir(id)?;
 
