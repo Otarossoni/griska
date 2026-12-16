@@ -131,6 +131,7 @@ pub fn ensure(
         return Err(ModelError::NoSpace);
     }
 
+    progress(done as f64 / total as f64);
     for file in files.iter().filter(|file| !is_present(dir, file)) {
         let path = partial_path(dir, file);
         let mut partial = OpenOptions::new().create(true).append(true).open(&path)?;
