@@ -222,8 +222,26 @@ impl Library {
         Ok(())
     }
 
+    /// A missing or damaged transcript leaves the recording ready to be transcribed again.
     pub fn load_transcript(&self, id: &str) -> Result<Transcript, LibraryError> {
-        Ok(json_file::read(&self.dir(id)?.join(TRANSCRIPT_FILE))?)
+        let _guard = self.lock();
+        json_file::read(&self.dir(id)?.join(TRANSCRIPT_FILE)).map_err(|error| {
+            let is_lost = matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
+            );
+            if is_lost {
+                let result = self.update_locked(id, |metadata| {
+                    if metadata.transcription == TranscriptionState::Done {
+                        metadata.transcription = TranscriptionState::None;
+                    }
+                });
+                if let Err(error) = result {
+                    eprintln!("Could not update {id}: {error}");
+                }
+            }
+            error.into()
+        })
     }
 
     /// Newest first. Folders that are not recordings are ignored.
@@ -623,5 +641,26 @@ mod tests {
         library.save_transcript(&id, &transcript()).unwrap();
 
         assert_eq!(library.list()[0].size_bytes, 1000);
+    }
+
+    #[test]
+    fn damaged_transcript_can_be_redone() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        let path = library.dir(&id).unwrap().join(TRANSCRIPT_FILE);
+        let breakages: [fn(&Path); 3] = [
+            |path| fs::write(path, "{oops").unwrap(),
+            |path| fs::write(path, "").unwrap(),
+            |path| fs::remove_file(path).unwrap(),
+        ];
+
+        for damage in breakages {
+            library.save_transcript(&id, &transcript()).unwrap();
+            damage(&path);
+
+            assert!(library.load_transcript(&id).is_err());
+            let metadata = library.load(&id).unwrap();
+            assert_eq!(metadata.transcription, TranscriptionState::None);
+        }
     }
 }

@@ -56,6 +56,9 @@ pub fn run() {
             commands::player_close,
             commands::get_waveforms,
             commands::open_recording_folder,
+            commands::transcribe_recording,
+            commands::get_transcript,
+            commands::get_transcription_state,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

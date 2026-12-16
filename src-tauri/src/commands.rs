@@ -1,7 +1,7 @@
 //! Bridge between the interface and the recordings. Errors are texts in pt-BR.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         mpsc::{self, Sender},
         Arc, Mutex, PoisonError,
@@ -12,14 +12,20 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::{
     convert::convert_or_warn,
-    library::{Library, RecordingState, RecordingSummary, TrackKind},
+    library::{Library, RecordingState, RecordingSummary, TrackKind, TranscriptionState},
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
     },
     recovery,
-    settings::{self, Settings},
+    settings::{self, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
+    transcription::{
+        engine::{Engine, Parakeet},
+        model::{self, ModelError},
+        transcript::{group, Line},
+        Active, Transcriber, TranscriptionObserver,
+    },
 };
 
 /// Detail of the waveform on the screen of a recording.
@@ -29,6 +35,7 @@ pub struct AppState {
     library: Library,
     recorder: Recorder,
     player: Arc<Player>,
+    transcriber: Arc<Transcriber>,
     settings_path: PathBuf,
 }
 
@@ -36,18 +43,64 @@ pub struct AppState {
 /// takes unfinished recordings as interrupted.
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
+    let settings_path = app.path().app_config_dir()?.join("settings.json");
+    let model_dir = storage_dir(app)?.join("models").join(model::NAME);
+    let recording_app = app.clone();
+    let transcriber = Arc::new(Transcriber::new(
+        library.clone(),
+        Arc::new(TranscriptionEvents(app.clone())),
+        Box::new(move |progress, keep_going| prepare_model(&model_dir, progress, keep_going)),
+        // The recorder is only created below.
+        Box::new(move || {
+            recording_app
+                .try_state::<AppState>()
+                .is_some_and(|state| state.recorder.is_busy())
+        }),
+    ));
+    let automatic = AutomaticTranscription {
+        library: library.clone(),
+        transcriber: transcriber.clone(),
+        settings_path: settings_path.clone(),
+    };
+
     let (conversions, pending) = mpsc::channel::<String>();
 
     let worker_app = app.clone();
     let worker_library = library.clone();
+    let worker_transcriber = transcriber.clone();
+    let worker_automatic = automatic.clone();
     std::thread::spawn(move || {
         let convert = |id: &str| {
             let warn = |message: &str| emit(&worker_app, "notice", message);
             convert_or_warn(&worker_library, id, &available_bytes, &warn);
             notify_library(&worker_app);
+            worker_automatic.request(id);
         };
+        // Those that the app did not finish saving, and so could not be transcribed yet.
+        let unfinished: Vec<_> = worker_library
+            .list()
+            .into_iter()
+            .map(|summary| summary.metadata)
+            .filter(|metadata| {
+                matches!(
+                    metadata.state,
+                    RecordingState::Recording | RecordingState::Converting
+                )
+            })
+            .map(|metadata| metadata.id)
+            .collect();
         let interrupted = recovery::recover(&worker_library);
         notify_library(&worker_app);
+        for summary in worker_library.list().into_iter().rev() {
+            let metadata = summary.metadata;
+            if metadata.transcription == TranscriptionState::Pending {
+                request_or_log(&worker_transcriber, &metadata.id);
+            }
+        }
+        unfinished
+            .iter()
+            .rev()
+            .for_each(|id| worker_automatic.request(id));
         interrupted.iter().for_each(|id| convert(id));
         pending.iter().for_each(|id| convert(&id));
     });
@@ -56,6 +109,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         app: app.clone(),
         library: library.clone(),
         conversions: Mutex::new(conversions),
+        automatic,
     });
     let player = Arc::new(Player::new(PlayerEvents(app.clone())));
     let recording_player = player.clone();
@@ -73,7 +127,8 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         ),
         player,
         library,
-        settings_path: app.path().app_config_dir()?.join("settings.json"),
+        transcriber,
+        settings_path,
     });
     Ok(())
 }
@@ -91,6 +146,78 @@ struct Events {
     app: AppHandle,
     library: Library,
     conversions: Mutex<Sender<String>>,
+    automatic: AutomaticTranscription,
+}
+
+/// Transcribes new recordings without being asked, if the user chose so.
+#[derive(Clone)]
+struct AutomaticTranscription {
+    library: Library,
+    transcriber: Arc<Transcriber>,
+    settings_path: PathBuf,
+}
+
+impl AutomaticTranscription {
+    /// Does nothing while the audio is not final.
+    fn request(&self, id: &str) {
+        let is_ready = self
+            .library
+            .load(id)
+            .is_ok_and(|metadata| metadata.state == RecordingState::Ready);
+        let mode = settings::load(&self.settings_path).transcription;
+        if is_ready && mode == TranscriptionMode::Automatic {
+            request_or_log(&self.transcriber, id);
+        }
+    }
+}
+
+fn request_or_log(transcriber: &Transcriber, id: &str) {
+    if let Err(error) = transcriber.request(id) {
+        eprintln!("Could not transcribe {id}: {error}");
+    }
+}
+
+fn prepare_model(
+    dir: &Path,
+    progress: &dyn Fn(f64),
+    keep_going: &dyn Fn() -> bool,
+) -> Result<Box<dyn Engine>, ModelError> {
+    model::ensure(
+        dir,
+        &model::FILES,
+        &model::fetch,
+        &available_bytes,
+        progress,
+        keep_going,
+    )?;
+    match Parakeet::load(dir) {
+        Ok(engine) => Ok(Box::new(engine)),
+        Err(error) => {
+            eprintln!("Could not load the model: {error}");
+            model::remove_damaged(dir, &model::FILES)?;
+            Err(if model::is_ready(dir, &model::FILES) {
+                ModelError::Io(error)
+            } else {
+                ModelError::Damaged
+            })
+        }
+    }
+}
+
+struct TranscriptionEvents(AppHandle);
+
+impl TranscriptionObserver for TranscriptionEvents {
+    fn state_changed(&self, active: Option<&Active>) {
+        emit(&self.0, "transcription-state", active);
+    }
+
+    fn library_changed(&self) {
+        notify_library(&self.0);
+    }
+
+    fn notice(&self, message: &str) {
+        emit(&self.0, "notice", message);
+    }
 }
 
 impl RecorderObserver for Events {
@@ -119,6 +246,7 @@ impl RecorderObserver for Events {
             let _ = conversions.send(id.to_owned());
         }
         notify_library(&self.app);
+        self.automatic.request(id);
     }
 }
 
@@ -201,6 +329,7 @@ pub fn delete_recording(
     id: &str,
 ) -> Result<(), String> {
     state.player.close();
+    state.transcriber.cancel(id);
     let result = state.library.delete(id);
     // Even an incomplete deletion takes the recording out of the list.
     notify_library(&app);
@@ -317,4 +446,32 @@ pub fn player_set_speed(state: State<'_, AppState>, speed: f32) {
 #[tauri::command(async)]
 pub fn player_close(state: State<'_, AppState>) {
     state.player.close();
+}
+
+#[tauri::command(async)]
+pub fn transcribe_recording(state: State<'_, AppState>, id: &str) -> Result<(), String> {
+    state.transcriber.request(id)
+}
+
+/// What was said, in blocks ready to be read.
+#[tauri::command(async)]
+pub fn get_transcript(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: &str,
+) -> Result<Vec<Line>, String> {
+    match state.library.load_transcript(id) {
+        Ok(transcript) => Ok(group(transcript.lines)),
+        Err(error) => {
+            eprintln!("Could not read the transcript of {id}: {error}");
+            // It may have gone back to not transcribed.
+            notify_library(&app);
+            Err("Não foi possível ler a transcrição. Transcreva de novo.".to_owned())
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_transcription_state(state: State<'_, AppState>) -> Option<Active> {
+    state.transcriber.active()
 }
