@@ -120,6 +120,18 @@ pub fn repair(path: &Path) -> io::Result<u64> {
     }
 }
 
+/// Adds silence to a valid file until it has `frames`. Longer files are left as they are.
+pub fn pad(path: &Path, frames: u64) -> io::Result<()> {
+    let missing = frames.saturating_sub(repair(path)?);
+    if missing > 0 {
+        let file = OpenOptions::new().write(true).open(path)?;
+        file.set_len(file.metadata()?.len() + missing * FRAME_LEN)?;
+        drop(file);
+        repair(path)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 pub mod test_support {
     use super::*;

@@ -1,0 +1,275 @@
+//! Repairs what an unexpected shutdown left behind. Runs once, when the app opens.
+
+use std::{fs, io, path::Path};
+
+use crate::{
+    convert::same_samples,
+    library::{Library, LibraryError, Metadata, RecordingState, Track},
+    recorder::track::waveform,
+    settings::AudioFormat,
+    wav::{self, SAMPLE_RATE},
+};
+
+pub const WAVEFORM_BARS: usize = 34;
+
+/// Repairs interrupted recordings and returns the ids that still need conversion.
+pub fn recover(library: &Library) -> Vec<String> {
+    let mut pending = Vec::new();
+
+    for summary in library.list().into_iter().rev() {
+        let id = summary.metadata.id;
+        match recover_one(library, &id) {
+            Ok(RecordingState::Converting) => pending.push(id),
+            Ok(_) => {}
+            Err(error) => eprintln!("Could not recover {id}: {error}"),
+        }
+    }
+    pending
+}
+
+fn recover_one(library: &Library, id: &str) -> Result<RecordingState, LibraryError> {
+    let metadata = library.load(id)?;
+    let dir = library.dir(id)?;
+
+    remove_temporary_files(&dir)?;
+    for track in &metadata.tracks {
+        remove_converted_wav(&dir, track);
+    }
+    if metadata.state != RecordingState::Recording {
+        return Ok(metadata.state);
+    }
+
+    let repaired = repair_tracks(&dir, &metadata);
+    let metadata = library.update(id, |metadata| {
+        metadata.recovered = true;
+        match repaired {
+            Ok(repaired) => {
+                if repaired.tracks.len() < metadata.tracks.len() {
+                    let warning = "Uma das faixas não pôde ser recuperada.";
+                    metadata.warnings.push(warning.to_owned());
+                }
+                metadata.tracks = repaired.tracks;
+                metadata.duration_seconds = repaired.frames as f64 / f64::from(SAMPLE_RATE);
+                metadata.waveform = repaired.waveform;
+                metadata.state = match metadata.format {
+                    AudioFormat::Flac => RecordingState::Converting,
+                    AudioFormat::Wav => RecordingState::Ready,
+                };
+            }
+            Err(error) => {
+                eprintln!("Could not repair {id}: {error}");
+                let warning = "O áudio desta gravação não pôde ser recuperado.";
+                metadata.warnings.push(warning.to_owned());
+                metadata.state = RecordingState::Failed;
+            }
+        }
+    })?;
+    Ok(metadata.state)
+}
+
+struct Repaired {
+    tracks: Vec<Track>,
+    frames: u64,
+    waveform: Vec<f32>,
+}
+
+/// Keeps the tracks that can be read, all with the length of the longest one.
+fn repair_tracks(dir: &Path, metadata: &Metadata) -> io::Result<Repaired> {
+    let mut tracks = Vec::new();
+    let mut frames = 0;
+    for track in &metadata.tracks {
+        match wav::repair(&dir.join(&track.file)) {
+            Ok(length) => {
+                frames = frames.max(length);
+                tracks.push(track.clone());
+            }
+            Err(error) => eprintln!("Could not repair {}: {error}", track.file),
+        }
+    }
+    if tracks.is_empty() {
+        return Err(io::Error::other("no readable track"));
+    }
+
+    let paths: Vec<_> = tracks.iter().map(|track| dir.join(&track.file)).collect();
+    for path in &paths {
+        wav::pad(path, frames)?;
+    }
+    Ok(Repaired {
+        waveform: waveform(&paths, WAVEFORM_BARS)?,
+        tracks,
+        frames,
+    })
+}
+
+fn remove_temporary_files(dir: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "tmp") && path.is_file() {
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
+}
+
+/// Removes the WAV that a conversion could not remove, if the FLAC really replaces it.
+fn remove_converted_wav(dir: &Path, track: &Track) {
+    let flac = dir.join(&track.file);
+    let wav = flac.with_extension("wav");
+    if track.file.ends_with(".flac") && wav.is_file() && same_samples(&wav, &flac).unwrap_or(false)
+    {
+        if let Err(error) = fs::remove_file(&wav) {
+            eprintln!("Could not remove {}: {error}", wav.display());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use chrono::Local;
+
+    use super::*;
+    use crate::{
+        convert::convert_recording,
+        library::TrackKind,
+        wav::{
+            test_support::{read, write},
+            WavWriter,
+        },
+    };
+
+    const SECOND: usize = SAMPLE_RATE as usize;
+
+    fn library() -> (tempfile::TempDir, Library) {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        (dir, library)
+    }
+
+    fn create(library: &Library, format: AudioFormat, kinds: &[TrackKind]) -> String {
+        let id = library.create(Local::now(), format).unwrap().id;
+        library
+            .update(&id, |metadata| {
+                metadata.tracks = kinds
+                    .iter()
+                    .map(|kind| Track {
+                        kind: *kind,
+                        file: format!("{}.wav", kind.file_stem()),
+                        device_name: "Device".to_owned(),
+                    })
+                    .collect();
+            })
+            .unwrap();
+        id
+    }
+
+    /// Audio whose header still says it is empty, as if the app had been killed.
+    fn write_interrupted(path: &Path, frames: usize) {
+        drop(WavWriter::create(path).unwrap());
+        let mut file = fs::OpenOptions::new().append(true).open(path).unwrap();
+        file.write_all(&[1].repeat(frames * 2)).unwrap();
+    }
+
+    #[test]
+    fn recovers_an_interrupted_recording() {
+        for (format, state) in [
+            (AudioFormat::Flac, RecordingState::Converting),
+            (AudioFormat::Wav, RecordingState::Ready),
+        ] {
+            let (_dir, library) = library();
+            let id = create(
+                &library,
+                format,
+                &[TrackKind::Microphone, TrackKind::System],
+            );
+            let folder = library.dir(&id).unwrap();
+            write_interrupted(&folder.join("microphone.wav"), 3 * SECOND);
+            write_interrupted(&folder.join("system.wav"), 2 * SECOND);
+
+            let pending = recover(&library);
+
+            let metadata = library.load(&id).unwrap();
+            assert_eq!(metadata.state, state);
+            assert!(metadata.recovered);
+            assert_eq!(metadata.duration_seconds, 3.0);
+            assert_eq!(metadata.waveform.len(), 34);
+            assert_eq!(metadata.waveform[0], 1.0);
+            assert_eq!(read(&folder.join("microphone.wav")).len(), 3 * SECOND);
+            assert_eq!(read(&folder.join("system.wav")).len(), 3 * SECOND);
+            let expected = if format == AudioFormat::Flac {
+                vec![id]
+            } else {
+                vec![]
+            };
+            assert_eq!(pending, expected);
+        }
+    }
+
+    #[test]
+    fn unreadable_audio_is_kept() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Flac, &[TrackKind::Microphone]);
+        let path = library.dir(&id).unwrap().join("microphone.wav");
+        fs::write(&path, b"garbage").unwrap();
+
+        assert!(recover(&library).is_empty());
+
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Failed);
+        assert_eq!(metadata.warnings.len(), 1);
+        assert_eq!(fs::read(&path).unwrap(), b"garbage");
+    }
+
+    #[test]
+    fn one_readable_track_is_enough() {
+        let (_dir, library) = library();
+        let kinds = [TrackKind::Microphone, TrackKind::System];
+        let id = create(&library, AudioFormat::Wav, &kinds);
+        let folder = library.dir(&id).unwrap();
+        fs::write(folder.join("microphone.wav"), b"garbage").unwrap();
+        write_interrupted(&folder.join("system.wav"), SECOND);
+
+        recover(&library);
+
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.tracks.len(), 1);
+        assert_eq!(metadata.tracks[0].kind, TrackKind::System);
+        assert_eq!(metadata.warnings.len(), 1);
+        assert!(folder.join("microphone.wav").exists());
+    }
+
+    #[test]
+    fn resumes_a_pending_conversion() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Flac, &[TrackKind::Microphone]);
+        write(&library.dir(&id).unwrap().join("microphone.wav"), &[1, 2]);
+        library
+            .update(&id, |m| m.state = RecordingState::Converting)
+            .unwrap();
+
+        assert_eq!(recover(&library), [id.clone()]);
+        assert!(!library.load(&id).unwrap().recovered);
+    }
+
+    #[test]
+    fn removes_leftovers() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Flac, &[TrackKind::Microphone]);
+        let folder = library.dir(&id).unwrap();
+        let wav = folder.join("microphone.wav");
+        write(&wav, &[1, 2, 3]);
+        convert_recording(&library, &id, &|_| Ok(u64::MAX)).unwrap();
+        fs::write(folder.join("system.flac.tmp"), b"x").unwrap();
+
+        write(&wav, &[1, 2, 3]);
+        recover(&library);
+        assert!(!wav.exists());
+        assert!(!folder.join("system.flac.tmp").exists());
+
+        write(&wav, &[1, 2, 4]);
+        recover(&library);
+        assert!(wav.exists(), "a WAV with different audio must be kept");
+    }
+}

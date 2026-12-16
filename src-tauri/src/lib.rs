@@ -3,6 +3,7 @@ mod convert;
 mod json_file;
 mod library;
 mod recorder;
+mod recovery;
 mod resample;
 mod settings;
 mod storage;
