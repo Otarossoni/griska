@@ -199,12 +199,10 @@ pub fn delete_recording(
     id: &str,
 ) -> Result<(), String> {
     state.player.close();
-    state
-        .library
-        .delete(id)
-        .map_err(|error| error.to_string())?;
+    let result = state.library.delete(id);
+    // Even an incomplete deletion takes the recording out of the list.
     notify_library(&app);
-    Ok(())
+    result.map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]

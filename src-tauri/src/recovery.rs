@@ -24,6 +24,7 @@ pub fn recover(library: &Library) -> Vec<String> {
             Err(error) => eprintln!("Could not recover {id}: {error}"),
         }
     }
+    library.finish_deletions();
     pending
 }
 
@@ -302,6 +303,66 @@ mod tests {
         assert_eq!(metadata.tracks[0].kind, TrackKind::System);
         assert_eq!(metadata.warnings.len(), 1);
         assert!(folder.join("microphone.wav").exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn finishes_an_interrupted_deletion() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[TrackKind::Microphone]);
+        library
+            .update(&id, |m| m.state = RecordingState::Ready)
+            .unwrap();
+        // Nothing can be removed from a read-only folder.
+        let locked = library.dir(&id).unwrap().join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::write(locked.join("microphone.wav"), [0; 1000]).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).unwrap();
+
+        let error = library.delete(&id).unwrap_err();
+        assert!(library.list().is_empty());
+        let left: Vec<_> = fs::read_dir(library.root())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(left.len(), 1);
+
+        let locked = left[0].join("locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        recover(&library);
+        assert_eq!(fs::read_dir(library.root()).unwrap().count(), 0);
+        assert!(error.to_string().contains("próxima abertura"), "{error}");
+    }
+
+    #[test]
+    fn only_removes_folders_marked_for_deletion() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[]);
+        let root = library.root();
+        let marked = root.join("2026-12-16T14-30-05.griska-deleting");
+        let foreign = [
+            "2026-12-16T14-30-06",
+            "2026-12-16T14-30-06.deleting",
+            "my folder.griska-deleting",
+            ".griska-deleting",
+        ];
+        for name in foreign {
+            fs::create_dir(root.join(name)).unwrap();
+        }
+        let file = root.join("2026-12-16T14-30-07.griska-deleting");
+        fs::write(&file, b"x").unwrap();
+        fs::create_dir(&marked).unwrap();
+        fs::write(marked.join("system.wav"), b"x").unwrap();
+
+        recover(&library);
+
+        assert!(!marked.exists());
+        assert!(library.dir(&id).is_ok());
+        assert!(file.exists());
+        for name in foreign {
+            assert!(root.join(name).exists(), "{name}");
+        }
     }
 
     #[test]

@@ -11,6 +11,9 @@ use crate::{json_file, settings::AudioFormat};
 
 const METADATA_FILE: &str = "metadata.json";
 const METADATA_VERSION: u32 = 1;
+/// Added to the folder of a recording being deleted. Ids cannot contain it, so the folder
+/// leaves the list.
+const DELETING_SUFFIX: &str = ".griska-deleting";
 const MAX_TITLE_CHARS: usize = 120;
 const ID_FORMAT: &str = "%Y-%m-%dT%H-%M-%S";
 const MONTHS: [&str; 12] = [
@@ -86,6 +89,8 @@ pub enum LibraryError {
     NotFound,
     EmptyTitle,
     Busy,
+    /// Left the list, but some files are still on disk.
+    DeletionPending,
     Io(io::Error),
 }
 
@@ -95,6 +100,10 @@ impl fmt::Display for LibraryError {
             Self::NotFound => f.write_str("Gravação não encontrada."),
             Self::EmptyTitle => f.write_str("O nome não pode ficar vazio."),
             Self::Busy => f.write_str("Aguarde a gravação terminar de ser salva."),
+            Self::DeletionPending => f.write_str(
+                "Alguns arquivos da gravação ainda não puderam ser apagados. \
+                 O Griska tentará de novo na próxima abertura.",
+            ),
             Self::Io(error) => write!(f, "Não foi possível acessar a gravação: {error}"),
         }
     }
@@ -203,13 +212,37 @@ impl Library {
         Ok(())
     }
 
+    /// The folder is renamed first, so that an incomplete deletion can be finished by
+    /// `finish_deletions`.
     pub fn delete(&self, id: &str) -> Result<(), LibraryError> {
         let _guard = self.lock();
         let summary = self.summarize(id).ok_or(LibraryError::NotFound)?;
         match summary.metadata.state {
             RecordingState::Recording | RecordingState::Converting => Err(LibraryError::Busy),
             RecordingState::Ready | RecordingState::Failed => {
-                Ok(fs::remove_dir_all(self.dir(id)?)?)
+                let marked = self.root.join(format!("{id}{DELETING_SUFFIX}"));
+                fs::rename(self.dir(id)?, &marked)?;
+                fs::remove_dir_all(&marked).map_err(|error| {
+                    eprintln!("Could not delete {}: {error}", marked.display());
+                    LibraryError::DeletionPending
+                })
+            }
+        }
+    }
+
+    /// Removes what `delete` could not. Only touches folders that it marked.
+    pub fn finish_deletions(&self) {
+        let _guard = self.lock();
+        for entry in fs::read_dir(&self.root).into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            let is_marked = name
+                .to_str()
+                .and_then(|name| name.strip_suffix(DELETING_SUFFIX))
+                .is_some_and(is_valid_id);
+            if is_marked && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                if let Err(error) = fs::remove_dir_all(entry.path()) {
+                    eprintln!("Could not delete {}: {error}", entry.path().display());
+                }
             }
         }
     }
