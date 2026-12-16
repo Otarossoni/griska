@@ -10,6 +10,7 @@ mod resample;
 mod settings;
 mod storage;
 mod stretch;
+mod transcription;
 mod wav;
 
 use tauri::{Manager, WindowEvent};

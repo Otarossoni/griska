@@ -7,9 +7,10 @@ use std::{
 use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
-use crate::{json_file, settings::AudioFormat};
+use crate::{json_file, settings::AudioFormat, transcription::transcript::Transcript};
 
 const METADATA_FILE: &str = "metadata.json";
+const TRANSCRIPT_FILE: &str = "transcript.json";
 const METADATA_VERSION: u32 = 1;
 /// Added to the folder of a recording being deleted. Ids cannot contain it, so the folder
 /// leaves the list.
@@ -29,6 +30,16 @@ pub enum RecordingState {
     Ready,
     /// The audio could not be read. Its files are kept.
     Failed,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TranscriptionState {
+    #[default]
+    None,
+    /// Requested. Resumes when the app opens, if it was interrupted.
+    Pending,
+    Done,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -74,6 +85,9 @@ pub struct Metadata {
     pub warnings: Vec<String>,
     /// Normalized amplitudes, from 0 to 1.
     pub waveform: Vec<f32>,
+    /// Missing in recordings made before transcriptions existed.
+    #[serde(default)]
+    pub transcription: TranscriptionState,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -183,10 +197,33 @@ impl Library {
         change: impl FnOnce(&mut Metadata),
     ) -> Result<Metadata, LibraryError> {
         let _guard = self.lock();
+        self.update_locked(id, change)
+    }
+
+    /// The caller must hold the lock.
+    fn update_locked(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Metadata),
+    ) -> Result<Metadata, LibraryError> {
         let mut metadata = self.load(id)?;
         change(&mut metadata);
         json_file::write(&self.dir(id)?.join(METADATA_FILE), &metadata)?;
         Ok(metadata)
+    }
+
+    /// Holds the lock throughout, so that a recording deleted meanwhile does not come back.
+    pub fn save_transcript(&self, id: &str, transcript: &Transcript) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        json_file::write(&self.dir(id)?.join(TRANSCRIPT_FILE), transcript)?;
+        self.update_locked(id, |metadata| {
+            metadata.transcription = TranscriptionState::Done;
+        })?;
+        Ok(())
+    }
+
+    pub fn load_transcript(&self, id: &str) -> Result<Transcript, LibraryError> {
+        Ok(json_file::read(&self.dir(id)?.join(TRANSCRIPT_FILE))?)
     }
 
     /// Newest first. Folders that are not recordings are ignored.
@@ -311,6 +348,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
         tracks: Vec::new(),
         warnings: Vec::new(),
         waveform: Vec::new(),
+        transcription: TranscriptionState::None,
     }
 }
 
@@ -339,13 +377,16 @@ fn date_from_id(id: &str) -> DateTime<Local> {
         .unwrap_or_default()
 }
 
-/// Size of everything but the metadata, which is not worth counting.
+/// Size of everything but the JSON files, which are not worth counting.
 fn audio_size(dir: &Path) -> u64 {
     fs::read_dir(dir)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter(|entry| entry.file_name() != METADATA_FILE)
+        .filter(|entry| {
+            let name = entry.file_name();
+            name != METADATA_FILE && name != TRANSCRIPT_FILE
+        })
         .filter_map(|entry| entry.metadata().ok())
         .map(|metadata| metadata.len())
         .sum()
@@ -354,6 +395,7 @@ fn audio_size(dir: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transcription::transcript::Line;
 
     fn library() -> (tempfile::TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
@@ -515,5 +557,71 @@ mod tests {
         let id = library.create(at(16, 5), AudioFormat::Flac).unwrap().id;
         library.discard(&id).unwrap();
         assert!(library.list().is_empty());
+    }
+
+    fn transcript() -> Transcript {
+        Transcript {
+            version: 1,
+            model: "model".to_owned(),
+            lines: vec![Line {
+                kind: TrackKind::System,
+                start: 1.5,
+                end: 2.0,
+                text: "Olá.".to_owned(),
+            }],
+        }
+    }
+
+    #[test]
+    fn old_metadata_has_no_transcription() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        let path = library.dir(&id).unwrap().join(METADATA_FILE);
+        let mut old: serde_json::Value = json_file::read(&path).unwrap();
+        old.as_object_mut().unwrap().remove("transcription");
+        json_file::write(&path, &old).unwrap();
+
+        let metadata = &library.list()[0].metadata;
+
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.transcription, TranscriptionState::None);
+    }
+
+    #[test]
+    fn saving_a_transcript_marks_it_done() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+
+        library.save_transcript(&id, &transcript()).unwrap();
+
+        assert_eq!(library.load_transcript(&id).unwrap(), transcript());
+        assert_eq!(
+            library.load(&id).unwrap().transcription,
+            TranscriptionState::Done
+        );
+    }
+
+    #[test]
+    fn transcript_does_not_revive_a_deleted_recording() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        library.delete(&id).unwrap();
+
+        assert!(matches!(
+            library.save_transcript(&id, &transcript()),
+            Err(LibraryError::NotFound)
+        ));
+        assert!(!library.root().join(&id).exists());
+    }
+
+    #[test]
+    fn transcript_is_not_counted_as_audio() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        fs::write(library.dir(&id).unwrap().join("system.wav"), [0; 1000]).unwrap();
+
+        library.save_transcript(&id, &transcript()).unwrap();
+
+        assert_eq!(library.list()[0].size_bytes, 1000);
     }
 }
