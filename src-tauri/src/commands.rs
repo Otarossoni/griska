@@ -11,7 +11,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::{
-    convert::convert_recording,
+    convert::convert_or_warn,
     library::{Library, RecordingState, RecordingSummary, TrackKind},
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
@@ -39,9 +39,8 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let worker_library = library.clone();
     std::thread::spawn(move || {
         let convert = |id: &str| {
-            if let Err(error) = convert_recording(&worker_library, id, &available_bytes) {
-                eprintln!("Could not convert {id}: {error}");
-            }
+            let warn = |message: &str| emit(&worker_app, "notice", message);
+            convert_or_warn(&worker_library, id, &available_bytes, &warn);
             notify_library(&worker_app);
         };
         let interrupted = recovery::recover(&worker_library);

@@ -4,6 +4,7 @@ use std::{
     fs::{self, File},
     io::{self, BufReader, BufWriter},
     path::Path,
+    time::Duration,
 };
 
 use flac_codec::{
@@ -13,12 +14,18 @@ use flac_codec::{
 use hound::WavReader;
 
 use crate::{
-    library::{Library, LibraryError, RecordingState, Track},
+    library::{Library, LibraryError, Metadata, RecordingState, Track},
     settings::AudioFormat,
     wav::SAMPLE_RATE,
 };
 
 const BLOCK_SAMPLES: usize = 48_000;
+/// Waits between attempts to save the metadata.
+const RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_millis(250),
+    Duration::from_secs(1),
+    Duration::from_secs(3),
+];
 
 /// Converts every WAV track, then marks the recording as ready. A track that cannot be
 /// converted stays in WAV and adds a warning.
@@ -39,7 +46,7 @@ pub fn convert_recording(
 
         match convert_track(&wav, &dir.join(&file), free_space) {
             Ok(Outcome::Converted) => {
-                library.update(id, |metadata| {
+                update_with_retries(library, id, |metadata| {
                     for saved in &mut metadata.tracks {
                         if saved.kind == track.kind {
                             saved.file.clone_from(&file);
@@ -63,7 +70,7 @@ pub fn convert_recording(
         }
     }
 
-    library.update(id, |metadata| {
+    update_with_retries(library, id, |metadata| {
         let is_flac = |track: &Track| track.file.ends_with(".flac");
         metadata.format = if metadata.tracks.iter().all(is_flac) {
             AudioFormat::Flac
@@ -72,8 +79,40 @@ pub fn convert_recording(
         };
         metadata.state = RecordingState::Ready;
         metadata.warnings.extend(warning.map(str::to_owned));
-    })?;
-    Ok(())
+    })
+}
+
+/// Converts and tells the user if the recording could not be updated.
+pub fn convert_or_warn(
+    library: &Library,
+    id: &str,
+    free_space: &dyn Fn(&Path) -> io::Result<u64>,
+    warn: &dyn Fn(&str),
+) {
+    if let Err(error) = convert_recording(library, id, free_space) {
+        eprintln!("Could not convert {id}: {error}");
+        warn(
+            "Não foi possível concluir a conversão de uma gravação. O áudio foi mantido. \
+             Feche e abra o Griska para tentar de novo.",
+        );
+    }
+}
+
+/// Without this, a passing error would leave the recording as converting until the app
+/// is opened again.
+fn update_with_retries(
+    library: &Library,
+    id: &str,
+    change: impl Fn(&mut Metadata),
+) -> Result<(), LibraryError> {
+    for delay in RETRY_DELAYS {
+        match library.update(id, &change) {
+            Ok(_) => return Ok(()),
+            Err(error) => eprintln!("Could not update {id}, trying again: {error}"),
+        }
+        std::thread::sleep(delay);
+    }
+    library.update(id, change).map(|_| ())
 }
 
 enum Outcome {
@@ -301,6 +340,67 @@ mod tests {
         assert_eq!(metadata.tracks[1].file, "system.flac");
         assert!(metadata.warnings.is_empty());
         assert_eq!(read_flac(&folder.join("microphone.flac")), audio);
+    }
+
+    /// Makes every change to the metadata fail while the returned folder exists.
+    fn block_metadata(library: &Library, id: &str) -> std::path::PathBuf {
+        let blocker = library.dir(id).unwrap().join("metadata.json.tmp");
+        fs::create_dir(&blocker).unwrap();
+        blocker
+    }
+
+    #[test]
+    fn survives_a_temporary_metadata_error() {
+        // Without audio, only the last update happens.
+        for (audio, file) in [
+            (noise(1_000), "microphone.flac"),
+            (vec![], "microphone.wav"),
+        ] {
+            let (_dir, library, id) = recording(&[(TrackKind::Microphone, &audio)]);
+            let blocker = block_metadata(&library, &id);
+            let unblock = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                fs::remove_dir(blocker).unwrap();
+            });
+
+            let result = convert_recording(&library, &id, &|_| Ok(PLENTY));
+            unblock.join().unwrap();
+
+            result.unwrap();
+            let metadata = library.load(&id).unwrap();
+            assert_eq!(metadata.state, RecordingState::Ready);
+            assert_eq!(metadata.tracks[0].file, file);
+            assert!(metadata.warnings.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_lasting_metadata_error_is_explained_and_keeps_the_wav() {
+        let audio = noise(1_000);
+        let (_dir, library, id) = recording(&[(TrackKind::Microphone, &audio)]);
+        let blocker = block_metadata(&library, &id);
+        let warnings = std::cell::RefCell::new(Vec::new());
+        let warn = |message: &str| warnings.borrow_mut().push(message.to_owned());
+
+        convert_or_warn(&library, &id, &|_| Ok(PLENTY), &warn);
+
+        assert_eq!(warnings.borrow().len(), 1);
+        assert_eq!(library.load(&id).unwrap().tracks[0].file, "microphone.wav");
+        let wav = library.dir(&id).unwrap().join("microphone.wav");
+        assert_eq!(crate::wav::test_support::read(&wav), audio);
+
+        // The next start finishes the work.
+        fs::remove_dir(blocker).unwrap();
+        assert_eq!(
+            crate::recovery::recover(&library),
+            std::slice::from_ref(&id)
+        );
+        convert_or_warn(&library, &id, &|_| Ok(PLENTY), &warn);
+        assert_eq!(warnings.borrow().len(), 1);
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.tracks[0].file, "microphone.flac");
+        assert!(!wav.exists());
     }
 
     #[test]
