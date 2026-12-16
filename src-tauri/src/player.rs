@@ -395,12 +395,14 @@ fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
         Command::Pause => playback.pause(),
         Command::Seek(seconds) => {
             // A cast from a negative or invalid number gives 0.
-            playback.seek((seconds * f64::from(SAMPLE_RATE)) as u64)
+            playback.seek((seconds * f64::from(SAMPLE_RATE)) as u64)?;
+            // Right away, or the empty queue would be heard as a gap.
+            playback.fill()
         }
         Command::SetMuted(kind, muted) => {
             playback.rewind_queue()?;
             playback.mixer.set_muted(kind, muted);
-            Ok(())
+            playback.fill()
         }
         Command::Play | Command::Load(..) | Command::Close(_) => Ok(()),
     }
@@ -408,6 +410,20 @@ fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
 
 fn to_seconds(frames: u64) -> f64 {
     frames as f64 / f64::from(SAMPLE_RATE)
+}
+
+fn output_config(channels: u16) -> StreamConfig {
+    StreamConfig {
+        channels,
+        sample_rate: SAMPLE_RATE,
+        // PulseAudio would hold 2 seconds by default, and muting or pausing would only be
+        // heard after that. Other systems already use small buffers.
+        buffer_size: if cfg!(target_os = "linux") {
+            BufferSize::Fixed(SAMPLE_RATE / 25)
+        } else {
+            BufferSize::Default
+        },
+    }
 }
 
 /// The default output of the system, fed from a queue.
@@ -423,11 +439,7 @@ impl Output {
             .default_output_device()
             .ok_or_else(|| cpal::Error::new(cpal::ErrorKind::DeviceNotAvailable))?;
         let channels = device.default_output_config()?.channels();
-        let config = StreamConfig {
-            channels,
-            sample_rate: SAMPLE_RATE,
-            buffer_size: BufferSize::Default,
-        };
+        let config = output_config(channels);
 
         let queue = Arc::new(Mutex::new(VecDeque::with_capacity(QUEUE_FRAMES)));
         let is_broken = Arc::new(AtomicBool::new(false));
@@ -569,5 +581,16 @@ mod tests {
         mixer.set_muted(TrackKind::System, false);
         mixer.read(&mut out).unwrap();
         assert_eq!(out[0], f32::from(audio[10_000]) / 32_768.0);
+    }
+
+    /// The server defaults to about 2 seconds, and what it holds can no longer be changed.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_server_holds_little_audio() {
+        let BufferSize::Fixed(frames) = output_config(2).buffer_size else {
+            panic!("the server would choose");
+        };
+        // It holds two blocks.
+        assert!(2 * frames <= SAMPLE_RATE / 10);
     }
 }
