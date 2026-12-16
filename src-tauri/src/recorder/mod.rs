@@ -5,6 +5,7 @@ pub mod track;
 use std::{
     any::Any,
     io,
+    panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     sync::{
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
@@ -143,7 +144,12 @@ impl Recorder {
         let (ready, started) = mpsc::channel();
         let shared = self.shared.clone();
         // Audio streams cannot change threads on every system, so one thread owns them.
-        let thread = std::thread::spawn(move || shared.run(&request, format, &ready, &stopped));
+        let thread = std::thread::spawn(move || {
+            let run = || shared.run(&request, format, &ready, &stopped);
+            if catch_unwind(AssertUnwindSafe(run)).is_err() {
+                shared.clean_up_after_panic();
+            }
+        });
 
         started
             .recv()
@@ -156,7 +162,9 @@ impl Recorder {
     pub fn stop(&self) {
         if let Some(active) = self.lock_active().take() {
             let _ = active.stop.send(());
-            let _ = active.thread.join();
+            if active.thread.join().is_err() {
+                eprintln!("The recording thread panicked while cleaning up");
+            }
         }
     }
 
@@ -233,6 +241,24 @@ impl Shared {
         if let Some(message) = reason.message() {
             self.observer.notice(message);
         }
+        self.set_state(RecorderState::Idle);
+        self.observer.finished(&id);
+    }
+
+    /// Ends the recording that `run` left behind. Its files are already closed.
+    fn clean_up_after_panic(&self) {
+        let RecorderState::Recording { id, .. } = self.state() else {
+            return;
+        };
+        // Whatever caused the panic may happen again here, and the state must still change.
+        let recover = || recovery::recover_one(&self.library, &id);
+        match catch_unwind(AssertUnwindSafe(recover)) {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => eprintln!("Could not recover {id}: {error}"),
+            Err(_) => eprintln!("Could not recover {id}: panicked again"),
+        }
+        self.observer
+            .notice("A gravação parou por causa de um erro interno.");
         self.set_state(RecorderState::Idle);
         self.observer.finished(&id);
     }
@@ -372,10 +398,13 @@ mod tests {
         notices: Mutex<Vec<String>>,
         finished: Mutex<Vec<String>>,
         levels: Mutex<usize>,
+        last_state: Mutex<Option<RecorderState>>,
     }
 
     impl RecorderObserver for Log {
-        fn state_changed(&self, _state: &RecorderState) {}
+        fn state_changed(&self, state: &RecorderState) {
+            *self.last_state.lock().unwrap() = Some(state.clone());
+        }
         fn levels(&self, _levels: &Levels) {
             *self.levels.lock().unwrap() += 1;
         }
@@ -513,6 +542,55 @@ mod tests {
         let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
         let heard = audio.iter().filter(|sample| **sample != 0).count();
         assert!(heard > 50 * 4_800 - 9_600, "{heard} of 240000");
+    }
+
+    #[test]
+    fn a_panic_ends_the_recording_and_keeps_the_audio() {
+        let mut setup = setup(BOTH, u64::MAX);
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        Arc::get_mut(&mut setup.recorder.shared).unwrap().free_space = Box::new(move |_| {
+            // The second call comes from the recording loop.
+            assert_ne!(calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed), 1);
+            Ok(u64::MAX)
+        });
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        let id = setup.library.list()[0].metadata.id.clone();
+        std::thread::sleep(Duration::from_millis(200));
+        let events = setup.events.lock().unwrap().take().unwrap();
+        events
+            .send(SourceEvent::Audio {
+                kind: TrackKind::Microphone,
+                samples: vec![0.5; 4_800],
+                at: Instant::now(),
+            })
+            .unwrap();
+
+        // Nobody calls `stop`.
+        wait_until(|| !setup.log.finished.lock().unwrap().is_empty());
+
+        assert_eq!(setup.recorder.state(), RecorderState::Idle);
+        assert_eq!(
+            *setup.log.last_state.lock().unwrap(),
+            Some(RecorderState::Idle)
+        );
+        assert_eq!(
+            *setup.log.finished.lock().unwrap(),
+            std::slice::from_ref(&id)
+        );
+        assert_eq!(
+            *setup.log.notices.lock().unwrap(),
+            ["A gravação parou por causa de um erro interno."]
+        );
+        let metadata = setup.library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert!(metadata.recovered);
+        let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
+        assert!(audio.iter().filter(|sample| **sample != 0).count() >= 4_700);
+
+        // The recorder is usable again.
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup.recorder.stop();
+        assert_eq!(setup.library.list().len(), 2);
     }
 
     #[test]
