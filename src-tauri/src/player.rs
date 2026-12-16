@@ -25,6 +25,7 @@ use serde::Serialize;
 use crate::{
     audio::{audio_host, is_fatal},
     library::TrackKind,
+    stretch::Stretcher,
     wav::SAMPLE_RATE,
 };
 
@@ -127,19 +128,6 @@ impl TrackReader {
         self.position += done as u64;
         Ok(done)
     }
-}
-
-/// Plays `source` faster or slower by reading it at another pace, which changes the pitch.
-fn resample(source: &[f32], speed: f32) -> Vec<f32> {
-    let len = (source.len() as f32 / speed).round() as usize;
-    (0..len)
-        .map(|i| {
-            let position = i as f32 * speed;
-            let index = (position as usize).min(source.len() - 1);
-            let next = source[(index + 1).min(source.len() - 1)];
-            source[index] + (next - source[index]) * position.fract()
-        })
-        .collect()
 }
 
 fn to_f32(sample: i32) -> f32 {
@@ -339,8 +327,7 @@ struct Playback {
     mixer: Mixer,
     /// Next frame to decode.
     position: u64,
-    /// In steps of 0.25, so that blocks of 4 frames keep their exact length.
-    speed: f32,
+    stretcher: Stretcher,
     /// Exists only while playing, to release the device when paused.
     output: Option<Output>,
 }
@@ -349,7 +336,7 @@ impl Playback {
     /// Frames of the recording that were decoded but not heard.
     fn queued(&self) -> u64 {
         let queued = self.output.as_ref().map_or(0, Output::queued);
-        (queued as f32 * self.speed) as u64
+        (queued as f32 * self.stretcher.speed()) as u64 + self.stretcher.pending() as u64
     }
 
     fn state(&self) -> PlayerState {
@@ -367,7 +354,7 @@ impl Playback {
                 .iter()
                 .map(|track| (track.kind, track.volume))
                 .collect(),
-            speed: self.speed,
+            speed: self.stretcher.speed(),
         }
     }
 
@@ -375,6 +362,7 @@ impl Playback {
         if let Some(output) = &self.output {
             output.clear();
         }
+        self.stretcher.clear();
         self.position = frame.min(self.mixer.length());
         self.mixer.seek(self.position)
     }
@@ -401,11 +389,14 @@ impl Playback {
             return Err(io::Error::other("the audio output stopped"));
         }
 
-        let missing = QUEUE_FRAMES.saturating_sub(output.queued()) / 4 * 4;
-        let mut block = vec![0.0; (missing as f32 * self.speed) as usize];
+        let missing = QUEUE_FRAMES.saturating_sub(output.queued());
+        let mut block = vec![0.0; (missing as f32 * self.stretcher.speed()) as usize];
         let len = self.mixer.read(&mut block)?;
         self.position += len as u64;
-        output.push(&resample(&block[..len], self.speed));
+        output.push(&self.stretcher.push(&block[..len]));
+        if len < block.len() {
+            output.push(&self.stretcher.finish());
+        }
         if len == 0 && output.queued() == 0 && !block.is_empty() {
             self.output = None;
             self.seek(0)?;
@@ -440,7 +431,7 @@ fn run(commands: &Receiver<Command>, observer: &dyn PlayerObserver) {
                     id,
                     mixer,
                     position: 0,
-                    speed: 1.0,
+                    stretcher: Stretcher::new(1.0),
                     output: None,
                 });
                 Ok(())
@@ -502,7 +493,7 @@ fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
         }
         Command::SetSpeed(speed) => {
             playback.rewind_queue()?;
-            playback.speed = (speed.clamp(0.5, 2.0) * 4.0).round() / 4.0;
+            playback.stretcher = Stretcher::new((speed.clamp(0.5, 2.0) * 4.0).round() / 4.0);
             playback.fill()
         }
         Command::Play | Command::Load(..) | Command::Close(_) => Ok(()),
@@ -703,15 +694,6 @@ mod tests {
         mixer.set_track_volume(TrackKind::System, -1.0);
         mixer.read(&mut out).unwrap();
         assert_eq!(out[0], 0.25);
-    }
-
-    #[test]
-    fn speed_changes_the_length() {
-        let source: Vec<f32> = (0..8).map(|i| i as f32).collect();
-        assert_eq!(resample(&source, 1.0), source);
-        assert_eq!(resample(&source, 2.0), [0.0, 2.0, 4.0, 6.0]);
-        assert_eq!(resample(&source[..3], 0.75), [0.0, 0.75, 1.5, 2.0]);
-        assert!(resample(&[], 1.5).is_empty());
     }
 
     #[test]
