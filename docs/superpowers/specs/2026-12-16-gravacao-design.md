@@ -73,7 +73,7 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 ### Biblioteca e reprodução
 - A gravação fictícia e a pasta `mocks/` saem.
 - Busca, filtros, ordenação e visualizações atuais continuam, agora com dados reais.
-- O nome inicial é "Reunião 16 dez, 14:30". Renomear muda só o título, não a pasta.
+- O nome inicial é "Gravação 16 dez, 14:30". Renomear muda só o título, não a pasta.
 - Excluir pede confirmação e apaga a pasta definitivamente.
 - Abrir uma gravação mostra o player: tocar, pausar, avançar e silenciar cada faixa. As faixas tocam juntas.
 - Não é possível ouvir uma gravação enquanto outra está sendo feita, porque o som entraria na faixa do sistema. **(proposta)**
@@ -90,7 +90,7 @@ Gravando                               Configurações
 │ Sistema    ▁▃▅▂▁  fifine Headset │   │ ( ) WAV   maior, sem conversão   │
 └──────────────────────────────────┘   └──────────────────────────────────┘
 
-Reunião 16 dez, 14:30                          [Renomear] [Excluir]
+Gravação 16 dez, 14:30                          [Renomear] [Excluir]
 ▶ ───●────────────────── 03:12 / 42:10    Microfone 🔊   Sistema 🔊
 ```
 

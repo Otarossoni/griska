@@ -316,7 +316,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
 
 fn default_title(date: DateTime<Local>) -> String {
     format!(
-        "Reunião {} {}, {:02}:{:02}",
+        "Gravação {} {}, {:02}:{:02}",
         date.day(),
         MONTHS[date.month0() as usize],
         date.hour(),
@@ -381,7 +381,7 @@ mod tests {
         let metadata = library.create(at(16, 5), AudioFormat::Flac).unwrap();
 
         assert_eq!(metadata.id, "2026-12-16T14-30-05");
-        assert_eq!(metadata.title, "Reunião 16 dez, 14:30");
+        assert_eq!(metadata.title, "Gravação 16 dez, 14:30");
         assert_eq!(metadata.state, RecordingState::Recording);
         assert_eq!(library.load(&metadata.id).unwrap(), metadata);
     }
@@ -457,7 +457,7 @@ mod tests {
 
         assert_eq!(list[0].metadata.id, id);
         assert_eq!(list[0].metadata.state, RecordingState::Failed);
-        assert_eq!(list[0].metadata.title, "Reunião 16 dez, 14:30");
+        assert_eq!(list[0].metadata.title, "Gravação 16 dez, 14:30");
         assert_eq!(fs::read_to_string(&path).unwrap(), "{oops");
         library.delete(&id).unwrap();
         assert!(library.list().is_empty());
