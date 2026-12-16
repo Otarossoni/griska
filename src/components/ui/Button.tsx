@@ -13,6 +13,7 @@ const sizes = {
   xs: "rounded-sm px-2 py-1 text-sm",
   sm: "h-8 rounded-md px-3 text-sm",
   md: "h-9 rounded-lg px-3.5 text-md",
+  icon: "size-9 justify-center rounded-lg",
   lg: "h-9.5 rounded-lg px-3.5 text-base",
 };
 

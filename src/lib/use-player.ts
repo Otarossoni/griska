@@ -10,7 +10,13 @@ type PlayerState = {
   positionSeconds: number;
   durationSeconds: number;
   muted: (keyof AudioSources)[];
+  /** From 0 to 1. */
+  volume: number;
+  trackVolumes: [keyof AudioSources, number][];
+  speed: number;
 };
+
+export type RecordingPlayer = ReturnType<typeof usePlayer>;
 
 /** Plays one recording. The audio is released when the component goes away. */
 export function usePlayer(id: string, onError: (message: string) => void) {
@@ -37,12 +43,23 @@ export function usePlayer(id: string, onError: (message: string) => void) {
   const isPlaying = isLoaded && state.isPlaying;
   const muted = isLoaded ? state.muted : [];
 
+  const trackVolumes: Partial<Record<keyof AudioSources, number>> = isLoaded
+    ? Object.fromEntries(state.trackVolumes)
+    : {};
+
   return {
     isPlaying,
     positionSeconds: isLoaded ? state.positionSeconds : 0,
     muted,
+    volume: isLoaded ? state.volume : 1,
+    trackVolumes,
+    speed: isLoaded ? state.speed : 1,
     toggle: () => void run(isPlaying ? "player_pause" : "player_play"),
-    seek: (seconds: number) => void run("player_seek", { seconds }),
+    seek: (seconds: number) => run("player_seek", { seconds }),
+    setVolume: (volume: number) => void run("player_set_volume", { volume }),
+    setTrackVolume: (kind: keyof AudioSources, volume: number) =>
+      void run("player_set_track_volume", { kind, volume }),
+    setSpeed: (speed: number) => void run("player_set_speed", { speed }),
     toggleMuted: (kind: keyof AudioSources) =>
       void run("player_set_muted", { kind, muted: !muted.includes(kind) }),
   };

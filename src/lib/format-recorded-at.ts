@@ -17,3 +17,11 @@ export function formatRecordedAt(isoDate: string, now = new Date()): string {
   const year = date.getFullYear() === now.getFullYear() ? "" : ` ${date.getFullYear()}`;
   return `${date.getDate()} ${month}${year}, ${time}`;
 }
+
+/** Formats a date as `16 de dezembro de 2026 · 14:30`. */
+export function formatFullDate(isoDate: string): string {
+  const date = new Date(isoDate);
+  const day = date.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  const time = date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `${day} · ${time}`;
+}

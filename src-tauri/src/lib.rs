@@ -48,7 +48,12 @@ pub fn run() {
             commands::player_pause,
             commands::player_seek,
             commands::player_set_muted,
+            commands::player_set_volume,
+            commands::player_set_track_volume,
+            commands::player_set_speed,
             commands::player_close,
+            commands::get_waveforms,
+            commands::open_recording_folder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

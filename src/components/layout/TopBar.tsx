@@ -1,18 +1,34 @@
-import { Search, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { Recorder } from "@/lib/use-recorder";
 
 type TopBarProps = {
   title: string;
+  /** Screen that contains the current one, shown as a way back. */
+  parent?: { title: string; onOpen: () => void };
   recorder: Recorder;
   query: string;
   onQueryChange: (query: string) => void;
 };
 
-export function TopBar({ title, recorder, query, onQueryChange }: TopBarProps) {
+export function TopBar({ title, parent, recorder, query, onQueryChange }: TopBarProps) {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line-subtle px-5.5">
-      <span className="min-w-0 flex-1 truncate text-xl font-semibold">{title}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-xl font-semibold">
+        {parent && (
+          <>
+            <button
+              type="button"
+              onClick={parent.onOpen}
+              className="-ml-1.5 rounded-sm px-1.5 py-1 text-muted transition-colors duration-120 hover:bg-surface-hover hover:text-foreground"
+            >
+              {parent.title}
+            </button>
+            <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-faint" />
+          </>
+        )}
+        <span className="truncate">{title}</span>
+      </div>
 
       <Button onClick={recorder.start} disabled={!recorder.canStart}>
         <span className="size-2 rounded-full bg-record" />

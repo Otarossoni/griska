@@ -36,6 +36,9 @@
   --color-warning: #e5b567;
   --color-danger: #c4313f;
   --color-meter-off: #2a3537;
+  --color-record-soft: #f37d89;
+  --color-system: #58c4dd;
+  --color-wave-rest: #2c4744;
 
   /* Hero */
   --color-hero-title: #7ff0bd;
@@ -56,6 +59,7 @@
   --text-2xl: 17px;
   --text-3xl: 19px;
   --text-eyebrow: 26px;
+  --text-title: 30px;
   --text-display: 76px;
 
   /* Radii */

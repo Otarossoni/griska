@@ -80,6 +80,23 @@ impl TrackReader {
         }
     }
 
+    /// Loudest amplitude of each of the `bars` equal parts of the track.
+    pub fn peaks(&mut self, bars: usize) -> io::Result<Vec<f32>> {
+        let mut peaks = vec![0.0f32; bars];
+        let mut block = vec![0.0; SAMPLE_RATE as usize];
+        loop {
+            let start = self.position;
+            let len = self.read(&mut block)?;
+            if len == 0 {
+                return Ok(peaks);
+            }
+            for (frame, sample) in (start..).zip(&block[..len]) {
+                let peak = &mut peaks[(frame * bars as u64 / self.length) as usize];
+                *peak = peak.max(sample.abs());
+            }
+        }
+    }
+
     /// Returns less than asked only at the end.
     pub fn read(&mut self, out: &mut [f32]) -> io::Result<usize> {
         let wanted = out.len().min((self.length - self.position) as usize);
@@ -112,6 +129,19 @@ impl TrackReader {
     }
 }
 
+/// Plays `source` faster or slower by reading it at another pace, which changes the pitch.
+fn resample(source: &[f32], speed: f32) -> Vec<f32> {
+    let len = (source.len() as f32 / speed).round() as usize;
+    (0..len)
+        .map(|i| {
+            let position = i as f32 * speed;
+            let index = (position as usize).min(source.len() - 1);
+            let next = source[(index + 1).min(source.len() - 1)];
+            source[index] + (next - source[index]) * position.fract()
+        })
+        .collect()
+}
+
 fn to_f32(sample: i32) -> f32 {
     sample as f32 / 32_768.0
 }
@@ -119,6 +149,7 @@ fn to_f32(sample: i32) -> f32 {
 /// Sums the tracks. Muted ones keep advancing, so they come back in the right place.
 pub struct Mixer {
     tracks: Vec<MixerTrack>,
+    volume: f32,
     scratch: Vec<f32>,
 }
 
@@ -126,6 +157,7 @@ struct MixerTrack {
     kind: TrackKind,
     reader: TrackReader,
     is_muted: bool,
+    volume: f32,
 }
 
 impl Mixer {
@@ -137,8 +169,10 @@ impl Mixer {
                     kind,
                     reader,
                     is_muted: false,
+                    volume: 1.0,
                 })
                 .collect(),
+            volume: 1.0,
             scratch: Vec::new(),
         }
     }
@@ -152,8 +186,9 @@ impl Mixer {
             let len = track.reader.read(&mut self.scratch)?;
             longest = longest.max(len);
             if !track.is_muted {
+                let volume = track.volume * self.volume;
                 for (target, sample) in out.iter_mut().zip(&self.scratch[..len]) {
-                    *target = (*target + sample).clamp(-1.0, 1.0);
+                    *target = (*target + sample * volume).clamp(-1.0, 1.0);
                 }
             }
         }
@@ -170,6 +205,20 @@ impl Mixer {
         for track in &mut self.tracks {
             if track.kind == kind {
                 track.is_muted = muted;
+            }
+        }
+    }
+
+    /// From 0 to 1.
+    pub fn set_volume(&mut self, volume: f32) {
+        self.volume = volume.clamp(0.0, 1.0);
+    }
+
+    /// From 0 to 1, on top of the volume of the whole.
+    pub fn set_track_volume(&mut self, kind: TrackKind, volume: f32) {
+        for track in &mut self.tracks {
+            if track.kind == kind {
+                track.volume = volume.clamp(0.0, 1.0);
             }
         }
     }
@@ -200,6 +249,10 @@ pub struct PlayerState {
     pub position_seconds: f64,
     pub duration_seconds: f64,
     pub muted: Vec<TrackKind>,
+    /// From 0 to 1.
+    pub volume: f32,
+    pub track_volumes: Vec<(TrackKind, f32)>,
+    pub speed: f32,
 }
 
 pub trait PlayerObserver: Send {
@@ -213,6 +266,9 @@ enum Command {
     Pause,
     Seek(f64),
     SetMuted(TrackKind, bool),
+    SetVolume(f32),
+    SetTrackVolume(TrackKind, f32),
+    SetSpeed(f32),
     /// Answers once the audio device is released.
     Close(Sender<()>),
 }
@@ -251,6 +307,18 @@ impl Player {
         self.send(Command::SetMuted(kind, muted));
     }
 
+    pub fn set_volume(&self, volume: f32) {
+        self.send(Command::SetVolume(volume));
+    }
+
+    pub fn set_track_volume(&self, kind: TrackKind, volume: f32) {
+        self.send(Command::SetTrackVolume(kind, volume));
+    }
+
+    pub fn set_speed(&self, speed: f32) {
+        self.send(Command::SetSpeed(speed));
+    }
+
     pub fn close(&self) {
         let (done, closed) = mpsc::channel();
         self.send(Command::Close(done));
@@ -271,19 +339,35 @@ struct Playback {
     mixer: Mixer,
     /// Next frame to decode.
     position: u64,
+    /// In steps of 0.25, so that blocks of 4 frames keep their exact length.
+    speed: f32,
     /// Exists only while playing, to release the device when paused.
     output: Option<Output>,
 }
 
 impl Playback {
+    /// Frames of the recording that were decoded but not heard.
+    fn queued(&self) -> u64 {
+        let queued = self.output.as_ref().map_or(0, Output::queued);
+        (queued as f32 * self.speed) as u64
+    }
+
     fn state(&self) -> PlayerState {
-        let queued = self.output.as_ref().map_or(0, Output::queued) as u64;
+        let queued = self.queued();
         PlayerState {
             id: Some(self.id.clone()),
             is_playing: self.output.is_some(),
             position_seconds: to_seconds(self.position.saturating_sub(queued)),
             duration_seconds: to_seconds(self.mixer.length()),
             muted: self.mixer.muted(),
+            volume: self.mixer.volume,
+            track_volumes: self
+                .mixer
+                .tracks
+                .iter()
+                .map(|track| (track.kind, track.volume))
+                .collect(),
+            speed: self.speed,
         }
     }
 
@@ -297,7 +381,7 @@ impl Playback {
 
     /// Drops what was decoded but not heard, so that changes apply right away.
     fn rewind_queue(&mut self) -> io::Result<()> {
-        let queued = self.output.as_ref().map_or(0, Output::queued) as u64;
+        let queued = self.queued();
         self.seek(self.position.saturating_sub(queued))
     }
 
@@ -317,10 +401,11 @@ impl Playback {
             return Err(io::Error::other("the audio output stopped"));
         }
 
-        let mut block = vec![0.0; QUEUE_FRAMES.saturating_sub(output.queued())];
+        let missing = QUEUE_FRAMES.saturating_sub(output.queued()) / 4 * 4;
+        let mut block = vec![0.0; (missing as f32 * self.speed) as usize];
         let len = self.mixer.read(&mut block)?;
         self.position += len as u64;
-        output.push(&block[..len]);
+        output.push(&resample(&block[..len], self.speed));
         if len == 0 && output.queued() == 0 && !block.is_empty() {
             self.output = None;
             self.seek(0)?;
@@ -355,6 +440,7 @@ fn run(commands: &Receiver<Command>, observer: &dyn PlayerObserver) {
                     id,
                     mixer,
                     position: 0,
+                    speed: 1.0,
                     output: None,
                 });
                 Ok(())
@@ -402,6 +488,21 @@ fn apply(command: Command, playback: &mut Playback) -> io::Result<()> {
         Command::SetMuted(kind, muted) => {
             playback.rewind_queue()?;
             playback.mixer.set_muted(kind, muted);
+            playback.fill()
+        }
+        Command::SetVolume(volume) => {
+            playback.rewind_queue()?;
+            playback.mixer.set_volume(volume);
+            playback.fill()
+        }
+        Command::SetTrackVolume(kind, volume) => {
+            playback.rewind_queue()?;
+            playback.mixer.set_track_volume(kind, volume);
+            playback.fill()
+        }
+        Command::SetSpeed(speed) => {
+            playback.rewind_queue()?;
+            playback.speed = (speed.clamp(0.5, 2.0) * 4.0).round() / 4.0;
             playback.fill()
         }
         Command::Play | Command::Load(..) | Command::Close(_) => Ok(()),
@@ -581,6 +682,48 @@ mod tests {
         mixer.set_muted(TrackKind::System, false);
         mixer.read(&mut out).unwrap();
         assert_eq!(out[0], f32::from(audio[10_000]) / 32_768.0);
+    }
+
+    #[test]
+    fn volumes_multiply() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut mixer = Mixer::new(vec![
+            (
+                TrackKind::Microphone,
+                constant(dir.path(), "a.wav", 16_384, 10),
+            ),
+            (TrackKind::System, constant(dir.path(), "b.wav", 8_192, 10)),
+        ]);
+        mixer.set_volume(0.5);
+        mixer.set_track_volume(TrackKind::Microphone, 0.5);
+        let mut out = [0.0; 1];
+        mixer.read(&mut out).unwrap();
+        assert_eq!(out[0], 0.5 * (0.5 * 0.5 + 0.25));
+        mixer.set_volume(7.0);
+        mixer.set_track_volume(TrackKind::System, -1.0);
+        mixer.read(&mut out).unwrap();
+        assert_eq!(out[0], 0.25);
+    }
+
+    #[test]
+    fn speed_changes_the_length() {
+        let source: Vec<f32> = (0..8).map(|i| i as f32).collect();
+        assert_eq!(resample(&source, 1.0), source);
+        assert_eq!(resample(&source, 2.0), [0.0, 2.0, 4.0, 6.0]);
+        assert_eq!(resample(&source[..3], 0.75), [0.0, 0.75, 1.5, 2.0]);
+        assert!(resample(&[], 1.5).is_empty());
+    }
+
+    #[test]
+    fn peaks_share_one_scale() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        write(&path, &[0, 0, -100, 0, 0, 0, 50, 0]);
+        let loud = TrackReader::open(&path).unwrap().peaks(4).unwrap();
+        assert_eq!(loud, [0.0, 100.0 / 32_768.0, 0.0, 50.0 / 32_768.0]);
+        write(&path, &[]);
+        let empty = TrackReader::open(&path).unwrap().peaks(4).unwrap();
+        assert_eq!(empty, [0.0; 4]);
     }
 
     /// The server defaults to about 2 seconds, and what it holds can no longer be changed.

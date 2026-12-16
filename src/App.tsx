@@ -41,6 +41,7 @@ export function App() {
       notice={notice}
       onDismissNotice={() => setNotice(undefined)}
       screen={screen}
+      openTitle={openRecording?.title}
       onNavigate={navigate}
       onOpenRecording={setOpenId}
       query={library.query}

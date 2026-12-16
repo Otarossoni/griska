@@ -22,6 +22,9 @@ use crate::{
     storage::{available_bytes, storage_dir},
 };
 
+/// Detail of the waveform on the screen of a recording.
+const WAVEFORM_BARS: usize = 150;
+
 pub struct AppState {
     library: Library,
     recorder: Recorder,
@@ -215,6 +218,43 @@ pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(
         .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))
 }
 
+/// Amplitudes of each track, from 0 to 1. Reads all the audio, so it may take seconds.
+#[tauri::command(async)]
+pub fn get_waveforms(
+    state: State<'_, AppState>,
+    id: &str,
+) -> Result<Vec<(TrackKind, Vec<f32>)>, String> {
+    let metadata = state.library.load(id).map_err(|error| error.to_string())?;
+    let dir = state.library.dir(id).map_err(|error| error.to_string())?;
+    metadata
+        .tracks
+        .iter()
+        .map(|track| {
+            let peaks = TrackReader::open(&dir.join(&track.file))?.peaks(WAVEFORM_BARS)?;
+            Ok((track.kind, peaks))
+        })
+        .collect::<std::io::Result<_>>()
+        .map_err(|error| format!("Não foi possível ler o áudio: {error}"))
+}
+
+/// Shows the files of a recording in the file manager of the system.
+#[tauri::command(async)]
+pub fn open_recording_folder(state: State<'_, AppState>, id: &str) -> Result<(), String> {
+    let dir = state.library.dir(id).map_err(|error| error.to_string())?;
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(program)
+        .arg(dir)
+        .spawn()
+        .map_err(|error| format!("Não foi possível abrir a pasta: {error}"))?;
+    // It may last as long as the file manager, and must be waited for to be released.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 fn refuse_while_recording(state: &AppState) -> Result<(), String> {
     if state.recorder.is_busy() {
         return Err("Pare a gravação para ouvir.".to_owned());
@@ -257,6 +297,21 @@ pub fn player_seek(state: State<'_, AppState>, seconds: f64) {
 #[tauri::command(async)]
 pub fn player_set_muted(state: State<'_, AppState>, kind: TrackKind, muted: bool) {
     state.player.set_muted(kind, muted);
+}
+
+#[tauri::command(async)]
+pub fn player_set_volume(state: State<'_, AppState>, volume: f32) {
+    state.player.set_volume(volume);
+}
+
+#[tauri::command(async)]
+pub fn player_set_track_volume(state: State<'_, AppState>, kind: TrackKind, volume: f32) {
+    state.player.set_track_volume(kind, volume);
+}
+
+#[tauri::command(async)]
+pub fn player_set_speed(state: State<'_, AppState>, speed: f32) {
+    state.player.set_speed(speed);
 }
 
 #[tauri::command(async)]

@@ -21,6 +21,8 @@ type AppShellProps = {
   notice: string | undefined;
   onDismissNotice: () => void;
   screen: Screen;
+  /** Title of the recording that is open, if any. */
+  openTitle: string | undefined;
   onNavigate: (screen: Screen) => void;
   onOpenRecording: (id: string) => void;
   query: string;
@@ -35,6 +37,7 @@ export function AppShell({
   notice,
   onDismissNotice,
   screen,
+  openTitle,
   onNavigate,
   onOpenRecording,
   query,
@@ -79,7 +82,12 @@ export function AppShell({
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
-            title={screenTitles[screen]}
+            title={openTitle ?? screenTitles[screen]}
+            parent={
+              openTitle === undefined
+                ? undefined
+                : { title: screenTitles.recordings, onOpen: () => onNavigate("recordings") }
+            }
             recorder={recorder}
             query={query}
             onQueryChange={onQueryChange}

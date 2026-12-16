@@ -12,17 +12,17 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
 
   if (draft === undefined) {
     return (
-      <h2 className="min-w-0 flex-1 text-3xl font-bold tracking-[-0.02em]">
+      <h2 className="min-w-0 text-title font-bold tracking-tight">
         <button
           type="button"
           title="Renomear"
           aria-label={`Renomear ${title}`}
           onClick={() => setDraft(title)}
-          className="group flex max-w-full items-center gap-2.5 text-left"
+          className="group flex w-full items-center gap-2.5 text-left"
         >
-          <span className="truncate">{title}</span>
+          <span className="min-w-0 flex-1 truncate">{title}</span>
           <Pencil
-            size={14}
+            size={15}
             aria-hidden="true"
             className="shrink-0 text-faint group-hover:text-foreground"
           />
@@ -50,7 +50,7 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
         if (event.key === "Enter") save();
         if (event.key === "Escape") setDraft(undefined);
       }}
-      className="min-w-0 flex-1 rounded-sm border-b border-primary bg-transparent text-3xl font-bold tracking-[-0.02em] outline-none"
+      className="w-full min-w-0 rounded-sm border-b border-primary bg-transparent text-title font-bold tracking-tight outline-none"
     />
   );
 }
