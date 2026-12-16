@@ -20,6 +20,12 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
 - [ ] Escolher a pasta onde as gravações são salvas
 - [ ] Atalhos globais de teclado para iniciar e parar
 
+## Instalação
+
+- [ ] **Wizard de instalação**
+  - O quê: instalar o app no Linux e no Windows já com tudo o que ele precisa, incluindo o modelo de transcrição.
+  - Por quê: o app é distribuído como executável, e a pessoa não deve precisar instalar nem baixar nada depois.
+
 ## Transcrição (próxima etapa)
 
 - [ ] Transcrever no próprio computador, com Whisper
