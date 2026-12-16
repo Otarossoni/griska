@@ -7,7 +7,6 @@ const LONG_RECORDING_SECONDS = 45 * 60;
 export const filterLabels = {
   all: "Todas",
   week: "Esta semana",
-  split: "Faixas separadas",
   long: "Mais de 45 min",
 };
 
@@ -24,7 +23,6 @@ export type LibraryView = "grid" | "list";
 const filters: Record<LibraryFilter, (recording: Recording) => boolean> = {
   all: () => true,
   week: ({ recordedAt }) => Date.now() - Date.parse(recordedAt) <= WEEK_MS,
-  split: ({ tracks }) => tracks.length > 1,
   long: ({ durationSeconds }) => durationSeconds > LONG_RECORDING_SECONDS,
 };
 

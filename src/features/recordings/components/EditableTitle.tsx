@@ -18,9 +18,9 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
           title="Renomear"
           aria-label={`Renomear ${title}`}
           onClick={() => setDraft(title)}
-          className="group flex w-full items-center gap-2.5 text-left"
+          className="group -ml-2 flex max-w-full items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-120 hover:bg-surface-hover"
         >
-          <span className="min-w-0 flex-1 truncate">{title}</span>
+          <span className="min-w-0 truncate">{title}</span>
           <Pencil
             size={15}
             aria-hidden="true"
@@ -50,7 +50,7 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
         if (event.key === "Enter") save();
         if (event.key === "Escape") setDraft(undefined);
       }}
-      className="w-full min-w-0 rounded-sm border-b border-primary bg-transparent text-title font-bold tracking-tight outline-none"
+      className="-ml-2 w-[calc(100%+1rem)] rounded-md bg-surface px-2 text-title font-bold tracking-tight ring-1 ring-primary outline-none ring-inset"
     />
   );
 }

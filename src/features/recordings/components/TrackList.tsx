@@ -37,7 +37,7 @@ export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProp
   return (
     <section
       aria-labelledby="tracks-title"
-      className="min-w-0 shrink grow-999 basis-135 rounded-xl border border-line bg-surface-translucent px-4.5 pt-4 pb-1.5"
+      className="rounded-xl border border-line bg-surface-translucent px-4.5 pt-4 pb-1.5"
     >
       <div className="mb-1.5 flex items-baseline justify-between">
         <h2 id="tracks-title" className="text-lg font-bold">

@@ -11,7 +11,7 @@ import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 import { usePlayer } from "@/lib/use-player";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { EditableTitle } from "./components/EditableTitle";
-import { FileInfo } from "./components/FileInfo";
+import { FileInfoDialog } from "./components/FileInfoDialog";
 import { Player } from "./components/Player";
 import { TrackList } from "./components/TrackList";
 
@@ -66,9 +66,9 @@ export function RecordingDetail({
 
   const formatLabel = `${recording.format.toUpperCase()} · 48 kHz, 16 bits`;
   const facts = [
-    ["Duração", formatDuration(recording.durationSeconds)],
-    ["Tamanho", formatBytes(recording.sizeBytes)],
-    ["Formato", formatLabel],
+    formatDuration(recording.durationSeconds),
+    formatBytes(recording.sizeBytes),
+    recording.format.toUpperCase(),
   ];
 
   return (
@@ -94,13 +94,7 @@ export function RecordingDetail({
             )}
           </span>
           <EditableTitle key={title} title={title} onRename={(next) => void rename(next)} />
-          <div className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-sm text-muted">
-            {facts.map(([label, value]) => (
-              <span key={label}>
-                {label} <span className="text-foreground">{value}</span>
-              </span>
-            ))}
-          </div>
+          <span className="text-sm text-muted">{facts.join(" · ")}</span>
         </div>
         <div className="flex gap-2 pb-1">
           <Button onClick={() => void openFolder()}>Abrir pasta</Button>
@@ -114,6 +108,15 @@ export function RecordingDetail({
           >
             <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
           </Button>
+          <FileInfoDialog
+            rows={[
+              ["Local", `recordings/${id}`],
+              ["Formato", formatLabel],
+              ["Canais", recording.tracks.length === 1 ? "1 faixa · mono" : "2 faixas · mono"],
+              ["Tamanho", formatBytes(recording.sizeBytes)],
+              ["Criada em", formatFullDate(recording.recordedAt)],
+            ]}
+          />
         </div>
       </section>
       {warnings.length > 0 && (
@@ -131,25 +134,14 @@ export function RecordingDetail({
           isLocked={isRecording}
         />
       )}
-      <div className="flex flex-wrap items-start gap-3.5">
-        {state !== "failed" && (
-          <TrackList
-            tracks={recording.tracks}
-            player={player}
-            waveforms={waveforms}
-            isLocked={isRecording}
-          />
-        )}
-        <FileInfo
-          rows={[
-            ["Local", `recordings/${id}`],
-            ["Formato", formatLabel],
-            ["Canais", recording.tracks.length === 1 ? "1 faixa · mono" : "2 faixas · mono"],
-            ["Tamanho", formatBytes(recording.sizeBytes)],
-            ["Criada em", formatFullDate(recording.recordedAt)],
-          ]}
+      {state !== "failed" && (
+        <TrackList
+          tracks={recording.tracks}
+          player={player}
+          waveforms={waveforms}
+          isLocked={isRecording}
         />
-      </div>
+      )}
       <ConfirmDialog
         isOpen={isConfirming}
         onOpenChange={setIsConfirming}
