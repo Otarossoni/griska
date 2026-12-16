@@ -2,8 +2,8 @@
 
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc::SyncSender,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc::{SyncSender, TrySendError},
         Arc,
     },
     thread::JoinHandle,
@@ -35,10 +35,11 @@ pub fn open_sources(request: &Request, events: SyncSender<SourceEvent>) -> Opene
     let mut failed = Vec::new();
     let mut streams = Vec::new();
     let mut watched = Vec::new();
+    let dropped = Arc::new(AtomicU64::new(0));
 
     for (kind, id) in wanted {
         let Some(id) = id else { continue };
-        match open_source(kind, id, events.clone()) {
+        match open_source(kind, id, events.clone(), dropped.clone()) {
             Ok((source, stream)) => {
                 sources.push(source);
                 streams.push(stream);
@@ -54,6 +55,7 @@ pub fn open_sources(request: &Request, events: SyncSender<SourceEvent>) -> Opene
     Opened {
         sources,
         failed,
+        dropped,
         streams: Box::new((streams, Watcher::start(watched, events))),
     }
 }
@@ -62,6 +64,7 @@ fn open_source(
     kind: TrackKind,
     id: &str,
     events: SyncSender<SourceEvent>,
+    dropped: Arc<AtomicU64>,
 ) -> Result<(Source, cpal::Stream), cpal::Error> {
     let missing = || cpal::Error::new(ErrorKind::DeviceNotAvailable);
     let find = |id: &str| -> Result<cpal::Device, cpal::Error> {
@@ -81,6 +84,7 @@ fn open_source(
     };
 
     let (config, format) = capture_config(kind, &device)?;
+    let to_f32 = converter(format)?;
     let on_error = {
         let events = events.clone();
         move |error: cpal::Error| {
@@ -93,8 +97,7 @@ fn open_source(
     let on_audio = move |data: &Data, _: &cpal::InputCallbackInfo| {
         let at = Instant::now();
         if let Some(samples) = to_f32(data) {
-            // With a full queue the block is dropped. The track stays aligned with silence.
-            let _ = events.try_send(SourceEvent::Audio { kind, samples, at });
+            send_audio(&events, &dropped, SourceEvent::Audio { kind, samples, at });
         }
     };
 
@@ -109,6 +112,14 @@ fn open_source(
         channels: config.channels,
     };
     Ok((source, stream))
+}
+
+/// Never waits, because it runs in the audio callback.
+fn send_audio(events: &SyncSender<SourceEvent>, dropped: &AtomicU64, audio: SourceEvent) {
+    // With a full queue the block is dropped. The track stays aligned with silence.
+    if let Err(TrySendError::Full(_)) = events.try_send(audio) {
+        dropped.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// The audio server converts to what we ask for. Small blocks keep the levels responsive.
@@ -138,7 +149,10 @@ fn capture_config(
     Ok((supported.config(), supported.sample_format()))
 }
 
-fn to_f32(data: &Data) -> Option<Vec<f32>> {
+type Converter = fn(&Data) -> Option<Vec<f32>>;
+
+/// Chosen before recording, so that an unknown format is an error and not a silent track.
+fn converter(format: SampleFormat) -> Result<Converter, cpal::Error> {
     fn convert<T: cpal::SizedSample>(data: &Data) -> Option<Vec<f32>>
     where
         f32: FromSample<T>,
@@ -151,15 +165,18 @@ fn to_f32(data: &Data) -> Option<Vec<f32>> {
         )
     }
 
-    match data.sample_format() {
-        SampleFormat::F32 => convert::<f32>(data),
-        SampleFormat::F64 => convert::<f64>(data),
-        SampleFormat::I16 => convert::<i16>(data),
-        SampleFormat::I24 => convert::<cpal::I24>(data),
-        SampleFormat::I32 => convert::<i32>(data),
-        SampleFormat::U8 => convert::<u8>(data),
-        SampleFormat::U16 => convert::<u16>(data),
-        _ => None,
+    match format {
+        SampleFormat::F32 => Ok(convert::<f32>),
+        SampleFormat::F64 => Ok(convert::<f64>),
+        SampleFormat::I16 => Ok(convert::<i16>),
+        SampleFormat::I24 => Ok(convert::<cpal::I24>),
+        SampleFormat::I32 => Ok(convert::<i32>),
+        SampleFormat::U8 => Ok(convert::<u8>),
+        SampleFormat::U16 => Ok(convert::<u16>),
+        _ => Err(cpal::Error::with_message(
+            ErrorKind::UnsupportedConfig,
+            format!("unsupported sample format: {format:?}"),
+        )),
     }
 }
 
@@ -231,6 +248,41 @@ mod tests {
         }
         fn finished(&self, id: &str) {
             println!("finished {id}");
+        }
+    }
+
+    #[test]
+    fn counts_the_blocks_that_do_not_fit_the_queue() {
+        let (events, received) = std::sync::mpsc::sync_channel(1);
+        let dropped = AtomicU64::new(0);
+        for _ in 0..3 {
+            let audio = SourceEvent::Audio {
+                kind: TrackKind::Microphone,
+                samples: vec![0.5],
+                at: Instant::now(),
+            };
+            send_audio(&events, &dropped, audio);
+        }
+        assert_eq!(received.try_iter().count(), 1);
+        assert_eq!(dropped.load(Ordering::Relaxed), 2);
+    }
+
+    #[test]
+    fn refuses_formats_it_cannot_convert() {
+        let mut samples = [0i16, i16::MIN];
+        let data = unsafe {
+            Data::from_parts(
+                samples.as_mut_ptr().cast(),
+                samples.len(),
+                SampleFormat::I16,
+            )
+        };
+        let convert = converter(SampleFormat::I16).unwrap();
+        assert_eq!(convert(&data), Some(vec![0.0, -1.0]));
+
+        for format in [SampleFormat::I8, SampleFormat::I64, SampleFormat::U32] {
+            let error = converter(format).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::UnsupportedConfig);
         }
     }
 

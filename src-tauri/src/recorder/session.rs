@@ -81,6 +81,7 @@ pub struct Session {
     library: Library,
     id: String,
     tracks: Vec<SessionTrack>,
+    has_gaps: bool,
 }
 
 struct SessionTrack {
@@ -121,6 +122,7 @@ impl Session {
             library,
             id: id.to_owned(),
             tracks,
+            has_gaps: false,
         })
     }
 
@@ -153,6 +155,20 @@ impl Session {
             }
         };
         // Only explains what the user will hear, so failing to save it is not worth stopping.
+        let _ = self.library.update(&self.id, |metadata| {
+            metadata.warnings.push(message.to_owned())
+        });
+        Some(message)
+    }
+
+    /// Audio was dropped. Returns the text for the user, or `None` if already explained.
+    pub fn drop_audio(&mut self) -> Option<&'static str> {
+        if std::mem::replace(&mut self.has_gaps, true) {
+            return None;
+        }
+        let message = "O computador não conseguiu salvar todo o áudio a tempo. \
+                       Alguns trechos ficaram em silêncio.";
+        // As in `lose`, not worth stopping for.
         let _ = self.library.update(&self.id, |metadata| {
             metadata.warnings.push(message.to_owned())
         });

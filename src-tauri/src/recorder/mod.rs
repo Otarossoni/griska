@@ -8,6 +8,7 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     sync::{
+        atomic::{AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
         Arc, Mutex, PoisonError, TryLockError,
     },
@@ -57,6 +58,8 @@ pub struct Opened {
     pub sources: Vec<Source>,
     /// Requested sources that could not be opened.
     pub failed: Vec<TrackKind>,
+    /// Blocks of audio lost because the queue was full.
+    pub dropped: Arc<AtomicU64>,
     /// Keeps the devices capturing until dropped.
     pub streams: Box<dyn Any>,
 }
@@ -223,12 +226,18 @@ impl Shared {
             self.observer.notice(failed_source_message(*kind));
         }
 
-        let reason = self.record(&mut session, start, &events, stopped, &publish);
+        let dropped = &opened.dropped;
+        let reason = self.record(&mut session, start, &events, stopped, dropped, &publish);
 
         let total = start.elapsed().min(MAX_DURATION);
         drop(opened.streams);
         for event in events.try_iter() {
             let _ = write_event(&mut session, event, start);
+        }
+        self.explain_dropped(&mut session, &opened.dropped);
+        match opened.dropped.load(Ordering::Relaxed) {
+            0 => {}
+            count => eprintln!("{count} blocks of audio were dropped in {id}"),
         }
         if let Err(error) = session.finish(total, reason) {
             eprintln!("Could not finish {id}: {error}");
@@ -306,12 +315,21 @@ impl Shared {
         }
     }
 
+    fn explain_dropped(&self, session: &mut Session, dropped: &AtomicU64) {
+        if dropped.load(Ordering::Relaxed) > 0 {
+            if let Some(message) = session.drop_audio() {
+                self.observer.notice(message);
+            }
+        }
+    }
+
     fn record(
         &self,
         session: &mut Session,
         start: Instant,
         events: &Receiver<SourceEvent>,
         stopped: &Receiver<()>,
+        dropped: &AtomicU64,
         publish: &dyn Fn(&Session),
     ) -> StopReason {
         let mut last_levels = start;
@@ -353,6 +371,7 @@ impl Shared {
             if last_levels.elapsed() >= LEVELS_INTERVAL {
                 last_levels = Instant::now();
                 self.observer.levels(&session.take_levels());
+                self.explain_dropped(session, dropped);
             }
             if last_flush.elapsed() >= FLUSH_INTERVAL {
                 last_flush = Instant::now();
@@ -422,6 +441,7 @@ mod tests {
         log: Arc<Log>,
         recorder: Recorder,
         events: Arc<Mutex<Option<SyncSender<SourceEvent>>>>,
+        dropped: Arc<AtomicU64>,
     }
 
     fn setup(working: &'static [TrackKind], free: u64) -> Setup {
@@ -430,6 +450,8 @@ mod tests {
         let log = Arc::new(Log::default());
         let events = Arc::new(Mutex::new(None));
         let sender = events.clone();
+        let dropped = Arc::new(AtomicU64::new(0));
+        let drops = dropped.clone();
         let open = move |_: &Request, events| {
             *sender.lock().unwrap() = Some(events);
             Opened {
@@ -446,6 +468,7 @@ mod tests {
                     .into_iter()
                     .filter(|kind| !working.contains(kind))
                     .collect(),
+                dropped: drops.clone(),
                 streams: Box::new(()),
             }
         };
@@ -460,6 +483,7 @@ mod tests {
             library,
             log,
             events,
+            dropped,
         }
     }
 
@@ -594,6 +618,33 @@ mod tests {
     }
 
     #[test]
+    fn dropped_audio_is_explained_once() {
+        let setup = setup(BOTH, u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup.dropped.fetch_add(3, Ordering::Relaxed);
+        wait_until(|| !setup.log.notices.lock().unwrap().is_empty());
+        setup.dropped.fetch_add(2, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(300));
+        setup.recorder.stop();
+
+        let notices = setup.log.notices.lock().unwrap();
+        assert_eq!(notices.len(), 1);
+        assert_eq!(setup.library.list()[0].metadata.warnings, *notices);
+    }
+
+    #[test]
+    fn audio_dropped_right_before_stopping_is_explained() {
+        let setup = setup(BOTH, u64::MAX);
+        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup.dropped.fetch_add(1, Ordering::Relaxed);
+        setup.recorder.stop();
+
+        let notices = setup.log.notices.lock().unwrap();
+        assert_eq!(notices.len(), 1);
+        assert_eq!(setup.library.list()[0].metadata.warnings, *notices);
+    }
+
+    #[test]
     fn is_busy_while_opening_devices() {
         let mut setup = setup(BOTH, u64::MAX);
         let (opening, entered) = mpsc::channel();
@@ -606,6 +657,7 @@ mod tests {
             Opened {
                 sources: Vec::new(),
                 failed: Vec::new(),
+                dropped: Arc::default(),
                 streams: Box::new(()),
             }
         });
