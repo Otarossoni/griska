@@ -1,4 +1,6 @@
 mod audio;
+mod json_file;
+mod settings;
 mod storage;
 
 pub fn run() {
