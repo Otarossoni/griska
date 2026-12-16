@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
-import { recordings } from "@/data/recordings";
 import { describeReadiness } from "@/lib/describe-readiness";
+import type { Recording } from "@/lib/recording";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Recorder } from "@/lib/use-recorder";
 import { DeviceCard } from "./components/DeviceCard";
@@ -12,10 +12,11 @@ const RECENT_LIMIT = 5;
 type HomeProps = {
   audioSources: AudioSources;
   recorder: Recorder;
+  recordings: Recording[];
   onShowAllRecordings: () => void;
 };
 
-export function Home({ audioSources, recorder, onShowAllRecordings }: HomeProps) {
+export function Home({ audioSources, recorder, recordings, onShowAllRecordings }: HomeProps) {
   const isLocked = recorder.state.status === "recording";
   const hasRecordings = recordings.length > 0;
 

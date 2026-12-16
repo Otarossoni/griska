@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Recording } from "@/data/recordings";
+import type { Recording } from "@/lib/recording";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const LONG_RECORDING_SECONDS = 45 * 60;
@@ -24,13 +24,13 @@ export type LibraryView = "grid" | "list";
 const filters: Record<LibraryFilter, (recording: Recording) => boolean> = {
   all: () => true,
   week: ({ recordedAt }) => Date.now() - Date.parse(recordedAt) <= WEEK_MS,
-  split: ({ hasSplitTracks }) => hasSplitTracks,
+  split: ({ tracks }) => tracks.length > 1,
   long: ({ durationSeconds }) => durationSeconds > LONG_RECORDING_SECONDS,
 };
 
 const comparators: Record<LibrarySort, (a: Recording, b: Recording) => number> = {
   date: (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
-  name: (a, b) => a.name.localeCompare(b.name, "pt-BR"),
+  name: (a, b) => a.title.localeCompare(b.title, "pt-BR"),
   duration: (a, b) => b.durationSeconds - a.durationSeconds,
 };
 
@@ -47,7 +47,7 @@ export function useLibrary(recordings: Recording[]) {
 
   const term = normalize(query.trim());
   const items = recordings
-    .filter((recording) => filters[filter](recording) && normalize(recording.name).includes(term))
+    .filter((recording) => filters[filter](recording) && normalize(recording.title).includes(term))
     .sort(comparators[sort]);
 
   return {

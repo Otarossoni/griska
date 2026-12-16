@@ -1,11 +1,13 @@
 import { Waveform } from "./Waveform";
-import type { Recording } from "@/data/recordings";
 import { formatDuration } from "@/lib/format-duration";
+import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 
 export function RecordingCard({ recording }: { recording: Recording }) {
+  const badge = recordingBadge(recording);
+
   return (
     <div
-      data-tone={recording.tone}
+      data-tone={recordingTone(recording.id)}
       className="group relative h-38 overflow-hidden rounded-xl border border-line-strong transition-colors duration-150 hover:border-line-control-hover"
     >
       <div className="cover-gradient absolute inset-0 transition-transform duration-350 group-hover:scale-[1.035]">
@@ -15,9 +17,14 @@ export function RecordingCard({ recording }: { recording: Recording }) {
           className="absolute top-[24%] left-[14%] h-[38%] w-[72%] text-(--tone-highlight)/55"
         />
       </div>
+      {badge && (
+        <span className="absolute top-2 left-2 rounded-sm bg-background/70 px-1.5 py-0.5 text-2xs text-soft">
+          {badge}
+        </span>
+      )}
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-cover-caption px-2.5 pt-5.5 pb-2">
-        <h3 title={recording.name} className="truncate text-sm font-bold text-white">
-          {recording.name}
+        <h3 title={recording.title} className="truncate text-sm font-bold text-white">
+          {recording.title}
         </h3>
         <span className="shrink-0 text-2xs text-soft">
           {formatDuration(recording.durationSeconds)}

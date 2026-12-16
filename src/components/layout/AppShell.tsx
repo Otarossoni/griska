@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import type { Recording } from "@/lib/recording";
 import { screenTitles, type Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { useIsMaximized } from "@/lib/use-is-maximized";
@@ -16,6 +17,7 @@ import { TopBar } from "./TopBar";
 type AppShellProps = {
   audioSources: AudioSources;
   recorder: Recorder;
+  recordings: Recording[];
   notice: string | undefined;
   onDismissNotice: () => void;
   screen: Screen;
@@ -28,6 +30,7 @@ type AppShellProps = {
 export function AppShell({
   audioSources,
   recorder,
+  recordings,
   notice,
   onDismissNotice,
   screen,
@@ -58,6 +61,7 @@ export function AppShell({
           width={sidebarWidth}
           isResizing={isResizing}
           audioSources={audioSources}
+          recordings={recordings}
           isRecording={recorder.state.status === "recording"}
           screen={screen}
           onNavigate={onNavigate}

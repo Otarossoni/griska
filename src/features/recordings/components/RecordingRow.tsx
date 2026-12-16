@@ -1,15 +1,17 @@
 import { Waveform } from "@/components/ui/Waveform";
-import type { Recording } from "@/data/recordings";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
+import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 
 const THUMBNAIL_BARS = 8;
 
 export function RecordingRow({ recording }: { recording: Recording }) {
+  const badge = recordingBadge(recording);
+
   return (
     <li
-      data-tone={recording.tone}
+      data-tone={recordingTone(recording.id)}
       className="flex items-center gap-3.5 border-t border-line-subtle py-2 pr-4 pl-2.5 text-sm first:border-t-0"
     >
       <span className="cover-gradient grid size-10 shrink-0 place-items-center rounded-md border border-line-strong text-(--tone-highlight)">
@@ -20,10 +22,13 @@ export function RecordingRow({ recording }: { recording: Recording }) {
         />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3 title={recording.name} className="truncate text-base font-semibold">
-          {recording.name}
+        <h3 title={recording.title} className="truncate text-base font-semibold">
+          {recording.title}
         </h3>
-        <span className="text-xs text-subtle">{formatRecordedAt(recording.recordedAt)}</span>
+        <span className="text-xs text-subtle">
+          {formatRecordedAt(recording.recordedAt)}
+          {badge && ` · ${badge}`}
+        </span>
       </div>
       <Waveform
         levels={recording.waveform}
@@ -32,7 +37,7 @@ export function RecordingRow({ recording }: { recording: Recording }) {
       />
       <span className="w-15 text-right text-soft">{formatDuration(recording.durationSeconds)}</span>
       <span className="w-17.5 text-right text-subtle">{formatBytes(recording.sizeBytes)}</span>
-      <span className="w-10 text-right text-2xs text-faint">{recording.format}</span>
+      <span className="w-10 text-right text-2xs text-faint uppercase">{recording.format}</span>
     </li>
   );
 }

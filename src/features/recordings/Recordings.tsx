@@ -50,8 +50,16 @@ function LibraryContent({ library }: { library: Library }) {
   );
 }
 
-export function Recordings({ library, recorder }: { library: Library; recorder: Recorder }) {
+type RecordingsProps = {
+  library: Library;
+  recorder: Recorder;
+  isLoading: boolean;
+};
+
+export function Recordings({ library, recorder, isLoading }: RecordingsProps) {
   const { items, totalCount, totalBytes } = library;
+  // Loading takes a few milliseconds; nothing is better than flashing an empty library.
+  if (isLoading) return null;
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-5.5 pt-5 pb-7">

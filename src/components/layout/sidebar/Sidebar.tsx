@@ -1,8 +1,8 @@
 import { Captions, House, Library, Settings, type LucideIcon } from "lucide-react";
 import { Waveform } from "@/components/ui/Waveform";
-import { recordings } from "@/data/recordings";
 import { cn } from "@/lib/cn";
 import { describeReadiness } from "@/lib/describe-readiness";
+import { recordingTone, type Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { RecordingStatus } from "./RecordingStatus";
@@ -15,14 +15,13 @@ type NavItem = {
   icon: LucideIcon;
   /** Missing while the section has no screen. */
   screen?: Screen;
-  badge?: number;
 };
 
 const navItems: NavItem[] = [
   { label: "Início", icon: House, screen: "home" },
-  { label: "Gravações", icon: Library, screen: "recordings", badge: recordings.length },
+  { label: "Gravações", icon: Library, screen: "recordings" },
   { label: "Ditado", icon: Captions },
-  { label: "Configurações", icon: Settings },
+  { label: "Configurações", icon: Settings, screen: "settings" },
 ];
 
 const RECENT_LIMIT = 4;
@@ -40,6 +39,7 @@ type SidebarProps = {
   isResizing: boolean;
   audioSources: AudioSources;
   isRecording: boolean;
+  recordings: Recording[];
   screen: Screen;
   onNavigate: (screen: Screen) => void;
 };
@@ -50,6 +50,7 @@ export function Sidebar({
   isResizing,
   audioSources,
   isRecording,
+  recordings,
   screen,
   onNavigate,
 }: SidebarProps) {
@@ -67,7 +68,7 @@ export function Sidebar({
 
       <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
         <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
-          {navItems.map(({ label, icon: Icon, screen: target, badge }) => (
+          {navItems.map(({ label, icon: Icon, screen: target }) => (
             <SidebarItem
               key={label}
               label={label}
@@ -75,7 +76,11 @@ export function Sidebar({
               isActive={target === screen}
               onClick={target && (() => onNavigate(target))}
               icon={<Icon size={17} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />}
-              trailing={badge ? <span className="text-2xs text-faint">{badge}</span> : undefined}
+              trailing={
+                target === "recordings" && recordings.length > 0 ? (
+                  <span className="text-2xs text-faint">{recordings.length}</span>
+                ) : undefined
+              }
             />
           ))}
         </nav>
@@ -90,11 +95,11 @@ export function Sidebar({
             {recordings.slice(0, RECENT_LIMIT).map((recording) => (
               <SidebarItem
                 key={recording.id}
-                label={recording.name}
+                label={recording.title}
                 className="h-8.5"
                 icon={
                   <span
-                    data-tone={recording.tone}
+                    data-tone={recordingTone(recording.id)}
                     className="cover-gradient grid size-5 shrink-0 place-items-center rounded-xs text-(--tone-highlight)"
                   >
                     <Waveform

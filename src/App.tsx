@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { recordings } from "@/data/recordings";
 import { Home } from "@/features/home/Home";
 import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
+import { Settings } from "@/features/settings/Settings";
 import type { Screen } from "@/lib/screens";
 import { useAudioSources } from "@/lib/use-audio-sources";
 import { useRecorder } from "@/lib/use-recorder";
+import { useRecordings } from "@/lib/use-recordings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   useTauriEvent("notice", setNotice);
   const recorder = useRecorder(audioSources, setNotice);
+  const { recordings, isLoading } = useRecordings();
   const library = useLibrary(recordings);
 
   function handleQueryChange(query: string) {
@@ -26,6 +28,7 @@ export function App() {
     <AppShell
       audioSources={audioSources}
       recorder={recorder}
+      recordings={recordings}
       notice={notice}
       onDismissNotice={() => setNotice(undefined)}
       screen={screen}
@@ -37,10 +40,13 @@ export function App() {
         <Home
           audioSources={audioSources}
           recorder={recorder}
+          recordings={recordings}
           onShowAllRecordings={() => setScreen("recordings")}
         />
+      ) : screen === "recordings" ? (
+        <Recordings library={library} recorder={recorder} isLoading={isLoading} />
       ) : (
-        <Recordings library={library} recorder={recorder} />
+        <Settings onError={setNotice} />
       )}
     </AppShell>
   );
