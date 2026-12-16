@@ -33,7 +33,7 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
     let metadata = library.load(id)?;
     let dir = library.dir(id)?;
 
-    remove_temporary_files(&dir)?;
+    library.remove_temporary_files(id)?;
     for track in &metadata.tracks {
         remove_converted_wav(&dir, track);
     }
@@ -125,16 +125,6 @@ fn repair_tracks(dir: &Path, metadata: &Metadata) -> io::Result<Repaired> {
         tracks,
         frames,
     })
-}
-
-fn remove_temporary_files(dir: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.extension().is_some_and(|extension| extension == "tmp") && path.is_file() {
-            fs::remove_file(path)?;
-        }
-    }
-    Ok(())
 }
 
 /// Removes the WAV that a conversion could not remove, if the FLAC really replaces it.
@@ -376,6 +366,30 @@ mod tests {
 
         assert_eq!(recover(&library), std::slice::from_ref(&id));
         assert!(!library.load(&id).unwrap().recovered);
+    }
+
+    #[test]
+    fn cleaning_waits_for_a_change_in_progress() {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[]);
+        library
+            .update(&id, |m| m.state = RecordingState::Ready)
+            .unwrap();
+        let temporary = library.dir(&id).unwrap().join("metadata.json.tmp");
+
+        std::thread::scope(|scope| {
+            library
+                .update(&id, |_| {
+                    // As a rename would, at the moment before it replaces the metadata.
+                    fs::write(&temporary, b"x").unwrap();
+                    scope.spawn(|| recover_one(&library, &id).unwrap());
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    assert!(temporary.exists(), "removed during a change");
+                })
+                .unwrap();
+        });
+
+        assert!(!temporary.exists());
     }
 
     #[test]

@@ -253,6 +253,19 @@ impl Library {
         Ok(fs::remove_dir_all(self.dir(id)?)?)
     }
 
+    /// Removes what interrupted writes left behind. Takes the lock because a change in
+    /// progress has a temporary file too, so it must not be called from inside `update`.
+    pub fn remove_temporary_files(&self, id: &str) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        for entry in fs::read_dir(self.dir(id)?)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|extension| extension == "tmp") && path.is_file() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.write_lock
             .lock()
