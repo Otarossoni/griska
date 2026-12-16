@@ -1,5 +1,6 @@
 mod audio;
 mod json_file;
+mod library;
 mod settings;
 mod storage;
 

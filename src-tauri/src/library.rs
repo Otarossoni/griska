@@ -1,0 +1,473 @@
+use std::{
+    fmt, fs, io,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
+use serde::{Deserialize, Serialize};
+
+use crate::{json_file, settings::AudioFormat};
+
+const METADATA_FILE: &str = "metadata.json";
+const METADATA_VERSION: u32 = 1;
+const MAX_TITLE_CHARS: usize = 120;
+const ID_FORMAT: &str = "%Y-%m-%dT%H-%M-%S";
+const MONTHS: [&str; 12] = [
+    "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RecordingState {
+    Recording,
+    /// Final WAV files exist and will be replaced by FLAC.
+    Converting,
+    Ready,
+    /// The audio could not be read. Its files are kept.
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrackKind {
+    Microphone,
+    System,
+}
+
+impl TrackKind {
+    pub fn file_stem(self) -> &'static str {
+        match self {
+            Self::Microphone => "microphone",
+            Self::System => "system",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Track {
+    pub kind: TrackKind,
+    /// File name inside the folder of the recording.
+    pub file: String,
+    pub device_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Metadata {
+    pub version: u32,
+    pub id: String,
+    pub title: String,
+    /// RFC 3339, with the local offset.
+    pub recorded_at: String,
+    pub duration_seconds: f64,
+    pub format: AudioFormat,
+    pub state: RecordingState,
+    /// Whether the app closed unexpectedly while recording.
+    pub recovered: bool,
+    pub tracks: Vec<Track>,
+    /// Texts in pt-BR, ready to be shown.
+    pub warnings: Vec<String>,
+    /// Normalized amplitudes, from 0 to 1.
+    pub waveform: Vec<f32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingSummary {
+    #[serde(flatten)]
+    pub metadata: Metadata,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug)]
+pub enum LibraryError {
+    NotFound,
+    EmptyTitle,
+    Busy,
+    Io(io::Error),
+}
+
+impl fmt::Display for LibraryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotFound => f.write_str("Gravação não encontrada."),
+            Self::EmptyTitle => f.write_str("O nome não pode ficar vazio."),
+            Self::Busy => f.write_str("Aguarde a gravação terminar de ser salva."),
+            Self::Io(error) => write!(f, "Não foi possível acessar a gravação: {error}"),
+        }
+    }
+}
+
+impl From<io::Error> for LibraryError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// Recordings on disk, one folder each. The folders are the only source of truth.
+#[derive(Debug, Clone)]
+pub struct Library {
+    root: PathBuf,
+    /// Serializes changes, since renaming and converting may happen together.
+    write_lock: Arc<Mutex<()>>,
+}
+
+impl Library {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            write_lock: Arc::default(),
+        }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn create(
+        &self,
+        now: DateTime<Local>,
+        format: AudioFormat,
+    ) -> Result<Metadata, LibraryError> {
+        fs::create_dir_all(&self.root)?;
+
+        let base = now.format(ID_FORMAT).to_string();
+        let mut id = base.clone();
+        let mut attempt = 1;
+        while let Err(error) = fs::create_dir(self.root.join(&id)) {
+            if error.kind() != io::ErrorKind::AlreadyExists {
+                return Err(error.into());
+            }
+            attempt += 1;
+            id = format!("{base}-{attempt}");
+        }
+
+        let metadata = Metadata {
+            state: RecordingState::Recording,
+            format,
+            ..blank_metadata(&id, now)
+        };
+        json_file::write(&self.root.join(&id).join(METADATA_FILE), &metadata)?;
+        Ok(metadata)
+    }
+
+    /// Folder of an existing recording. Ids come from the interface, so anything that
+    /// could point outside the library is refused.
+    pub fn dir(&self, id: &str) -> Result<PathBuf, LibraryError> {
+        let dir = self.root.join(id);
+        if is_valid_id(id) && dir.is_dir() {
+            Ok(dir)
+        } else {
+            Err(LibraryError::NotFound)
+        }
+    }
+
+    pub fn load(&self, id: &str) -> Result<Metadata, LibraryError> {
+        Ok(json_file::read(&self.dir(id)?.join(METADATA_FILE))?)
+    }
+
+    pub fn update(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Metadata),
+    ) -> Result<Metadata, LibraryError> {
+        let _guard = self.lock();
+        let mut metadata = self.load(id)?;
+        change(&mut metadata);
+        json_file::write(&self.dir(id)?.join(METADATA_FILE), &metadata)?;
+        Ok(metadata)
+    }
+
+    /// Newest first. Folders that are not recordings are ignored.
+    pub fn list(&self) -> Vec<RecordingSummary> {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return Vec::new();
+        };
+
+        let mut recordings: Vec<_> = entries
+            .filter_map(|entry| self.summarize(entry.ok()?.file_name().to_str()?))
+            .collect();
+        recordings.sort_by(|a, b| b.metadata.id.cmp(&a.metadata.id));
+        recordings
+    }
+
+    pub fn rename(&self, id: &str, title: &str) -> Result<(), LibraryError> {
+        self.dir(id)?;
+        let title: String = title.trim().chars().take(MAX_TITLE_CHARS).collect();
+        if title.is_empty() {
+            return Err(LibraryError::EmptyTitle);
+        }
+        self.update(id, |metadata| metadata.title = title)?;
+        Ok(())
+    }
+
+    pub fn delete(&self, id: &str) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        let summary = self.summarize(id).ok_or(LibraryError::NotFound)?;
+        match summary.metadata.state {
+            RecordingState::Recording | RecordingState::Converting => Err(LibraryError::Busy),
+            RecordingState::Ready | RecordingState::Failed => {
+                Ok(fs::remove_dir_all(self.dir(id)?)?)
+            }
+        }
+    }
+
+    /// Removes a recording that failed to start, whatever its state.
+    pub fn discard(&self, id: &str) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        Ok(fs::remove_dir_all(self.dir(id)?)?)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.write_lock
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `None` when there is no recording in the folder. Damaged metadata gives a failed
+    /// recording, so that its audio stays visible to the user.
+    fn summarize(&self, id: &str) -> Option<RecordingSummary> {
+        let dir = self.dir(id).ok()?;
+        let path = dir.join(METADATA_FILE);
+        if !path.is_file() {
+            return None;
+        }
+
+        let metadata = match json_file::read::<Metadata>(&path) {
+            Ok(metadata) => Metadata {
+                id: id.to_owned(),
+                ..metadata
+            },
+            Err(_) => Metadata {
+                warnings: vec!["Os dados desta gravação estão danificados.".to_owned()],
+                ..blank_metadata(id, date_from_id(id))
+            },
+        };
+        Some(RecordingSummary {
+            metadata,
+            size_bytes: audio_size(&dir),
+        })
+    }
+}
+
+fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
+    Metadata {
+        version: METADATA_VERSION,
+        id: id.to_owned(),
+        title: default_title(date),
+        recorded_at: date.to_rfc3339(),
+        duration_seconds: 0.0,
+        format: AudioFormat::default(),
+        state: RecordingState::Failed,
+        recovered: false,
+        tracks: Vec::new(),
+        warnings: Vec::new(),
+        waveform: Vec::new(),
+    }
+}
+
+fn default_title(date: DateTime<Local>) -> String {
+    format!(
+        "Reunião {} {}, {:02}:{:02}",
+        date.day(),
+        MONTHS[date.month0() as usize],
+        date.hour(),
+        date.minute()
+    )
+}
+
+fn is_valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'T' || byte == b'-')
+}
+
+/// The id starts with the local date and time of the recording.
+fn date_from_id(id: &str) -> DateTime<Local> {
+    id.get(..19)
+        .and_then(|date| NaiveDateTime::parse_from_str(date, ID_FORMAT).ok())
+        .and_then(|date| Local.from_local_datetime(&date).earliest())
+        .unwrap_or_default()
+}
+
+/// Size of everything but the metadata, which is not worth counting.
+fn audio_size(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name() != METADATA_FILE)
+        .filter_map(|entry| entry.metadata().ok())
+        .map(|metadata| metadata.len())
+        .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn library() -> (tempfile::TempDir, Library) {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        (dir, library)
+    }
+
+    fn at(day: u32, second: u32) -> DateTime<Local> {
+        Local
+            .with_ymd_and_hms(2026, 12, day, 14, 30, second)
+            .unwrap()
+    }
+
+    fn create_ready(library: &Library, now: DateTime<Local>) -> String {
+        let id = library.create(now, AudioFormat::Flac).unwrap().id;
+        library
+            .update(&id, |metadata| metadata.state = RecordingState::Ready)
+            .unwrap();
+        id
+    }
+
+    #[test]
+    fn creates_folder_and_title() {
+        let (_dir, library) = library();
+        let metadata = library.create(at(16, 5), AudioFormat::Flac).unwrap();
+
+        assert_eq!(metadata.id, "2026-12-16T14-30-05");
+        assert_eq!(metadata.title, "Reunião 16 dez, 14:30");
+        assert_eq!(metadata.state, RecordingState::Recording);
+        assert_eq!(library.load(&metadata.id).unwrap(), metadata);
+    }
+
+    #[test]
+    fn same_second_gets_a_suffix() {
+        let (_dir, library) = library();
+        library.create(at(16, 5), AudioFormat::Flac).unwrap();
+        let second = library.create(at(16, 5), AudioFormat::Flac).unwrap();
+
+        assert_eq!(second.id, "2026-12-16T14-30-05-2");
+    }
+
+    #[test]
+    fn rejects_ids_outside_the_library() {
+        let (dir, library) = library();
+        create_ready(&library, at(16, 5));
+        fs::create_dir(dir.path().join("x")).unwrap();
+
+        for id in ["", "..", "../x", "a/b", "a\\b", "/etc", "C:x"] {
+            assert!(matches!(library.dir(id), Err(LibraryError::NotFound)));
+            assert!(matches!(
+                library.rename(id, "New"),
+                Err(LibraryError::NotFound)
+            ));
+            assert!(matches!(library.delete(id), Err(LibraryError::NotFound)));
+        }
+        assert!(dir.path().join("x").exists());
+    }
+
+    #[test]
+    fn list_is_empty_without_a_folder() {
+        let (_dir, library) = library();
+        assert!(library.list().is_empty());
+    }
+
+    #[test]
+    fn lists_newest_first_with_size() {
+        let (_dir, library) = library();
+        let older = create_ready(&library, at(15, 0));
+        let newer = create_ready(&library, at(16, 0));
+        fs::write(library.dir(&older).unwrap().join("system.wav"), [0; 1000]).unwrap();
+
+        let list = library.list();
+
+        assert_eq!(list[0].metadata.id, newer);
+        assert_eq!(list[1].metadata.id, older);
+        assert_eq!(list[1].size_bytes, 1000);
+    }
+
+    #[test]
+    fn list_ignores_foreign_entries() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        fs::write(library.root().join("notes.txt"), "x").unwrap();
+        fs::create_dir(library.root().join("my folder")).unwrap();
+        fs::create_dir(library.root().join("2026-01-01T00-00-00")).unwrap();
+
+        let list = library.list();
+
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].metadata.id, id);
+    }
+
+    #[test]
+    fn unreadable_metadata_is_listed_as_failed() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        let path = library.dir(&id).unwrap().join(METADATA_FILE);
+        fs::write(&path, "{oops").unwrap();
+
+        let list = library.list();
+
+        assert_eq!(list[0].metadata.id, id);
+        assert_eq!(list[0].metadata.state, RecordingState::Failed);
+        assert_eq!(list[0].metadata.title, "Reunião 16 dez, 14:30");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{oops");
+        library.delete(&id).unwrap();
+        assert!(library.list().is_empty());
+    }
+
+    #[test]
+    fn rename_trims_and_rejects_blank() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+
+        library.rename(&id, "  Daily 🎉 ").unwrap();
+        assert!(matches!(
+            library.rename(&id, "   "),
+            Err(LibraryError::EmptyTitle)
+        ));
+
+        assert_eq!(library.load(&id).unwrap().title, "Daily 🎉");
+    }
+
+    #[test]
+    fn rename_limits_length() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+
+        library.rename(&id, &"ã".repeat(500)).unwrap();
+
+        assert_eq!(library.load(&id).unwrap().title, "ã".repeat(120));
+    }
+
+    #[test]
+    fn delete_refuses_busy_recordings() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+
+        for state in [RecordingState::Recording, RecordingState::Converting] {
+            library
+                .update(&id, |metadata| metadata.state = state)
+                .unwrap();
+            assert!(matches!(library.delete(&id), Err(LibraryError::Busy)));
+        }
+        for state in [RecordingState::Ready, RecordingState::Failed] {
+            let id = create_ready(&library, at(17, 0));
+            library
+                .update(&id, |metadata| metadata.state = state)
+                .unwrap();
+            let dir = library.dir(&id).unwrap();
+            library.delete(&id).unwrap();
+            assert!(!dir.exists());
+        }
+    }
+
+    #[test]
+    fn discard_removes_a_busy_recording() {
+        let (_dir, library) = library();
+        let id = library.create(at(16, 5), AudioFormat::Flac).unwrap().id;
+        library.discard(&id).unwrap();
+        assert!(library.list().is_empty());
+    }
+}
