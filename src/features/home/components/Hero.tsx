@@ -1,7 +1,13 @@
 import { Button } from "@/components/ui/Button";
+import type { Recorder } from "@/lib/use-recorder";
 import { HeroArtwork } from "./HeroArtwork";
 
-export function Hero({ headline }: { headline: string }) {
+type HeroProps = {
+  headline: string;
+  recorder: Recorder;
+};
+
+export function Hero({ headline, recorder }: HeroProps) {
   return (
     <section className="relative h-59 shrink-0 overflow-hidden rounded-xl border border-line-strong bg-hero">
       <div aria-hidden="true" className="absolute inset-0 bg-hero-beams" />
@@ -19,7 +25,12 @@ export function Hero({ headline }: { headline: string }) {
         </h1>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" size="lg" aria-disabled="true">
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={recorder.start}
+            disabled={!recorder.canStart}
+          >
             <span className="size-2.5 rounded-full bg-primary-foreground" />
             Iniciar gravação
           </Button>

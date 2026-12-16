@@ -3,6 +3,10 @@ import { cn } from "@/lib/cn";
 import { screenTitles, type Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { useIsMaximized } from "@/lib/use-is-maximized";
+import type { Recorder } from "@/lib/use-recorder";
+import { CloseDialog } from "./CloseDialog";
+import { NoticeBar } from "./NoticeBar";
+import { RecordingBar } from "./RecordingBar";
 import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarResizer } from "./sidebar/SidebarResizer";
 import { SIDEBAR_WIDTH } from "./sidebar/sidebar-width";
@@ -11,6 +15,9 @@ import { TopBar } from "./TopBar";
 
 type AppShellProps = {
   audioSources: AudioSources;
+  recorder: Recorder;
+  notice: string | undefined;
+  onDismissNotice: () => void;
   screen: Screen;
   onNavigate: (screen: Screen) => void;
   query: string;
@@ -20,6 +27,9 @@ type AppShellProps = {
 
 export function AppShell({
   audioSources,
+  recorder,
+  notice,
+  onDismissNotice,
   screen,
   onNavigate,
   query,
@@ -48,6 +58,7 @@ export function AppShell({
           width={sidebarWidth}
           isResizing={isResizing}
           audioSources={audioSources}
+          isRecording={recorder.state.status === "recording"}
           screen={screen}
           onNavigate={onNavigate}
         />
@@ -60,10 +71,24 @@ export function AppShell({
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar title={screenTitles[screen]} query={query} onQueryChange={onQueryChange} />
+          <TopBar
+            title={screenTitles[screen]}
+            recorder={recorder}
+            query={query}
+            onQueryChange={onQueryChange}
+          />
+          {recorder.state.status === "recording" && (
+            <RecordingBar
+              recording={recorder.state}
+              isStopping={recorder.isStopping}
+              onStop={recorder.stop}
+            />
+          )}
+          <NoticeBar message={notice} onDismiss={onDismissNotice} />
           <main key={screen} className="scroll-area min-h-0 flex-1">{children}</main>
         </div>
       </div>
+      <CloseDialog />
     </div>
   );
 }

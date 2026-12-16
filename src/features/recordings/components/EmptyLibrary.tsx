@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/Button";
+import type { Recorder } from "@/lib/use-recorder";
 
-export function EmptyLibrary() {
+export function EmptyLibrary({ recorder }: { recorder: Recorder }) {
   return (
     <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-xl border border-line bg-empty-library px-6 pt-16 pb-18 text-center">
       <div aria-hidden="true" className="empty-dots absolute inset-0" />
@@ -20,7 +21,13 @@ export function EmptyLibrary() {
       <p className="relative max-w-105 text-md leading-[1.55] text-muted">
         As reuniões que você gravar aparecem aqui, salvas apenas neste computador.
       </p>
-      <Button variant="primary" size="lg" aria-disabled="true" className="relative mt-1.5">
+      <Button
+        variant="primary"
+        size="lg"
+        onClick={recorder.start}
+        disabled={!recorder.canStart}
+        className="relative mt-1.5"
+      >
         Iniciar primeira gravação
       </Button>
     </div>

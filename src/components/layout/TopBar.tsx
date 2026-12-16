@@ -1,19 +1,20 @@
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import type { Recorder } from "@/lib/use-recorder";
 
 type TopBarProps = {
   title: string;
+  recorder: Recorder;
   query: string;
   onQueryChange: (query: string) => void;
 };
 
-/** The recording button is visual only at this stage. */
-export function TopBar({ title, query, onQueryChange }: TopBarProps) {
+export function TopBar({ title, recorder, query, onQueryChange }: TopBarProps) {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line-subtle px-5.5">
       <span className="min-w-0 flex-1 truncate text-xl font-semibold">{title}</span>
 
-      <Button aria-disabled="true">
+      <Button onClick={recorder.start} disabled={!recorder.canStart}>
         <span className="size-2 rounded-full bg-record" />
         Nova gravação
       </Button>

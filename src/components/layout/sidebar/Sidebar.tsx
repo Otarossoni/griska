@@ -39,6 +39,7 @@ type SidebarProps = {
   width: number;
   isResizing: boolean;
   audioSources: AudioSources;
+  isRecording: boolean;
   screen: Screen;
   onNavigate: (screen: Screen) => void;
 };
@@ -48,6 +49,7 @@ export function Sidebar({
   width,
   isResizing,
   audioSources,
+  isRecording,
   screen,
   onNavigate,
 }: SidebarProps) {
@@ -61,7 +63,7 @@ export function Sidebar({
       )}
       style={isExpanded ? { width } : undefined}
     >
-      <RecordingStatus isExpanded={isExpanded} readiness={describeReadiness(audioSources)} />
+      <RecordingStatus isExpanded={isExpanded} readiness={describeReadiness(audioSources)} isRecording={isRecording} />
 
       <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
         <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
@@ -81,8 +83,8 @@ export function Sidebar({
         {isExpanded && (
           <>
             <SectionLabel>Dispositivos</SectionLabel>
-            <SidebarDevice kind="microphone" source={audioSources.microphone} />
-            <SidebarDevice kind="system" source={audioSources.system} />
+            <SidebarDevice kind="microphone" source={audioSources.microphone} isLocked={isRecording} />
+            <SidebarDevice kind="system" source={audioSources.system} isLocked={isRecording} />
 
             {recordings.length > 0 && <SectionLabel>Recentes</SectionLabel>}
             {recordings.slice(0, RECENT_LIMIT).map((recording) => (

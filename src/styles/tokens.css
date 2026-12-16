@@ -94,6 +94,13 @@
   --animate-float: float 7s ease-in-out infinite;
   --animate-twinkle: twinkle 3.2s ease-in-out infinite;
 
+  --animate-record: record 1.6s ease-in-out infinite;
+
+  @keyframes record {
+    50% {
+      opacity: 0.35;
+    }
+  }
   @keyframes float {
     50% {
       transform: translateY(-6px);

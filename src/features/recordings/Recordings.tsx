@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
+import type { Recorder } from "@/lib/use-recorder";
 import { EmptyLibrary } from "./components/EmptyLibrary";
 import { LibraryToolbar } from "./components/LibraryToolbar";
 import { RecordingRow } from "./components/RecordingRow";
@@ -49,13 +50,13 @@ function LibraryContent({ library }: { library: Library }) {
   );
 }
 
-export function Recordings({ library }: { library: Library }) {
+export function Recordings({ library, recorder }: { library: Library; recorder: Recorder }) {
   const { items, totalCount, totalBytes } = library;
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-5.5 pt-5 pb-7">
       {totalCount === 0 ? (
-        <EmptyLibrary />
+        <EmptyLibrary recorder={recorder} />
       ) : (
         <>
           <LibraryToolbar library={library} />

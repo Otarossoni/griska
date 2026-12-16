@@ -37,15 +37,23 @@ type DeviceMenuProps = {
   /** Where the menu opens, relative to the trigger. */
   side?: "bottom" | "right";
   align?: "start" | "end";
+  /** While recording, the devices in use cannot change. */
+  isLocked?: boolean;
   /** A single button, which must forward its props. */
   children: ReactElement;
 };
 
 /** Menu to choose the device of an audio source. Disabled when there is none. */
-export function DeviceMenu({ source, side = "bottom", align = "end", children }: DeviceMenuProps) {
+export function DeviceMenu({
+  source,
+  side = "bottom",
+  align = "end",
+  isLocked = false,
+  children,
+}: DeviceMenuProps) {
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild disabled={source.devices.length === 0}>
+      <DropdownMenu.Trigger asChild disabled={isLocked || source.devices.length === 0}>
         {children}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

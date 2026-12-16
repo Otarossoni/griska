@@ -3,6 +3,7 @@ import { RecordingCard } from "@/components/ui/RecordingCard";
 import { recordings } from "@/data/recordings";
 import { describeReadiness } from "@/lib/describe-readiness";
 import type { AudioSources } from "@/lib/use-audio-sources";
+import type { Recorder } from "@/lib/use-recorder";
 import { DeviceCard } from "./components/DeviceCard";
 import { Hero } from "./components/Hero";
 
@@ -10,19 +11,21 @@ const RECENT_LIMIT = 5;
 
 type HomeProps = {
   audioSources: AudioSources;
+  recorder: Recorder;
   onShowAllRecordings: () => void;
 };
 
-export function Home({ audioSources, onShowAllRecordings }: HomeProps) {
+export function Home({ audioSources, recorder, onShowAllRecordings }: HomeProps) {
+  const isLocked = recorder.state.status === "recording";
   const hasRecordings = recordings.length > 0;
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-5.5 pt-5 pb-7">
-      <Hero headline={describeReadiness(audioSources).headline} />
+      <Hero headline={describeReadiness(audioSources).headline} recorder={recorder} />
 
       <section aria-label="Dispositivos de áudio" className="grid grid-cols-2 gap-3">
-        <DeviceCard kind="microphone" source={audioSources.microphone} />
-        <DeviceCard kind="system" source={audioSources.system} />
+        <DeviceCard kind="microphone" source={audioSources.microphone} isLocked={isLocked} />
+        <DeviceCard kind="system" source={audioSources.system} isLocked={isLocked} />
       </section>
 
       <section aria-labelledby="recent-recordings" className="mt-3 flex flex-col gap-4">

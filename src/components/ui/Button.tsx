@@ -5,6 +5,7 @@ const variants = {
   primary: "bg-primary font-semibold text-primary-foreground hover:bg-primary-hover",
   outline:
     "border border-line-control font-medium hover:border-line-control-hover hover:bg-surface-hover",
+  danger: "bg-danger font-semibold text-white hover:bg-danger/85",
   ghost: "text-muted hover:bg-surface-hover hover:text-foreground",
 };
 
@@ -30,7 +31,7 @@ export function Button({
     <button
       type="button"
       className={cn(
-        "flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors duration-120",
+        "flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors duration-120 disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,

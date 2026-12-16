@@ -8,9 +8,10 @@ import { LevelMeter } from "./LevelMeter";
 type DeviceCardProps = {
   kind: keyof AudioSources;
   source: AudioSource;
+  isLocked: boolean;
 };
 
-export function DeviceCard({ kind, source }: DeviceCardProps) {
+export function DeviceCard({ kind, source, isLocked }: DeviceCardProps) {
   const { selected, isLoading } = source;
   const { direction, name } = audioSourceLabels[kind];
 
@@ -30,8 +31,8 @@ export function DeviceCard({ kind, source }: DeviceCardProps) {
           <LevelMeter isAvailable={selected !== undefined} />
         </div>
       </div>
-      <DeviceMenu source={source}>
-        <Button size="sm" aria-label={`Alterar ${name}`} className="disabled:opacity-50">
+      <DeviceMenu source={source} isLocked={isLocked}>
+        <Button size="sm" aria-label={`Alterar ${name}`}>
           Alterar
         </Button>
       </DeviceMenu>
