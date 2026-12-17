@@ -1,5 +1,6 @@
 //! Turns speech into text while the user talks. The audio is never saved.
 
+pub mod history;
 pub mod phrases;
 
 use std::{

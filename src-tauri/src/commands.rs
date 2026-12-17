@@ -14,7 +14,10 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::{
     convert::convert_or_warn,
-    dictation::{Dictation, DictationObserver, DictationState},
+    dictation::{
+        history::{DictatedText, History},
+        Dictation, DictationObserver, DictationState,
+    },
     library::{Library, RecordingState, RecordingSummary, TrackKind, TranscriptionState},
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
@@ -43,6 +46,7 @@ pub struct AppState {
     player: Arc<Player>,
     transcriber: Arc<Transcriber>,
     dictation: Arc<Dictation>,
+    dictation_history: History,
     settings_path: PathBuf,
     model_dir: PathBuf,
 }
@@ -166,6 +170,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         library,
         transcriber,
         dictation,
+        dictation_history: History::new(storage_dir(app)?.join("dictations.json")),
         settings_path,
         model_dir,
     });
@@ -623,4 +628,41 @@ pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
         eprintln!("Could not copy: {error}");
         "Não foi possível copiar o texto.".to_owned()
     })
+}
+
+#[tauri::command(async)]
+pub fn list_dictated_texts(state: State<'_, AppState>) -> Result<Vec<DictatedText>, String> {
+    state.dictation_history.list()
+}
+
+/// The commands that change the history return it as it became.
+#[tauri::command(async)]
+pub fn save_dictated_text(
+    state: State<'_, AppState>,
+    id: &str,
+    text: &str,
+) -> Result<Vec<DictatedText>, String> {
+    state.dictation_history.save(id, text)
+}
+
+#[tauri::command(async)]
+pub fn pin_dictated_text(
+    state: State<'_, AppState>,
+    id: &str,
+    is_pinned: bool,
+) -> Result<Vec<DictatedText>, String> {
+    state.dictation_history.set_pinned(id, is_pinned)
+}
+
+#[tauri::command(async)]
+pub fn delete_dictated_text(
+    state: State<'_, AppState>,
+    id: &str,
+) -> Result<Vec<DictatedText>, String> {
+    state.dictation_history.delete(id)
+}
+
+#[tauri::command(async)]
+pub fn clear_dictated_texts(state: State<'_, AppState>) -> Result<Vec<DictatedText>, String> {
+    state.dictation_history.clear()
 }

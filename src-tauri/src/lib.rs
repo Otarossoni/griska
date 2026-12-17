@@ -75,6 +75,11 @@ pub fn run() {
             commands::finish_dictation,
             commands::get_dictation_state,
             commands::copy_text,
+            commands::list_dictated_texts,
+            commands::save_dictated_text,
+            commands::pin_dictated_text,
+            commands::delete_dictated_text,
+            commands::clear_dictated_texts,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
