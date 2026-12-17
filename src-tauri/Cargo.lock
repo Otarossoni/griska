@@ -1736,6 +1736,7 @@ dependencies = [
  "cpal",
  "flac-codec",
  "fs4",
+ "glib",
  "hound",
  "rubato",
  "serde",

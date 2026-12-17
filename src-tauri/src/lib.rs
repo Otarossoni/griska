@@ -16,6 +16,11 @@ mod wav;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
+    // On Wayland, the icon comes from the .desktop file with the same name as the window, and the
+    // packages install it as `Griska.desktop`, after `productName`.
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some("Griska"));
+
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
