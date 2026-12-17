@@ -33,7 +33,7 @@ function HistoryDrawer({ dictation, onEdit }: HistoryDrawerProps) {
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/55" />
+        <Dialog.Overlay className="fixed inset-0 z-30 bg-overlay" />
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {

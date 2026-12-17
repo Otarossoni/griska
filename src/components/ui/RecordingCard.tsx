@@ -31,7 +31,7 @@ export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
         </span>
       )}
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-cover-caption px-2.5 pt-5.5 pb-2">
-        <h3 title={recording.title} className="truncate text-sm font-bold text-white">
+        <h3 title={recording.title} className="truncate text-sm font-bold text-foreground">
           {recording.title}
         </h3>
         <span className="shrink-0 text-2xs text-soft">

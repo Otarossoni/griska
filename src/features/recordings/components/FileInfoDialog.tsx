@@ -14,7 +14,7 @@ export function FileInfoDialog({ rows }: FileInfoDialogProps) {
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/55" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed top-1/2 left-1/2 z-50 flex w-100 -translate-1/2 flex-col gap-3 rounded-xl border border-line-strong bg-menu p-5 shadow-menu"

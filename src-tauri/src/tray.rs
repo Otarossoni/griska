@@ -1,5 +1,7 @@
 //! Icon next to the clock, which keeps the app within reach while its window is hidden.
 
+use std::sync::{Mutex, PoisonError};
+
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -14,14 +16,40 @@ const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
 const QUIT_ID: &str = "quit";
 
-/// Starts a recording or, during one, stops it.
-struct RecordItem(MenuItem<Wry>);
+/// Menu items whose text follows what the app is doing. `None` while there is no icon.
+#[derive(Default)]
+struct Items(Mutex<Option<MenuItems>>);
 
-/// Starts a dictation or, during one, finishes it.
-struct DictateItem(MenuItem<Wry>);
+struct MenuItems {
+    /// Starts a recording or, during one, stops it.
+    record: MenuItem<Wry>,
+    /// Starts a dictation or, during one, finishes it.
+    dictate: MenuItem<Wry>,
+}
+
+/// Shows or removes the icon. Must run on the main thread.
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    if visible == exists(app) {
+        return;
+    }
+    if visible {
+        if let Err(error) = create(app) {
+            eprintln!("Could not create the tray icon: {error}");
+        }
+    } else {
+        app.remove_tray_by_id(TRAY_ID);
+        items(app, |items| *items = None);
+    }
+}
+
+fn items(app: &AppHandle, change: impl FnOnce(&mut Option<MenuItems>)) {
+    app.manage(Items::default());
+    let state = app.state::<Items>();
+    change(&mut state.0.lock().unwrap_or_else(PoisonError::into_inner));
+}
 
 /// Fails on a desktop that has no place for the icon.
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
+fn create(app: &AppHandle) -> tauri::Result<()> {
     let record = MenuItem::with_id(app, RECORD_ID, "Nova gravação", true, None::<&str>)?;
     let dictate = MenuItem::with_id(app, DICTATE_ID, "Novo ditado", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
@@ -58,8 +86,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.tooltip("Griska");
     }
     tray.build(app)?;
-    app.manage(RecordItem(record));
-    app.manage(DictateItem(dictate));
+    items(app, |items| *items = Some(MenuItems { record, dictate }));
+    refresh(app);
     Ok(())
 }
 
@@ -69,29 +97,31 @@ pub fn refresh(app: &AppHandle) {
     let current = app.clone();
     // Without waiting: the caller may hold something that the main thread is waiting for.
     let _ = app.run_on_main_thread(move || {
-        let (Some(record), Some(dictate)) = (
-            current.try_state::<RecordItem>(),
-            current.try_state::<DictateItem>(),
-        ) else {
-            return;
-        };
-        let is_recording = commands::is_recording(&current);
-        let is_dictating = commands::is_dictating(&current);
-        let _ = record.0.set_text(if is_recording {
-            "Parar gravação"
-        } else {
-            "Nova gravação"
+        items(&current, |items| {
+            if let Some(items) = items {
+                update(&current, items);
+            }
         });
-        // Recording would end the dictation.
-        let _ = record.0.set_enabled(!is_dictating);
-        let _ = dictate.0.set_text(if is_dictating {
-            "Finalizar ditado"
-        } else {
-            "Novo ditado"
-        });
-        // The microphone is in use by the recording.
-        let _ = dictate.0.set_enabled(!is_recording);
     });
+}
+
+fn update(app: &AppHandle, MenuItems { record, dictate }: &MenuItems) {
+    let is_recording = commands::is_recording(app);
+    let is_dictating = commands::is_dictating(app);
+    let _ = record.set_text(if is_recording {
+        "Parar gravação"
+    } else {
+        "Nova gravação"
+    });
+    // Recording would end the dictation.
+    let _ = record.set_enabled(!is_dictating);
+    let _ = dictate.set_text(if is_dictating {
+        "Finalizar ditado"
+    } else {
+        "Novo ditado"
+    });
+    // The microphone is in use by the recording.
+    let _ = dictate.set_enabled(!is_recording);
 }
 
 fn start_or_stop(app: &AppHandle) {
@@ -131,7 +161,15 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
-fn quit_app(app: &AppHandle) {
+/// The app goes on from the icon.
+pub fn hide_window(app: &AppHandle) {
+    commands::pause_player(app);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+}
+
+pub fn quit_app(app: &AppHandle) {
     if commands::confirm_close(app) {
         // The question is in the window.
         show_window(app);

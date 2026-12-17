@@ -24,7 +24,7 @@ use crate::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
     },
     recovery,
-    settings::{self, Settings, TranscriptionMode},
+    settings::{self, CloseAction, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
     transcription::{
         engine::{wait_unloaded, Engine, Parakeet},
@@ -176,6 +176,26 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         model_dir,
     });
     Ok(())
+}
+
+/// What closing the window does now.
+pub fn close_action(app: &AppHandle) -> CloseAction {
+    let settings = settings::load(&app.state::<AppState>().settings_path);
+    if tray::exists(app) {
+        settings.on_close
+    } else {
+        CloseAction::Quit
+    }
+}
+
+/// The user chooses between hiding the window and quitting.
+pub fn ask_how_to_close(app: &AppHandle) {
+    emit(app, "close-choice-requested", ());
+}
+
+/// Whether the tray icon is wanted.
+pub fn wants_tray(app: &AppHandle) -> bool {
+    settings::load(&app.state::<AppState>().settings_path).tray
 }
 
 /// Whether closing must wait for the user. Asks them if so.
@@ -495,9 +515,26 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 }
 
 #[tauri::command(async)]
-pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(), String> {
+pub fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Result<(), String> {
     settings::save(&state.settings_path, &settings)
-        .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))
+        .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))?;
+    let current = app.clone();
+    let _ = app.run_on_main_thread(move || tray::set_visible(&current, settings.tray));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    tray::hide_window(&app);
+}
+
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    tray::quit_app(&app);
 }
 
 /// Amplitudes of each track, from 0 to 1. Reads all the audio, so it may take seconds.

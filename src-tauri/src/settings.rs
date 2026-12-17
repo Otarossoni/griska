@@ -21,12 +21,51 @@ pub enum TranscriptionMode {
     Automatic,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+/// What closing the window does while the tray icon is shown. Without the icon, it quits.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CloseAction {
+    /// Hides the window. The app goes on from the tray icon.
+    #[default]
+    Tray,
+    Quit,
+    /// The interface asks which of the other two.
+    Ask,
+}
+
+/// Applied by the interface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+    /// Follows the operating system.
+    System,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// Final format of the next recordings.
     pub audio_format: AudioFormat,
     pub transcription: TranscriptionMode,
+    /// Shows the icon next to the clock.
+    pub tray: bool,
+    pub on_close: CloseAction,
+    pub theme: Theme,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            audio_format: AudioFormat::default(),
+            transcription: TranscriptionMode::default(),
+            tray: true,
+            on_close: CloseAction::default(),
+            theme: Theme::default(),
+        }
+    }
 }
 
 /// A missing or invalid file means the default settings.
@@ -64,6 +103,9 @@ mod tests {
         let settings = Settings {
             audio_format: AudioFormat::Wav,
             transcription: TranscriptionMode::Automatic,
+            tray: false,
+            on_close: CloseAction::Ask,
+            theme: Theme::System,
         };
 
         save(&path, &settings).unwrap();
@@ -82,5 +124,18 @@ mod tests {
 
         assert_eq!(settings.audio_format, AudioFormat::Wav);
         assert_eq!(settings.transcription, TranscriptionMode::Manual);
+    }
+
+    #[test]
+    fn old_settings_keep_the_tray() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{"audioFormat":"wav","transcription":"manual"}"#).unwrap();
+
+        let settings = load(&path);
+
+        assert!(settings.tray);
+        assert_eq!(settings.on_close, CloseAction::Tray);
+        assert_eq!(settings.theme, Theme::Dark);
     }
 }

@@ -1,6 +1,7 @@
 /*
  * Griska design tokens. Single source for colors, type, radii and atmosphere.
  * Every token below becomes a Tailwind utility (e.g. `bg-surface`, `text-muted`).
+ * The values are the dark theme; `[data-theme="light"]`, at the end, replaces the colors.
  */
 @theme {
   /* Surfaces */
@@ -39,6 +40,15 @@
   --color-record-soft: #f37d89;
   --color-system: #58c4dd;
   --color-wave-rest: #2c4744;
+
+  /* Behind dialogs */
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --color-scrollbar: #1c2729;
+  /* Dotted texture on the hero and the empty library */
+  --color-dots: rgb(120 240 190 / 0.22);
+  --color-dots-soft: rgb(120 240 190 / 0.16);
+  /* Where the cover gradient of a recording ends */
+  --color-cover-end: #090e0f;
 
   /* Hero */
   --color-hero-title: #7ff0bd;
@@ -137,4 +147,98 @@
 [data-tone="teal"] {
   --tone-base: #0c3530;
   --tone-highlight: #4fd8bd;
+}
+
+/* Light theme. Same names, so the utilities follow without changes. */
+[data-theme="light"] {
+  --color-background: #f4f7f6;
+  --color-surface: #ffffff;
+  --color-surface-translucent: rgb(255 255 255 / 0.85);
+  --color-menu: #ffffff;
+  --color-surface-hover: #e9efee;
+  --color-surface-active: #e3ecea;
+
+  --color-window-edge: rgb(14 22 23 / 0.1);
+  --color-line-subtle: #e1e8e7;
+  --color-line: #dce4e3;
+  --color-line-strong: #d5dedc;
+  --color-line-control: #c9d4d2;
+  --color-line-control-hover: #b9c6c4;
+
+  --color-foreground: #0e1617;
+  --color-soft: #22302f;
+  --color-nav: #3e4c4b;
+  --color-window-control: #55625f;
+  --color-muted: #5a6866;
+  --color-subtle: #66746f;
+  --color-faint: #6b7875;
+
+  --color-primary: #0e8a5c;
+  --color-primary-hover: #0b774f;
+  --color-primary-foreground: #ffffff;
+  --color-warning: #b97c14;
+  --color-meter-off: #d3dcda;
+  --color-record-soft: #c2303f;
+  --color-system: #1f87a6;
+  --color-wave-rest: #c9d9d5;
+
+  --color-overlay: rgb(14 22 23 / 0.35);
+  --color-scrollbar: #cfd8d6;
+  --color-dots: rgb(14 138 92 / 0.154);
+  --color-dots-soft: rgb(14 138 92 / 0.112);
+  --color-cover-end: #ffffff;
+
+  --color-hero-title: #0e8a5c;
+  --color-hero-eyebrow: #2f4a44;
+  --text-shadow-hero: 3px 3px 0 #a8e6cb, 6px 6px 0 #d3f1e3;
+
+  --background-image-window:
+    radial-gradient(1100px 700px at 100% 105%, rgb(14 138 92 / 0.1), transparent 70%),
+    radial-gradient(700px 400px at 55% -20%, rgb(14 138 92 / 0.06), transparent 70%);
+  --background-image-hero: linear-gradient(100deg, #f7faf9 0%, #eaf4f0 40%, #cdeedf 75%, #a5e3c8 100%);
+  --background-image-hero-beams: linear-gradient(
+    115deg,
+    transparent 52%,
+    rgb(14 138 92 / 0.042) 52% 60%,
+    transparent 60% 66%,
+    rgb(14 138 92 / 0.03) 66% 69%,
+    transparent 69%
+  );
+  --background-image-empty-library: linear-gradient(180deg, rgb(14 138 92 / 0.08), rgb(255 255 255 / 0.7));
+  --background-image-cover-caption: linear-gradient(180deg, transparent, rgb(255 255 255 / 0.92) 60%);
+
+  --shadow-menu: 0 18px 40px -14px rgb(16 24 26 / 0.2);
+
+  [data-tone="blue"] {
+    --tone-base: #d6eef6;
+    --tone-highlight: #1f87a6;
+  }
+  [data-tone="green"] {
+    --tone-base: #e3f2d5;
+    --tone-highlight: #4e8a1e;
+  }
+  [data-tone="amber"] {
+    --tone-base: #f6ebd3;
+    --tone-highlight: #a8700f;
+  }
+  [data-tone="violet"] {
+    --tone-base: #e8e2fa;
+    --tone-highlight: #6a4fc9;
+  }
+  [data-tone="pink"] {
+    --tone-base: #f8e0ef;
+    --tone-highlight: #b23c86;
+  }
+  [data-tone="coral"] {
+    --tone-base: #fae4da;
+    --tone-highlight: #b9532a;
+  }
+  [data-tone="indigo"] {
+    --tone-base: #dfe7f8;
+    --tone-highlight: #3d5fb8;
+  }
+  [data-tone="teal"] {
+    --tone-base: #d6f2ec;
+    --tone-highlight: #13866f;
+  }
 }

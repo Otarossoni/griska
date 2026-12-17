@@ -5,6 +5,7 @@ import { screenTitles, type Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { useIsMaximized } from "@/lib/use-is-maximized";
 import type { Recorder } from "@/lib/use-recorder";
+import { CloseChoiceDialog } from "./CloseChoiceDialog";
 import { CloseDialog } from "./CloseDialog";
 import { NoticeBar } from "./NoticeBar";
 import { RecordingBar } from "./RecordingBar";
@@ -109,6 +110,7 @@ export function AppShell({
         </div>
       </div>
       <CloseDialog />
+      <CloseChoiceDialog />
     </div>
   );
 }

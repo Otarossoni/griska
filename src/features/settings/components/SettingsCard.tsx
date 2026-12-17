@@ -1,0 +1,38 @@
+import type { ReactNode } from "react";
+
+/** Rows of settings, one below the other. */
+export function SettingsCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col divide-y divide-line-subtle rounded-xl border border-line bg-surface-translucent px-4.5">
+      {children}
+    </div>
+  );
+}
+
+type SettingRowProps = {
+  label: string;
+  help?: ReactNode;
+  /** The setting is shown but does nothing yet. */
+  isComingSoon?: boolean;
+  /** The control, on the right. */
+  children: ReactNode;
+};
+
+export function SettingRow({ label, help, isComingSoon = false, children }: SettingRowProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.75">
+      <div className="flex min-w-0 flex-1 basis-65 flex-col gap-0.75">
+        <span className="flex items-center gap-2 text-base font-semibold">
+          {label}
+          {isComingSoon && (
+            <span className="rounded-xs border border-line-control px-1.5 py-px text-2xs font-medium text-subtle">
+              Em breve
+            </span>
+          )}
+        </span>
+        {help && <span className="text-sm leading-[1.45] text-muted">{help}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}

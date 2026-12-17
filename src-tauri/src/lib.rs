@@ -15,6 +15,7 @@ mod transcription;
 mod tray;
 mod wav;
 
+use settings::CloseAction;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
@@ -31,20 +32,26 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             commands::setup(app.handle())?;
-            if let Err(error) = tray::create(app.handle()) {
-                eprintln!("Could not create the tray icon: {error}");
-            }
+            tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                if tray::exists(app) {
-                    api.prevent_close();
-                    commands::pause_player(app);
-                    let _ = window.hide();
-                } else if commands::confirm_close(app) {
-                    api.prevent_close();
+                match commands::close_action(app) {
+                    CloseAction::Tray => {
+                        api.prevent_close();
+                        tray::hide_window(app);
+                    }
+                    CloseAction::Ask => {
+                        api.prevent_close();
+                        commands::ask_how_to_close(app);
+                    }
+                    CloseAction::Quit => {
+                        if commands::confirm_close(app) {
+                            api.prevent_close();
+                        }
+                    }
                 }
             }
         })
@@ -60,6 +67,8 @@ pub fn run() {
             commands::delete_recordings,
             commands::get_settings,
             commands::save_settings,
+            commands::hide_window,
+            commands::quit_app,
             commands::player_load,
             commands::player_play,
             commands::player_pause,
