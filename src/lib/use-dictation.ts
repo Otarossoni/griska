@@ -1,7 +1,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AudioSource } from "./use-audio-sources";
 import { useTauriEvent } from "./use-tauri-event";
+
+/** Pausing takes the place of starting, so a double click would do both. */
+const DOUBLE_CLICK_MS = 400;
 
 /** Mirrors `DictationState` in src-tauri/src/dictation/mod.rs. */
 export type DictationState =
@@ -62,10 +66,13 @@ export function useDictation(
   useTauriEvent<string>("dictation-text", (phrase) => {
     const current = latestText.current;
     const separator = current === "" || /\s$/.test(current) ? "" : " ";
-    setText(current + separator + phrase);
+    // At once: a key pressed before the phrase is on the screen would erase it.
+    flushSync(() => setText(current + separator + phrase));
   });
   // Not when a recording or a failure ends it, to leave the clipboard alone.
-  useTauriEvent("dictation-completed", () => void copy());
+  useTauriEvent("dictation-completed", () => {
+    if (latestText.current.trim() !== "") void copy();
+  });
   useEffect(() => {
     if (isTauri()) void invoke<DictationState>("get_dictation_state").then(setState);
   }, []);
@@ -80,7 +87,11 @@ export function useDictation(
         void run("start_dictation", { microphoneId: microphone.selected.id });
       }
     },
-    pause: () => void run("pause_dictation"),
+    pause: () => {
+      const isDoubleClick =
+        state.status === "listening" && Date.now() - state.sinceMs < DOUBLE_CLICK_MS;
+      if (!isDoubleClick) void run("pause_dictation");
+    },
     resume: () => void run("resume_dictation"),
     finish: () => void run("finish_dictation"),
     copy: () => void copy(),
