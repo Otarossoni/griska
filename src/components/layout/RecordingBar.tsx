@@ -4,19 +4,12 @@ import { Button } from "@/components/ui/Button";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { audioSourceLabels } from "@/lib/audio-source-labels";
 import { formatDuration } from "@/lib/format-duration";
+import { toLoudness } from "@/lib/loudness";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import type { RecorderState, SourceStatus } from "@/lib/use-recorder";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 type Levels = Record<keyof AudioSources, number | null>;
-
-const SILENCE_DB = -60;
-
-/** Loudness is perceived in decibels, so a linear bar would barely move with speech. */
-function toPercent(peak: number): number {
-  const decibels = 20 * Math.log10(Math.max(peak, 1e-6));
-  return Math.max(0, Math.min(100, (1 - decibels / SILENCE_DB) * 100));
-}
 
 function ElapsedTime({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now);
@@ -51,7 +44,7 @@ function SourceLevels({ sources }: { sources: SourceStatus[] }) {
           <span aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-meter-off">
             <span
               className="block h-full bg-primary transition-[width] duration-100"
-              style={{ width: `${toPercent(levels?.[kind] ?? 0)}%` }}
+              style={{ width: `${toLoudness(levels?.[kind] ?? 0) * 100}%` }}
             />
           </span>
         )}

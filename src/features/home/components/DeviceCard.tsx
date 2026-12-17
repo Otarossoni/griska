@@ -3,7 +3,7 @@ import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { DeviceMenu } from "@/components/ui/DeviceMenu";
 import { audioSourceLabels } from "@/lib/audio-source-labels";
 import type { AudioSource, AudioSources } from "@/lib/use-audio-sources";
-import { LevelMeter } from "./LevelMeter";
+import { LevelMeter } from "@/components/ui/LevelMeter";
 
 type DeviceCardProps = {
   kind: keyof AudioSources;

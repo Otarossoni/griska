@@ -14,14 +14,13 @@ import { StorageIndicator } from "./StorageIndicator";
 type NavItem = {
   label: string;
   icon: LucideIcon;
-  /** Missing while the section has no screen. */
-  screen?: Screen;
+  screen: Screen;
 };
 
 const navItems: NavItem[] = [
   { label: "Início", icon: House, screen: "home" },
   { label: "Gravações", icon: Library, screen: "recordings" },
-  { label: "Ditado", icon: Captions },
+  { label: "Ditado", icon: Captions, screen: "dictation" },
   { label: "Configurações", icon: Settings, screen: "settings" },
 ];
 
@@ -40,6 +39,7 @@ type SidebarProps = {
   isResizing: boolean;
   audioSources: AudioSources;
   isRecording: boolean;
+  isDictating: boolean;
   recordings: Recording[];
   screen: Screen;
   onNavigate: (screen: Screen) => void;
@@ -52,6 +52,7 @@ export function Sidebar({
   isResizing,
   audioSources,
   isRecording,
+  isDictating,
   recordings,
   screen,
   onNavigate,
@@ -77,11 +78,24 @@ export function Sidebar({
               label={label}
               isExpanded={isExpanded}
               isActive={target === screen}
-              onClick={target && (() => onNavigate(target))}
-              icon={<Icon size={17} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />}
+              onClick={() => onNavigate(target)}
+              icon={
+                <Icon
+                  size={17}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className={cn("shrink-0", target === "dictation" && isDictating && "text-primary")}
+                />
+              }
               trailing={
                 target === "recordings" && recordings.length > 0 ? (
                   <span className="text-2xs text-faint">{recordings.length}</span>
+                ) : target === "dictation" && isDictating ? (
+                  <span
+                    role="img"
+                    aria-label="Ditado em andamento"
+                    className="size-1.75 animate-record rounded-full bg-primary"
+                  />
                 ) : undefined
               }
             />
@@ -91,7 +105,7 @@ export function Sidebar({
         {isExpanded && (
           <>
             <SectionLabel>Dispositivos</SectionLabel>
-            <SidebarDevice kind="microphone" source={audioSources.microphone} isLocked={isRecording} />
+            <SidebarDevice kind="microphone" source={audioSources.microphone} isLocked={isRecording || isDictating} />
             <SidebarDevice kind="system" source={audioSources.system} isLocked={isRecording} />
 
             {recordings.length > 0 && <SectionLabel>Recentes</SectionLabel>}

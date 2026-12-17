@@ -17,6 +17,7 @@ import { TopBar } from "./TopBar";
 type AppShellProps = {
   audioSources: AudioSources;
   recorder: Recorder;
+  isDictating: boolean;
   recordings: Recording[];
   notice: string | undefined;
   onDismissNotice: () => void;
@@ -33,6 +34,7 @@ type AppShellProps = {
 export function AppShell({
   audioSources,
   recorder,
+  isDictating,
   recordings,
   notice,
   onDismissNotice,
@@ -68,6 +70,7 @@ export function AppShell({
           audioSources={audioSources}
           recordings={recordings}
           isRecording={recorder.state.status === "recording"}
+          isDictating={isDictating}
           screen={screen}
           onNavigate={onNavigate}
           onOpenRecording={onOpenRecording}

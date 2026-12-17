@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { Dictation } from "@/features/dictation/Dictation";
 import { Home } from "@/features/home/Home";
 import { RecordingDetail } from "@/features/recordings/RecordingDetail";
 import { Recordings } from "@/features/recordings/Recordings";
@@ -7,6 +8,7 @@ import { useLibrary } from "@/features/recordings/use-library";
 import { Settings } from "@/features/settings/Settings";
 import type { Screen } from "@/lib/screens";
 import { useAudioSources } from "@/lib/use-audio-sources";
+import { useDictation } from "@/lib/use-dictation";
 import { useRecorder } from "@/lib/use-recorder";
 import { useRecordings } from "@/lib/use-recordings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
@@ -17,6 +19,7 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   useTauriEvent("notice", setNotice);
   const recorder = useRecorder(audioSources, setNotice);
+  const dictation = useDictation(audioSources.microphone, setNotice);
   const { recordings, isLoading } = useRecordings();
   const library = useLibrary(recordings);
 
@@ -37,6 +40,7 @@ export function App() {
     <AppShell
       audioSources={audioSources}
       recorder={recorder}
+      isDictating={dictation.state.status !== "idle"}
       recordings={recordings}
       notice={notice}
       onDismissNotice={() => setNotice(undefined)}
@@ -65,6 +69,12 @@ export function App() {
         />
       ) : screen === "recordings" ? (
         <Recordings library={library} recorder={recorder} isLoading={isLoading} onOpen={setOpenId} />
+      ) : screen === "dictation" ? (
+        <Dictation
+          dictation={dictation}
+          microphone={audioSources.microphone}
+          isRecording={recorder.state.status === "recording"}
+        />
       ) : (
         <Settings onError={setNotice} />
       )}

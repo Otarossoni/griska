@@ -22,3 +22,29 @@ export function useModelDownload(): ModelDownload | null {
 
   return download;
 }
+
+/** `missing` when nothing is trying to download it. */
+export type ModelStatus = { status: "ready" | "missing" } | ModelDownload;
+
+/** Whether the transcription model can be used. `undefined` until known. */
+export function useModelStatus(): ModelStatus | undefined {
+  const download = useModelDownload();
+  const [isInstalled, setIsInstalled] = useState<boolean>();
+  const isDownloading = download !== null;
+
+  useEffect(() => {
+    if (!isTauri() || isDownloading) return;
+    let isCurrent = true;
+    void invoke<boolean>("is_model_installed").then((installed) => {
+      if (isCurrent) setIsInstalled(installed);
+    });
+    return () => {
+      isCurrent = false;
+      setIsInstalled(undefined);
+    };
+  }, [isDownloading]);
+
+  if (download) return download;
+  if (isInstalled === undefined) return undefined;
+  return { status: isInstalled ? "ready" : "missing" };
+}
