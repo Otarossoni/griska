@@ -12,6 +12,7 @@ const RECENT_LIMIT = 5;
 type HomeProps = {
   audioSources: AudioSources;
   recorder: Recorder;
+  isDictating: boolean;
   recordings: Recording[];
   onShowAllRecordings: () => void;
   onOpenRecording: (id: string) => void;
@@ -20,6 +21,7 @@ type HomeProps = {
 export function Home({
   audioSources,
   recorder,
+  isDictating,
   recordings,
   onShowAllRecordings,
   onOpenRecording,
@@ -32,7 +34,7 @@ export function Home({
       <Hero headline={describeReadiness(audioSources).headline} recorder={recorder} />
 
       <section aria-label="Dispositivos de áudio" className="grid grid-cols-2 gap-3">
-        <DeviceCard kind="microphone" source={audioSources.microphone} isLocked={isLocked} />
+        <DeviceCard kind="microphone" source={audioSources.microphone} isLocked={isLocked || isDictating} />
         <DeviceCard kind="system" source={audioSources.system} isLocked={isLocked} />
       </section>
 

@@ -6,6 +6,7 @@ use std::{
         mpsc::{self, Sender},
         Arc, Mutex, PoisonError,
     },
+    time::Duration,
 };
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -23,7 +24,7 @@ use crate::{
     settings::{self, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
     transcription::{
-        engine::{Engine, Parakeet},
+        engine::{wait_unloaded, Engine, Parakeet},
         model::{self, ModelError},
         transcript::{group, Line},
         Active, ModelDownload, Transcriber, TranscriptionObserver,
@@ -32,6 +33,9 @@ use crate::{
 
 /// Detail of the waveform on the screen of a recording.
 const WAVEFORM_BARS: usize = 150;
+
+/// After this, a dictation uses its own model even with another in memory.
+const UNLOAD_TIMEOUT: Duration = Duration::from_secs(20);
 
 pub struct AppState {
     library: Library,
@@ -70,12 +74,16 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let dictation = Arc::new(Dictation::new(
         Arc::new(DictationEvents(app.clone())),
         Box::new(open_sources),
-        Box::new(move || match Parakeet::load(&dictated_dir) {
-            Ok(engine) => Ok(Box::new(engine)),
-            Err(error) => {
-                repair_model(&dictated_dir);
-                dictation_transcriber.retry_download();
-                Err(error.to_string())
+        Box::new(move || {
+            // A transcription gives its model up for the dictation, but not at once.
+            wait_unloaded(UNLOAD_TIMEOUT);
+            match Parakeet::load(&dictated_dir) {
+                Ok(engine) => Ok(Box::new(engine)),
+                Err(error) => {
+                    repair_model(&dictated_dir);
+                    dictation_transcriber.retry_download();
+                    Err(error.to_string())
+                }
             }
         }),
         Box::new(move || {
@@ -468,16 +476,20 @@ pub fn open_recording_folder(state: State<'_, AppState>, id: &str) -> Result<(),
     Ok(())
 }
 
-fn refuse_while_recording(state: &AppState) -> Result<(), String> {
+fn refuse_while_listening(state: &AppState) -> Result<(), String> {
     if state.recorder.is_busy() {
         return Err("Pare a gravação para ouvir.".to_owned());
+    }
+    // The microphone would hear it.
+    if state.dictation.is_active() {
+        return Err("Finalize o ditado para ouvir.".to_owned());
     }
     Ok(())
 }
 
 #[tauri::command(async)]
 pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    refuse_while_recording(&state)?;
+    refuse_while_listening(&state)?;
     let metadata = state.library.load(&id).map_err(|error| error.to_string())?;
     let dir = state.library.dir(&id).map_err(|error| error.to_string())?;
     let tracks = metadata
@@ -492,7 +504,7 @@ pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String>
 
 #[tauri::command(async)]
 pub fn player_play(state: State<'_, AppState>) -> Result<(), String> {
-    refuse_while_recording(&state)?;
+    refuse_while_listening(&state)?;
     state.player.play();
     Ok(())
 }

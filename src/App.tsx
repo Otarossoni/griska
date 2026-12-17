@@ -20,6 +20,8 @@ export function App() {
   useTauriEvent("notice", setNotice);
   const recorder = useRecorder(audioSources, setNotice);
   const dictation = useDictation(audioSources.microphone, setNotice);
+  const isRecording = recorder.state.status === "recording";
+  const isDictating = dictation.state.status !== "idle";
   const { recordings, isLoading } = useRecordings();
   const library = useLibrary(recordings);
 
@@ -40,7 +42,7 @@ export function App() {
     <AppShell
       audioSources={audioSources}
       recorder={recorder}
-      isDictating={dictation.state.status !== "idle"}
+      isDictating={isDictating}
       recordings={recordings}
       notice={notice}
       onDismissNotice={() => setNotice(undefined)}
@@ -55,7 +57,7 @@ export function App() {
         <RecordingDetail
           key={openRecording.id}
           recording={openRecording}
-          isRecording={recorder.state.status === "recording"}
+          isPlayerLocked={isRecording || isDictating}
           onBack={() => setOpenId(undefined)}
           onError={setNotice}
         />
@@ -63,6 +65,7 @@ export function App() {
         <Home
           audioSources={audioSources}
           recorder={recorder}
+          isDictating={isDictating}
           recordings={recordings}
           onShowAllRecordings={() => navigate("recordings")}
           onOpenRecording={setOpenId}
@@ -73,7 +76,7 @@ export function App() {
         <Dictation
           dictation={dictation}
           microphone={audioSources.microphone}
-          isRecording={recorder.state.status === "recording"}
+          isRecording={isRecording}
         />
       ) : (
         <Settings onError={setNotice} />

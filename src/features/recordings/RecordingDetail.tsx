@@ -20,14 +20,15 @@ import { TranscriptView } from "./components/TranscriptView";
 
 type RecordingDetailProps = {
   recording: Recording;
-  isRecording: boolean;
+  /** Whether it cannot be played, because the microphone is in use. */
+  isPlayerLocked: boolean;
   onBack: () => void;
   onError: (message: string) => void;
 };
 
 export function RecordingDetail({
   recording,
-  isRecording,
+  isPlayerLocked,
   onBack,
   onError,
 }: RecordingDetailProps) {
@@ -150,7 +151,7 @@ export function RecordingDetail({
           player={player}
           levels={mixedLevels ?? recording.waveform}
           durationSeconds={recording.durationSeconds}
-          isLocked={isRecording}
+          isLocked={isPlayerLocked}
         />
       )}
       {state !== "failed" && (
@@ -158,7 +159,7 @@ export function RecordingDetail({
           tracks={recording.tracks}
           player={player}
           waveforms={waveforms}
-          isLocked={isRecording}
+          isLocked={isPlayerLocked}
         />
       )}
       {transcription.lines && <TranscriptView ref={transcriptRef} lines={transcription.lines} />}

@@ -8,9 +8,9 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
-        Arc, Mutex, PoisonError, TryLockError,
+        Arc, Mutex, PoisonError,
     },
     thread::JoinHandle,
     time::{Duration, Instant},
@@ -91,6 +91,8 @@ pub struct Recorder {
     shared: Arc<Shared>,
     /// Held while starting and stopping, so that both are never concurrent.
     active: Mutex<Option<Active>>,
+    /// Whether it is starting or stopping.
+    is_changing: AtomicBool,
 }
 
 struct Shared {
@@ -104,6 +106,22 @@ struct Shared {
 struct Active {
     stop: mpsc::Sender<()>,
     thread: JoinHandle<()>,
+}
+
+/// Marks a start or a stop, however it ends.
+struct Changing<'a>(&'a AtomicBool);
+
+impl<'a> Changing<'a> {
+    fn new(flag: &'a AtomicBool) -> Self {
+        flag.store(true, Ordering::SeqCst);
+        Self(flag)
+    }
+}
+
+impl Drop for Changing<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 impl Recorder {
@@ -122,6 +140,7 @@ impl Recorder {
                 state: Mutex::new(RecorderState::Idle),
             }),
             active: Mutex::new(None),
+            is_changing: AtomicBool::new(false),
         }
     }
 
@@ -131,14 +150,13 @@ impl Recorder {
 
     /// Whether recording, starting or stopping. Never waits.
     pub fn is_busy(&self) -> bool {
-        // The lock is taken for as long as a start or a stop lasts.
-        matches!(self.active.try_lock(), Err(TryLockError::WouldBlock))
-            || self.state() != RecorderState::Idle
+        self.is_changing.load(Ordering::SeqCst) || self.state() != RecorderState::Idle
     }
 
     /// Returns once audio is being recorded. Errors are texts for the user.
     pub fn start(&self, request: Request, format: AudioFormat) -> Result<(), String> {
         let mut active = self.lock_active();
+        let _changing = Changing::new(&self.is_changing);
         if self.state() != RecorderState::Idle {
             return Err("Já existe uma gravação em andamento.".to_owned());
         }
@@ -163,7 +181,9 @@ impl Recorder {
 
     /// Returns once the files are final. Does nothing when idle.
     pub fn stop(&self) {
-        if let Some(active) = self.lock_active().take() {
+        let mut active = self.lock_active();
+        let _changing = Changing::new(&self.is_changing);
+        if let Some(active) = active.take() {
             let _ = active.stop.send(());
             if active.thread.join().is_err() {
                 eprintln!("The recording thread panicked while cleaning up");
@@ -642,6 +662,20 @@ mod tests {
         let notices = setup.log.notices.lock().unwrap();
         assert_eq!(notices.len(), 1);
         assert_eq!(setup.library.list()[0].metadata.warnings, *notices);
+    }
+
+    #[test]
+    fn asking_does_not_look_busy_to_others() {
+        let setup = setup(&[TrackKind::Microphone], u64::MAX);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    for _ in 0..100_000 {
+                        assert!(!setup.recorder.is_busy());
+                    }
+                });
+            }
+        });
     }
 
     #[test]

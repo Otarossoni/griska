@@ -1,6 +1,11 @@
 //! The model that turns audio into words.
 
-use std::{io, path::Path};
+use std::{
+    io,
+    path::Path,
+    sync::{Condvar, Mutex, PoisonError},
+    time::Duration,
+};
 
 use transcribe_rs::{
     onnx::{
@@ -27,28 +32,52 @@ pub trait Engine {
 pub struct Parakeet {
     model: ParakeetModel,
     /// Dropped after the model, because fields are dropped in order.
-    _memory: ReturnMemory,
+    _memory: InMemory,
 }
 
-/// The C library keeps what is freed for itself: after a few uses of the model, more than 2 GB.
-struct ReturnMemory;
+/// Waits for every model to leave the memory, up to `limit`. Returns whether they did.
+pub fn wait_unloaded(limit: Duration) -> bool {
+    let count = LOADED.lock().unwrap_or_else(PoisonError::into_inner);
+    let (count, _) = UNLOADED
+        .wait_timeout_while(count, limit, |count| *count > 0)
+        .unwrap_or_else(PoisonError::into_inner);
+    *count == 0
+}
 
-impl Drop for ReturnMemory {
+/// Models in memory or being loaded. Each takes almost 2 GB.
+static LOADED: Mutex<usize> = Mutex::new(0);
+static UNLOADED: Condvar = Condvar::new();
+
+/// Counts a model, and gives its memory back in the end.
+struct InMemory;
+
+impl InMemory {
+    fn new() -> Self {
+        *LOADED.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        Self
+    }
+}
+
+impl Drop for InMemory {
     fn drop(&mut self) {
+        // The C library keeps what is freed for itself: after a few uses, more than 2 GB.
         #[cfg(all(target_os = "linux", target_env = "gnu"))]
         // SAFETY: it takes no pointers and may be called at any time, from any thread.
         unsafe {
             libc::malloc_trim(0);
         }
+        *LOADED.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        UNLOADED.notify_all();
     }
 }
 
 impl Parakeet {
     pub fn load(dir: &Path) -> io::Result<Self> {
+        let memory = InMemory::new();
         ParakeetModel::load(dir, &Quantization::Int8)
             .map(|model| Self {
                 model,
-                _memory: ReturnMemory,
+                _memory: memory,
             })
             .map_err(io::Error::other)
     }
@@ -83,6 +112,19 @@ fn to_word(segment: TranscriptionSegment) -> Word {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waits_for_the_model_to_be_unloaded() {
+        let loaded = InMemory::new();
+        assert!(!wait_unloaded(Duration::from_millis(20)));
+
+        let dropping = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            drop(loaded);
+        });
+        assert!(wait_unloaded(Duration::from_secs(10)));
+        dropping.join().unwrap();
+    }
 
     #[test]
     fn short_words_before_a_pause_do_not_fill_it() {
