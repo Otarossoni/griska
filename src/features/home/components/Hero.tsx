@@ -1,12 +1,25 @@
 import { Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { RecordingClock } from "@/components/ui/RecordingClock";
+import { cn } from "@/lib/cn";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Recorder } from "@/lib/use-recorder";
 import { HeroSource } from "./HeroSource";
 
-const displayClass =
-  "text-display leading-[0.95] font-extrabold tracking-[-0.05em] text-hero-title text-shadow-hero";
+const displayClass = "font-extrabold tracking-[-0.05em] text-hero-title text-shadow-hero";
+
+/**
+ * Digits are taller than the letters of "gravar", so they are smaller and lower to look as if
+ * they were in the same place. The line keeps the height of the word, and nothing else moves.
+ */
+const clockClass =
+  "relative top-1.75 text-clock leading-[calc(var(--text-display)*0.95)] tabular-nums";
+
+/**
+ * The same size for both buttons. Each one has its own layer, because the web view may leave
+ * pixels of the first around the second when they share one.
+ */
+const actionClass = "w-38 justify-center will-change-transform";
 
 type HeroProps = {
   headline: string;
@@ -41,10 +54,16 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                 </h1>
                 <RecordingClock
                   since={state.startedAtMs}
-                  className={`${displayClass} tabular-nums`}
+                  className={cn(displayClass, clockClass)}
                 />
               </div>
-              <Button size="lg" onClick={stop} disabled={isStopping} className="bg-background/45">
+              <Button
+                key="stop"
+                size="lg"
+                onClick={stop}
+                disabled={isStopping}
+                className={cn(actionClass, "bg-background/45")}
+              >
                 <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
                 {isStopping ? "Salvando…" : "Parar gravação"}
               </Button>
@@ -55,9 +74,16 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                 <span className="text-eyebrow tracking-[-0.02em] whitespace-nowrap text-hero-eyebrow">
                   {headline}
                 </span>
-                <span className={displayClass}>gravar</span>
+                <span className={cn(displayClass, "text-display leading-[0.95]")}>gravar</span>
               </h1>
-              <Button variant="primary" size="lg" onClick={start} disabled={!canStart}>
+              <Button
+                key="start"
+                variant="primary"
+                size="lg"
+                onClick={start}
+                disabled={!canStart}
+                className={actionClass}
+              >
                 <span className="size-2.5 rounded-full bg-primary-foreground" />
                 Iniciar gravação
               </Button>
