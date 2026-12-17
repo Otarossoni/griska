@@ -18,7 +18,15 @@ export function App() {
   const audioSources = useAudioSources();
   const [notice, setNotice] = useState<string>();
   useTauriEvent("notice", setNotice);
-  const recorder = useRecorder(audioSources, setNotice);
+  const ownRecorder = useRecorder(audioSources, setNotice);
+  /** A recording is followed on the home, wherever it was started. */
+  const recorder = {
+    ...ownRecorder,
+    start: () => {
+      navigate("home");
+      ownRecorder.start();
+    },
+  };
   const dictation = useDictation(audioSources.microphone, setNotice);
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";

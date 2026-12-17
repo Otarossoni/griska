@@ -61,6 +61,10 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 - Os arquivos WAV são finalizados e a gravação aparece na biblioteca.
 - Em FLAC, ela aparece como "Convertendo". Já pode ser ouvida, mas só pode ser excluída no fim da conversão. **(proposta)**
 
+### Acompanhar a gravação
+- O banner da tela "Início" mostra sempre os dois dispositivos, no mesmo lugar. Parado, cada um tem "Alterar". Gravando, cada um tem sua onda, e o banner mostra o tempo e "Parar gravação".
+- Iniciar uma gravação, de qualquer lugar, leva para essa tela. Nas outras, uma barra no topo mostra a gravação em andamento.
+
 ### Fechar a janela
 - Gravando: o app pergunta. Ao confirmar, para, salva o WAV e fecha. A conversão para FLAC fica para a próxima abertura.
 - Convertendo: fecha sem perguntar e recomeça a conversão na próxima abertura. **(proposta)**

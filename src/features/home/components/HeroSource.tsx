@@ -1,0 +1,84 @@
+import { useState, type RefObject } from "react";
+import { Button } from "@/components/ui/Button";
+import { DeviceIcon } from "@/components/ui/DeviceIcon";
+import { DeviceMenu } from "@/components/ui/DeviceMenu";
+import { LiveWave } from "@/components/ui/LiveWave";
+import { audioSourceLabels } from "@/lib/audio-source-labels";
+import { cn } from "@/lib/cn";
+import type { AudioSource, AudioSources } from "@/lib/use-audio-sources";
+import type { RecorderState, SourceLevels } from "@/lib/use-recorder";
+import { useTauriEvent } from "@/lib/use-tauri-event";
+
+const waveColors = { microphone: "text-primary", system: "text-system" };
+
+type SourceWaveProps = {
+  kind: keyof AudioSources;
+  levels: RefObject<SourceLevels>;
+  isDimmed: boolean;
+};
+
+/** Keeps the levels to itself, because they change 10 times per second. Flat when not recording. */
+function SourceWave({ kind, levels, isDimmed }: SourceWaveProps) {
+  const [shown, setShown] = useState(() => levels.current[kind]);
+  useTauriEvent("recorder-levels", () => setShown(levels.current[kind]));
+  return (
+    <LiveWave
+      levels={shown}
+      className={cn("min-h-0 w-full flex-1", waveColors[kind], isDimmed && "opacity-30")}
+    />
+  );
+}
+
+type HeroSourceProps = {
+  kind: keyof AudioSources;
+  source: AudioSource;
+  state: RecorderState;
+  levels: RefObject<SourceLevels>;
+  isLocked: boolean;
+};
+
+/** A device in the hero, in the same place before and during a recording. */
+export function HeroSource({ kind, source, state, levels, isLocked }: HeroSourceProps) {
+  const { name } = audioSourceLabels[kind];
+  const isRecording = state.status === "recording";
+  const recorded = isRecording ? state.sources.find((item) => item.kind === kind) : undefined;
+  const deviceName = isRecording
+    ? (recorded?.deviceName ?? "Fora desta gravação")
+    : (source.selected?.name ??
+      (source.isLoading ? "Procurando…" : "Nenhum dispositivo encontrado"));
+
+  return (
+    <li className="flex min-h-0 max-h-24 flex-1 flex-col gap-1.5">
+      <div className="flex h-7 min-w-0 shrink-0 items-center gap-2 text-sm text-muted">
+        <span className={cn("shrink-0", waveColors[kind])}>
+          <DeviceIcon kind={kind} />
+        </span>
+        <span className="shrink-0 font-semibold text-foreground">{name}</span>
+        <span title={deviceName} className="truncate">
+          {deviceName}
+        </span>
+        {recorded?.isLost && (
+          <span className="ml-auto shrink-0 text-warning">Desconectado</span>
+        )}
+        {!isRecording && (
+          <DeviceMenu source={source} isLocked={isLocked}>
+            <Button
+              size="xs"
+              aria-label={`Alterar ${name}`}
+              className="ml-auto bg-background/45 text-foreground"
+            >
+              Alterar
+            </Button>
+          </DeviceMenu>
+        )}
+      </div>
+      <SourceWave
+        // Each recording starts from an empty wave, and the last one does not stay after it.
+        key={isRecording ? state.id : "idle"}
+        kind={kind}
+        levels={levels}
+        isDimmed={!recorded || recorded.isLost}
+      />
+    </li>
+  );
+}

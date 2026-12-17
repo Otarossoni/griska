@@ -21,7 +21,7 @@ export function describeReadiness({ microphone, system }: AudioSources): Readine
       isComplete: true,
       title: "Pronto para gravar",
       detail: "Microfone e sistema prontos",
-      headline: "Microfone e sistema, prontos para",
+      headline: "Tudo pronto para",
     };
   }
   if (hasSystem) {
@@ -29,7 +29,7 @@ export function describeReadiness({ microphone, system }: AudioSources): Readine
       isComplete: false,
       title: "Microfone indisponível",
       detail: "Só o áudio do sistema",
-      headline: "Só o áudio do sistema, pronto para",
+      headline: "Pronto para",
     };
   }
   if (hasMicrophone) {
@@ -37,13 +37,13 @@ export function describeReadiness({ microphone, system }: AudioSources): Readine
       isComplete: false,
       title: "Sistema indisponível",
       detail: "Só o microfone",
-      headline: "Só o microfone, pronto para",
+      headline: "Pronto para",
     };
   }
   return {
     isComplete: false,
     title: "Sem dispositivos",
     detail: "Nenhum áudio disponível",
-    headline: "Conecte um dispositivo para",
+    headline: "Sem dispositivos para",
   };
 }

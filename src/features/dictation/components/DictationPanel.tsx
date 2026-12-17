@@ -3,12 +3,12 @@ import { Download, LoaderCircle, Mic, Pause, Play, Square } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { LevelMeter } from "@/components/ui/LevelMeter";
-import { Waveform } from "@/components/ui/Waveform";
+import { LiveWave } from "@/components/ui/LiveWave";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/format-duration";
 import { toLoudness } from "@/lib/loudness";
 import type { AudioSource } from "@/lib/use-audio-sources";
-import { LEVEL_COUNT, type Dictation, type DictationState } from "@/lib/use-dictation";
+import type { Dictation, DictationState } from "@/lib/use-dictation";
 import { useModelStatus, type ModelStatus } from "@/lib/use-model-download";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
@@ -91,14 +91,13 @@ function MicrophoneLevel({ isListening }: { isListening: boolean }) {
   return <LevelMeter isAvailable level={isListening ? toLoudness(peak) : 0} />;
 }
 
-/** The last seconds of the voice, coming in from the right. Keeps the levels to itself too. */
+/** Keeps the levels to itself too. */
 function VoiceWave({ levels, isListening }: { levels: RefObject<number[]>; isListening: boolean }) {
   const [shown, setShown] = useState(() => levels.current);
   useTauriEvent<number>("dictation-level", () => setShown(levels.current));
-  const silence = Array<number>(LEVEL_COUNT - shown.length).fill(0);
   return (
-    <Waveform
-      levels={[...silence, ...shown]}
+    <LiveWave
+      levels={shown}
       className={cn("h-19 min-w-30 flex-1", isListening ? "text-primary" : "text-primary/40")}
     />
   );

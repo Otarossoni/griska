@@ -1,35 +1,17 @@
 import { Square } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
+import { RecordingClock } from "@/components/ui/RecordingClock";
 import { audioSourceLabels } from "@/lib/audio-source-labels";
-import { formatDuration } from "@/lib/format-duration";
 import { toLoudness } from "@/lib/loudness";
-import type { AudioSources } from "@/lib/use-audio-sources";
-import type { RecorderState, SourceStatus } from "@/lib/use-recorder";
+import type { RecorderState, SourcePeaks, SourceStatus } from "@/lib/use-recorder";
 import { useTauriEvent } from "@/lib/use-tauri-event";
-
-type Levels = Record<keyof AudioSources, number | null>;
-
-function ElapsedTime({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <span role="timer" aria-label="Tempo de gravação" className="text-lg font-semibold tabular-nums">
-      {formatDuration(Math.max(0, now - since) / 1000)}
-    </span>
-  );
-}
 
 /** Keeps the levels to itself, because they change 10 times per second. */
 function SourceLevels({ sources }: { sources: SourceStatus[] }) {
-  const [levels, setLevels] = useState<Levels>();
-  useTauriEvent<Levels>("recorder-levels", setLevels);
+  const [levels, setLevels] = useState<SourcePeaks>();
+  useTauriEvent<SourcePeaks>("recorder-levels", setLevels);
 
   return sources.map(({ kind, deviceName, isLost }) => (
     <div key={kind} className="flex min-w-0 flex-1 items-center gap-2.5 text-soft">
@@ -59,7 +41,7 @@ type RecordingBarProps = {
   onStop: () => void;
 };
 
-/** Recording in progress, visible on every screen. */
+/** Recording in progress, for the screens other than the home, which shows it by itself. */
 export function RecordingBar({ recording, isStopping, onStop }: RecordingBarProps) {
   return (
     <section
@@ -68,7 +50,10 @@ export function RecordingBar({ recording, isStopping, onStop }: RecordingBarProp
     >
       <div className="flex items-center gap-2.5">
         <span className="size-2.5 animate-record rounded-full bg-record" />
-        <ElapsedTime since={recording.startedAtMs} />
+        <RecordingClock
+          since={recording.startedAtMs}
+          className="text-lg font-semibold tabular-nums"
+        />
       </div>
       <SourceLevels sources={recording.sources} />
       <Button onClick={onStop} disabled={isStopping}>

@@ -95,28 +95,11 @@
   --shadow-menu: 0 18px 40px -14px rgb(0 0 0 / 0.8);
 
   /* Motion */
-  --animate-float: float 7s ease-in-out infinite;
-  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
-
   --animate-record: record 1.6s ease-in-out infinite;
 
   @keyframes record {
     50% {
       opacity: 0.35;
-    }
-  }
-  @keyframes float {
-    50% {
-      transform: translateY(-6px);
-    }
-  }
-  @keyframes twinkle {
-    0%,
-    100% {
-      opacity: 0.35;
-    }
-    50% {
-      opacity: 1;
     }
   }
 }

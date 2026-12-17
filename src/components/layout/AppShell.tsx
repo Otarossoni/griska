@@ -50,6 +50,7 @@ export function AppShell({
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH.default);
   const [isResizing, setIsResizing] = useState(false);
   const isMaximized = useIsMaximized();
+  const isHomeVisible = screen === "home" && openTitle === undefined;
 
   return (
     <div
@@ -96,7 +97,7 @@ export function AppShell({
             query={query}
             onQueryChange={onQueryChange}
           />
-          {recorder.state.status === "recording" && (
+          {recorder.state.status === "recording" && !isHomeVisible && (
             <RecordingBar
               recording={recorder.state}
               isStopping={recorder.isStopping}

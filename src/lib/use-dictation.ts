@@ -1,19 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { toLoudness } from "./loudness";
+import { DOUBLE_CLICK_MS } from "./double-click";
+import { addPeak } from "./loudness";
 import type { AudioSource } from "./use-audio-sources";
 import { useDictationHistory, type DictatedText } from "./use-dictation-history";
 import { useTauriEvent } from "./use-tauri-event";
 
-/** Pausing takes the place of starting, so a double click would do both. */
-const DOUBLE_CLICK_MS = 400;
-
 /** How long after the last change the text goes to the history. */
 const SAVE_DELAY_MS = 500;
-
-/** How many levels are kept. At 10 per second, the last 9 seconds. */
-export const LEVEL_COUNT = 90;
 
 /** Mirrors `DictationState` in src-tauri/src/dictation/mod.rs. */
 export type DictationState =
@@ -163,7 +158,7 @@ export function useDictation(
 
   useTauriEvent<DictationState>("dictation-state", setState);
   useTauriEvent<number>("dictation-level", (peak) => {
-    levels.current = [...levels.current, toLoudness(peak)].slice(-LEVEL_COUNT);
+    levels.current = addPeak(levels.current, peak);
   });
   useTauriEvent<string>("dictation-text", (phrase) => {
     const current = latestText.current;
