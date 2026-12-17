@@ -50,7 +50,7 @@ export function DictationEditor({ dictation }: { dictation: Dictation }) {
         ref={area}
         aria-label="Texto do ditado"
         onChange={(event) => setText(event.target.value)}
-        placeholder="Clique no microfone e comece a falar. O texto aparece aqui a cada pausa e pode ser corrigido a qualquer momento."
+        placeholder="Clique em “Iniciar ditado” e comece a falar. O texto aparece aqui a cada pausa e pode ser corrigido a qualquer momento."
         className="scroll-area min-h-60 flex-1 resize-none bg-transparent px-5 py-4.5 text-xl leading-[1.7] outline-none placeholder:text-faint"
       />
       <div className="flex items-center gap-2 border-t border-line-subtle px-3 py-2.5">

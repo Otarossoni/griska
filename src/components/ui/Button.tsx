@@ -15,6 +15,7 @@ const sizes = {
   md: "h-9 rounded-lg px-3.5 text-md",
   icon: "size-9 justify-center rounded-lg",
   lg: "h-9.5 rounded-lg px-3.5 text-base",
+  pill: "h-11 rounded-full px-4.5 text-base",
 };
 
 type ButtonProps = ComponentProps<"button"> & {

@@ -1,13 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, LoaderCircle, Mic, Pause, Play } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Download, LoaderCircle, Mic, Pause, Play, Square } from "lucide-react";
+import { useEffect, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { LevelMeter } from "@/components/ui/LevelMeter";
+import { Waveform } from "@/components/ui/Waveform";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/format-duration";
 import { toLoudness } from "@/lib/loudness";
 import type { AudioSource } from "@/lib/use-audio-sources";
-import type { Dictation, DictationState } from "@/lib/use-dictation";
+import { LEVEL_COUNT, type Dictation, type DictationState } from "@/lib/use-dictation";
 import { useModelStatus, type ModelStatus } from "@/lib/use-model-download";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
@@ -52,26 +53,7 @@ function describe(
     };
   }
   const isReady = model !== undefined && microphone.selected !== undefined;
-  return { message: "Pronto para ditar", action: "start", isBlocked: !isReady };
-}
-
-type RoundButtonProps = {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-};
-
-function RoundButton({ label, ...props }: RoundButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="grid size-13 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-120 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50"
-      {...props}
-    />
-  );
+  return { message: "Fale e o texto aparece abaixo", action: "start", isBlocked: !isReady };
 }
 
 /** Time spent listening, without the pauses. */
@@ -87,7 +69,11 @@ function Clock({ state }: { state: DictationState }) {
   if (state.status !== "listening" && state.status !== "paused") return null;
   const current = state.status === "listening" ? Math.max(0, now - state.sinceMs) : 0;
   return (
-    <span role="timer" aria-label="Tempo de ditado" className="text-2xl font-semibold tabular-nums">
+    <span
+      role="timer"
+      aria-label="Tempo de ditado"
+      className="text-eyebrow leading-none font-medium tracking-tight tabular-nums"
+    >
       {formatDuration((state.recordedMs + current) / 1000)}
     </span>
   );
@@ -100,6 +86,19 @@ function MicrophoneLevel({ isListening }: { isListening: boolean }) {
   return <LevelMeter isAvailable level={isListening ? toLoudness(peak) : 0} />;
 }
 
+/** The last seconds of the voice, coming in from the right. Keeps the levels to itself too. */
+function VoiceWave({ levels, isListening }: { levels: RefObject<number[]>; isListening: boolean }) {
+  const [shown, setShown] = useState(() => levels.current);
+  useTauriEvent<number>("dictation-level", () => setShown(levels.current));
+  const silence = Array<number>(LEVEL_COUNT - shown.length).fill(0);
+  return (
+    <Waveform
+      levels={[...silence, ...shown]}
+      className={cn("h-19 min-w-30 flex-1", isListening ? "text-primary" : "text-primary/40")}
+    />
+  );
+}
+
 type DictationPanelProps = {
   dictation: Dictation;
   microphone: AudioSource;
@@ -107,33 +106,45 @@ type DictationPanelProps = {
 };
 
 export function DictationPanel({ dictation, microphone, isRecording }: DictationPanelProps) {
-  const { state, start, pause, resume, finish } = dictation;
+  const { state, levels, start, pause, resume, finish } = dictation;
   const model = useModelStatus();
   const { message, action, isBlocked } = describe(state, isRecording, model, microphone);
   const isListening = state.status === "listening";
+  const isPaused = state.status === "paused";
+  const isIdle = state.status === "idle";
 
   return (
     <section
       aria-label="Ditado"
       className={cn(
-        "flex min-h-23 flex-wrap items-center gap-5 rounded-xl border bg-hero px-5 py-4.5",
+        "flex min-h-28 flex-wrap items-center gap-5 rounded-xl border bg-hero px-5 py-4.5",
         isListening ? "border-primary/35" : "border-line-strong",
       )}
     >
       {action === "start" && (
-        <RoundButton label="Iniciar ditado" disabled={isBlocked} onClick={start}>
-          <Mic size={22} aria-hidden="true" />
-        </RoundButton>
+        <Button variant="primary" size="pill" disabled={isBlocked} onClick={start}>
+          <Mic size={17} aria-hidden="true" />
+          Iniciar ditado
+        </Button>
       )}
-      {action === "pause" && (
-        <RoundButton label="Pausar ditado" onClick={pause}>
-          <Pause size={20} fill="currentColor" aria-hidden="true" />
-        </RoundButton>
-      )}
-      {action === "resume" && (
-        <RoundButton label="Retomar ditado" onClick={resume}>
-          <Play size={20} fill="currentColor" aria-hidden="true" />
-        </RoundButton>
+      {(isListening || isPaused) && (
+        <div className="flex shrink-0 items-center gap-2.5">
+          {isListening ? (
+            <Button size="pill" onClick={pause}>
+              <Pause size={14} fill="currentColor" aria-hidden="true" />
+              Pausar
+            </Button>
+          ) : (
+            <Button variant="primary" size="pill" onClick={resume}>
+              <Play size={14} fill="currentColor" aria-hidden="true" />
+              Retomar
+            </Button>
+          )}
+          <Button size="pill" onClick={finish}>
+            <Square size={11} fill="currentColor" aria-hidden="true" />
+            Finalizar
+          </Button>
+        </div>
       )}
       {action === "wait" && (
         <span className="grid size-13 place-items-center text-primary">
@@ -147,10 +158,20 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
         </Button>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.25">
-        <span role="status" className="text-lg font-semibold tabular-nums">
-          {message}
+      <div className={cn("flex min-w-0 flex-col gap-1.5", isIdle ? "flex-1" : "w-48 shrink-0")}>
+        <span className="flex items-center gap-2 text-lg font-semibold tabular-nums">
+          {(isListening || isPaused) && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                isListening ? "animate-record bg-primary" : "bg-warning",
+              )}
+            />
+          )}
+          <span role="status">{message}</span>
         </span>
+        <Clock state={state} />
         {microphone.selected && (
           <span className="flex min-w-0 items-center gap-2 text-xs text-muted">
             <span className="truncate">{microphone.selected.name}</span>
@@ -159,12 +180,7 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
         )}
       </div>
 
-      <Clock state={state} />
-      {(action === "pause" || action === "resume") && (
-        <Button onClick={finish} className="bg-background/45">
-          Finalizar
-        </Button>
-      )}
+      {!isIdle && <VoiceWave levels={levels} isListening={isListening} />}
     </section>
   );
 }

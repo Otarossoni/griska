@@ -1,11 +1,15 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { toLoudness } from "./loudness";
 import type { AudioSource } from "./use-audio-sources";
 import { useTauriEvent } from "./use-tauri-event";
 
 /** Pausing takes the place of starting, so a double click would do both. */
 const DOUBLE_CLICK_MS = 400;
+
+/** How many levels are kept. At 10 per second, the last 9 seconds. */
+export const LEVEL_COUNT = 90;
 
 /** Mirrors `DictationState` in src-tauri/src/dictation/mod.rs. */
 export type DictationState =
@@ -15,6 +19,8 @@ export type DictationState =
 
 export type Dictation = {
   state: DictationState;
+  /** Latest levels of the microphone, from 0 to 1. Not a state: it changes 10 times per second. */
+  levels: RefObject<number[]>;
   text: string;
   /** Whether the clipboard has the text as it is now. */
   isCopied: boolean;
@@ -39,6 +45,7 @@ export function useDictation(
   const [isCopied, setIsCopied] = useState(false);
   /** Never behind, even when many events arrive before a render. */
   const latestText = useRef("");
+  const levels = useRef<number[]>([]);
 
   function setText(next: string) {
     latestText.current = next;
@@ -63,6 +70,9 @@ export function useDictation(
   }
 
   useTauriEvent<DictationState>("dictation-state", setState);
+  useTauriEvent<number>("dictation-level", (peak) => {
+    levels.current = [...levels.current, toLoudness(peak)].slice(-LEVEL_COUNT);
+  });
   useTauriEvent<string>("dictation-text", (phrase) => {
     const current = latestText.current;
     const separator = current === "" || /\s$/.test(current) ? "" : " ";
@@ -79,11 +89,13 @@ export function useDictation(
 
   return {
     state,
+    levels,
     text,
     isCopied,
     setText,
     start: () => {
       if (microphone.selected) {
+        levels.current = [];
         void run("start_dictation", { microphoneId: microphone.selected.id });
       }
     },

@@ -42,7 +42,9 @@ Segue o protótipo "Griska — protótipo desktop", sem os seletores, o históri
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│ (pausar) [Finalizar]   ● Ouvindo   00:42   PD100U ▂▄▆▃ │
+│                        ● Ouvindo                       │
+│ [Pausar] [Finalizar]   0:42          ▂▄▆▃▂▅▇▆▃▂▄▆▅▃▂▄▆ │
+│                        PD100U ▂▄▆▃                     │
 └────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────┐
 │ Crie um componente de tabela com paginação. Use os     │
@@ -57,9 +59,9 @@ Segue o protótipo "Griska — protótipo desktop", sem os seletores, o históri
 | Baixando o modelo | spinner no lugar do microfone, "Baixando modelo 34%" |
 | Download sem conexão | o mesmo spinner, "Sem conexão. Tentando de novo em breve." **(proposta)** |
 | Modelo ausente e sem download em andamento | "Baixar modelo" **(proposta)** |
-| Pronto | botão do microfone, "Pronto para ditar" |
-| Ouvindo | pausar e "Finalizar", tempo e nível do microfone |
-| Pausado | retomar e "Finalizar" |
+| Pronto | botão "Iniciar ditado", "Fale e o texto aparece abaixo" |
+| Ouvindo | "Pausar" e "Finalizar", tempo, nível do microfone e onda dos últimos 9 segundos da voz |
+| Pausado | "Retomar" e "Finalizar", com o tempo e a onda parados |
 | Finalizando | spinner, "Finalizando transcrição…" |
 | Gravação em andamento | microfone desativado, com o motivo |
 | Sem microfone | microfone desativado, com o motivo |
