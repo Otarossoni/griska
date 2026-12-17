@@ -33,6 +33,11 @@ pub struct Word {
 const SENTENCE_PAUSE: f64 = 2.0;
 /// Letters before a digit that show a missing space. Fewer may be a name, such as "mp3".
 const LETTERS_BEFORE_NUMBER: usize = 4;
+/// Shorter words that are never part of a name. "a" and "o" are left out: "a4", "o3".
+const SHORT_WORDS: [&str; 24] = [
+    "ao", "aos", "as", "às", "até", "com", "da", "das", "de", "do", "dos", "em", "na", "nas", "no",
+    "nos", "os", "ou", "por", "que", "são", "sem", "só", "tem",
+];
 
 const ECHO_MIN_WORDS: usize = 3;
 const ECHO_SIMILARITY: f64 = 0.7;
@@ -72,12 +77,26 @@ fn to_line(kind: TrackKind, words: &[Word]) -> Line {
     }
 }
 
+/// Accepts a capital only at the start, because "DE" may be a name.
+fn is_short_word(word: &str) -> bool {
+    let mut rest = word.chars();
+    rest.next();
+    rest.all(char::is_lowercase) && SHORT_WORDS.contains(&word.to_lowercase().as_str())
+}
+
 /// The model sometimes glues a number to the word before it.
 fn separate_number(word: &str) -> String {
     let mut text = String::with_capacity(word.len() + 1);
+    let word_before = word
+        .split(|character: char| character.is_ascii_digit())
+        .next();
+    let is_after_short_word = word_before.is_some_and(is_short_word);
     let mut letters = 0;
     for character in word.chars() {
-        if character.is_ascii_digit() && letters >= LETTERS_BEFORE_NUMBER {
+        let is_first_digit = character.is_ascii_digit() && word_before == Some(text.as_str());
+        if character.is_ascii_digit() && letters >= LETTERS_BEFORE_NUMBER
+            || is_first_digit && is_after_short_word
+        {
             text.push(' ');
         }
         letters = if character.is_lowercase() {
@@ -211,6 +230,25 @@ mod tests {
     }
 
     #[test]
+    fn separates_numbers_from_short_words() {
+        for (heard, expected) in [
+            ("que5", "que 5"),
+            ("de6", "de 6"),
+            ("De10", "De 10"),
+            ("até2026.", "até 2026."),
+            // Names.
+            ("mp3", "mp3"),
+            ("S3", "S3"),
+            ("a4", "a4"),
+            ("o3", "o3"),
+            ("DE6", "DE6"),
+            ("x86", "x86"),
+        ] {
+            assert_eq!(separate_number(heard), expected);
+        }
+    }
+
+    #[test]
     fn plain_text_separates_numbers() {
         assert_eq!(plain_text(&words("acabar22 vezes.")), "acabar 22 vezes.");
         assert_eq!(plain_text(&[]), "");
@@ -244,7 +282,7 @@ mod tests {
     fn adds_the_space_before_numbers() {
         let lines = sentences(System, &words("mundo acabar22 vezes mp3 H264 até10"));
 
-        assert_eq!(texts(&lines), ["mundo acabar 22 vezes mp3 H264 até10"]);
+        assert_eq!(texts(&lines), ["mundo acabar 22 vezes mp3 H264 até 10"]);
     }
 
     /// The words of `text`, spread evenly from `start` to `end`.
