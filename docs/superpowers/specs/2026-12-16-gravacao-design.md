@@ -64,8 +64,14 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 ### Acompanhar a gravação
 - O banner da tela "Início" mostra sempre os dois dispositivos, no mesmo lugar. Parado, cada um tem "Alterar". Gravando, cada um tem sua onda, e o banner mostra o tempo e "Parar gravação".
 - Iniciar uma gravação, de qualquer lugar, leva para essa tela. Nas outras, uma barra no topo mostra a gravação em andamento.
+- No menu da bandeja, "Nova gravação" abre o app já gravando. Durante a gravação, vira "Parar gravação". Durante um ditado, fica desativada, para não interrompê-lo.
 
 ### Fechar a janela
+- O X só esconde a janela. O app continua na bandeja do sistema, e uma gravação ou um ditado em andamento também. Se uma gravação estiver tocando, ela pausa.
+- Clicar no ícone da bandeja, ou abrir o app de novo, mostra a janela. "Sair", no menu do ícone, fecha o app.
+- Se o sistema não tiver bandeja, o X fecha o app.
+
+### Sair do app
 - Gravando: o app pergunta. Ao confirmar, para, salva o WAV e fecha. A conversão para FLAC fica para a próxima abertura.
 - Convertendo: fecha sem perguntar e recomeça a conversão na próxima abertura. **(proposta)**
 

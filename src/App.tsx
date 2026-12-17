@@ -27,6 +27,7 @@ export function App() {
       ownRecorder.start();
     },
   };
+  useTauriEvent("new-recording-requested", recorder.start);
   const dictation = useDictation(audioSources.microphone, setNotice);
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";

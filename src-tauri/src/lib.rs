@@ -12,6 +12,7 @@ mod settings;
 mod storage;
 mod stretch;
 mod transcription;
+mod tray;
 mod wav;
 
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -25,17 +26,24 @@ pub fn run() {
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            tray::show_window(app);
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
-        .setup(|app| commands::setup(app.handle()))
+        .setup(|app| {
+            commands::setup(app.handle())?;
+            if let Err(error) = tray::create(app.handle()) {
+                eprintln!("Could not create the tray icon: {error}");
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if commands::confirm_close(window.app_handle()) {
+                let app = window.app_handle();
+                if tray::exists(app) {
+                    api.prevent_close();
+                    commands::pause_player(app);
+                    let _ = window.hide();
+                } else if commands::confirm_close(app) {
                     api.prevent_close();
                 }
             }

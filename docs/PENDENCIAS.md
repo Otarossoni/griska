@@ -4,8 +4,14 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 
 ## Integração com o sistema operacional
 
-Hoje o app não tem nenhuma integração com elementos fora da própria janela.
-
+- [x] Continuar na bandeja do sistema ao fechar a janela
+- [x] Iniciar e parar a gravação pelo menu da bandeja
+- [ ] **Mostrar no ícone da bandeja que há uma gravação**
+  - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
+  - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.
+- [ ] **Testar a bandeja no Windows**
+  - O quê: fechar a janela, reabrir pelo ícone e sair pelo menu. Conferir também o ícone em uma barra de tarefas clara.
+  - Por quê: só foi testada no Linux, com o KDE. O ícone é quase branco e pode sumir em um fundo claro.
 - [ ] **Notificar quando a gravação parar por falta de espaço**
   - O quê: enviar uma notificação do sistema operacional quando o app parar e salvar a gravação porque o disco está quase cheio.
   - Por quê: durante a reunião, a janela do Griska costuma estar escondida. O aviso dentro do app pode passar despercebido.

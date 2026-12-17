@@ -32,6 +32,7 @@ use crate::{
         transcript::{group, Line},
         Active, ModelDownload, Transcriber, TranscriptionObserver,
     },
+    tray,
 };
 
 /// Detail of the waveform on the screen of a recording.
@@ -179,11 +180,35 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Whether closing must wait for the user. Asks them if so.
 pub fn confirm_close(app: &AppHandle) -> bool {
-    let is_recording = app.state::<AppState>().recorder.state() != RecorderState::Idle;
+    let is_recording = is_recording(app);
     if is_recording {
         emit(app, "close-requested", ());
     }
     is_recording
+}
+
+pub fn is_recording(app: &AppHandle) -> bool {
+    app.state::<AppState>().recorder.state() != RecorderState::Idle
+}
+
+pub fn is_dictating(app: &AppHandle) -> bool {
+    app.state::<AppState>().dictation.state() != DictationState::Idle
+}
+
+/// The interface starts it, because it knows the chosen devices.
+pub fn request_recording(app: &AppHandle) {
+    emit(app, "new-recording-requested", ());
+}
+
+/// Does not wait for the files, which may take a while.
+pub fn stop_recording_in_background(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || app.state::<AppState>().recorder.stop());
+}
+
+/// For when the window is hidden: the playback would go on with no way to stop it in sight.
+pub fn pause_player(app: &AppHandle) {
+    app.state::<AppState>().player.pause();
 }
 
 struct Events {
@@ -266,6 +291,7 @@ struct DictationEvents(AppHandle);
 impl DictationObserver for DictationEvents {
     fn state_changed(&self, state: &DictationState) {
         emit(&self.0, "dictation-state", state);
+        tray::refresh(&self.0);
     }
 
     fn level(&self, peak: f32) {
@@ -306,6 +332,7 @@ impl TranscriptionObserver for TranscriptionEvents {
 impl RecorderObserver for Events {
     fn state_changed(&self, state: &RecorderState) {
         emit(&self.app, "recorder-state", state);
+        tray::refresh(&self.app);
     }
 
     fn levels(&self, levels: &Levels) {

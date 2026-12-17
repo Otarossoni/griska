@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
-/** Rust holds the window open while recording and asks for this confirmation. */
+/** Rust asks for this confirmation before quitting while recording. */
 export function CloseDialog() {
   const [isOpen, setIsOpen] = useState(false);
   useTauriEvent("close-requested", () => setIsOpen(true));
