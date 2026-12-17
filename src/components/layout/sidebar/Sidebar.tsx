@@ -1,12 +1,10 @@
 import { Captions, House, Library, Settings, type LucideIcon } from "lucide-react";
 import { Waveform } from "@/components/ui/Waveform";
 import { cn } from "@/lib/cn";
-import { describeReadiness } from "@/lib/describe-readiness";
 import { recordingTone, type Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { ModelDownloadIndicator } from "./ModelDownloadIndicator";
-import { RecordingStatus } from "./RecordingStatus";
 import { SidebarDevice } from "./SidebarDevice";
 import { SidebarItem } from "./SidebarItem";
 import { StorageIndicator } from "./StorageIndicator";
@@ -68,8 +66,6 @@ export function Sidebar({
       )}
       style={isExpanded ? { width } : undefined}
     >
-      <RecordingStatus isExpanded={isExpanded} readiness={describeReadiness(audioSources)} isRecording={isRecording} />
-
       <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
         <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
           {navItems.map(({ label, icon: Icon, screen: target }) => (
