@@ -1820,6 +1820,7 @@ dependencies = [
  "fs4",
  "glib",
  "hound",
+ "libc",
  "rubato",
  "serde",
  "serde_json",

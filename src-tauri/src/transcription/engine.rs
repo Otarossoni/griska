@@ -24,12 +24,32 @@ pub trait Engine {
 }
 
 /// Parakeet TDT 0.6B v3, by NVIDIA. Runs on the CPU.
-pub struct Parakeet(ParakeetModel);
+pub struct Parakeet {
+    model: ParakeetModel,
+    /// Dropped after the model, because fields are dropped in order.
+    _memory: ReturnMemory,
+}
+
+/// The C library keeps what is freed for itself: after a few uses of the model, more than 2 GB.
+struct ReturnMemory;
+
+impl Drop for ReturnMemory {
+    fn drop(&mut self) {
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        // SAFETY: it takes no pointers and may be called at any time, from any thread.
+        unsafe {
+            libc::malloc_trim(0);
+        }
+    }
+}
 
 impl Parakeet {
     pub fn load(dir: &Path) -> io::Result<Self> {
         ParakeetModel::load(dir, &Quantization::Int8)
-            .map(Self)
+            .map(|model| Self {
+                model,
+                _memory: ReturnMemory,
+            })
             .map_err(io::Error::other)
     }
 }
@@ -43,7 +63,7 @@ impl Engine for Parakeet {
             ..Default::default()
         };
         let result = self
-            .0
+            .model
             .transcribe_with(&samples, &params)
             .map_err(io::Error::other)?;
         let segments = result.segments.unwrap_or_default();
@@ -100,5 +120,32 @@ mod tests {
         assert!(words.len() > 3);
         assert!(words.is_sorted_by(|a, b| a.start <= b.start));
         engine.words(&samples[..800]).unwrap();
+    }
+
+    /// Needs the model in `GRISKA_MODEL_DIR`.
+    #[test]
+    #[ignore = "needs the model"]
+    #[cfg(target_os = "linux")]
+    fn gives_the_memory_back() {
+        let resident_mb = || {
+            let status = std::fs::read_to_string("/proc/self/status").unwrap();
+            let line = status.lines().find(|line| line.starts_with("VmRSS"));
+            let kilobytes = line.unwrap().split_whitespace().nth(1).unwrap();
+            kilobytes.parse::<u64>().unwrap() / 1024
+        };
+        let before = resident_mb();
+        for _ in 0..3 {
+            // As in the app, where each one is loaded by a different thread.
+            let use_once = || {
+                let dir = std::env::var_os("GRISKA_MODEL_DIR").unwrap();
+                let mut engine = Parakeet::load(Path::new(&dir)).unwrap();
+                engine.words(&[0.01; 16_000 * 10]).unwrap();
+            };
+            std::thread::spawn(use_once).join().unwrap();
+        }
+
+        let after = resident_mb();
+        println!("{before} MB before, {after} MB after");
+        assert!(after < before + 300);
     }
 }
