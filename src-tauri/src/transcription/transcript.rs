@@ -54,17 +54,21 @@ fn split(words: &[Word]) -> impl Iterator<Item = &[Word]> {
     })
 }
 
-/// `words` must not be empty.
-fn to_line(kind: TrackKind, words: &[Word]) -> Line {
+pub fn plain_text(words: &[Word]) -> String {
     let texts: Vec<_> = words
         .iter()
         .map(|word| separate_number(&word.text))
         .collect();
+    texts.join(" ")
+}
+
+/// `words` must not be empty.
+fn to_line(kind: TrackKind, words: &[Word]) -> Line {
     Line {
         kind,
         start: words[0].start,
         end: words[words.len() - 1].end,
-        text: texts.join(" "),
+        text: plain_text(words),
     }
 }
 
@@ -204,6 +208,12 @@ mod tests {
             start += 0.5;
         }
         words
+    }
+
+    #[test]
+    fn plain_text_separates_numbers() {
+        assert_eq!(plain_text(&words("acabar22 vezes.")), "acabar 22 vezes.");
+        assert_eq!(plain_text(&[]), "");
     }
 
     fn line(kind: TrackKind, start: f64, end: f64, text: &str) -> Line {

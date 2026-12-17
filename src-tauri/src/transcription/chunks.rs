@@ -11,7 +11,7 @@ const MAX_FRAMES: usize = 1_000;
 /// The cut is searched from here to the maximum.
 const MIN_FRAMES: usize = 800;
 /// Loudness (RMS) below which there is no speech.
-const SILENCE: f32 = 0.003;
+pub const SILENCE: f32 = 0.003;
 
 pub struct Chunk {
     /// In seconds, from the start of the recording.
@@ -90,7 +90,7 @@ impl<R: FnMut(&mut [f32]) -> io::Result<usize>> Chunks<R> {
     }
 }
 
-fn loudness(frame: &[f32]) -> f32 {
+pub fn loudness(frame: &[f32]) -> f32 {
     let energy: f32 = frame.iter().map(|sample| sample * sample).sum();
     (energy / frame.len() as f32).sqrt()
 }

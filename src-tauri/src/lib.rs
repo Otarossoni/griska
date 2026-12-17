@@ -1,6 +1,8 @@
 mod audio;
 mod commands;
 mod convert;
+#[allow(dead_code)] // Until the commands use it.
+mod dictation;
 mod json_file;
 mod library;
 mod player;
