@@ -3,10 +3,14 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toLoudness } from "./loudness";
 import type { AudioSource } from "./use-audio-sources";
+import { useDictationHistory, type DictatedText } from "./use-dictation-history";
 import { useTauriEvent } from "./use-tauri-event";
 
 /** Pausing takes the place of starting, so a double click would do both. */
 const DOUBLE_CLICK_MS = 400;
+
+/** How long after the last change the text goes to the history. */
+const SAVE_DELAY_MS = 500;
 
 /** How many levels are kept. At 10 per second, the last 9 seconds. */
 export const LEVEL_COUNT = 90;
@@ -25,11 +29,30 @@ export type Dictation = {
   /** Whether the clipboard has the text as it is now. */
   isCopied: boolean;
   setText: (text: string) => void;
+  /** Empties the screen. The text stays in the history. */
+  clear: () => void;
+  /** Starts a new text. */
   start: () => void;
+  /** Starts adding to the text on the screen. */
+  continueText: () => void;
   pause: () => void;
   resume: () => void;
   finish: () => void;
   copy: () => void;
+  history: {
+    /** Without the text on the screen, unless it was opened from here. */
+    entries: DictatedText[];
+    /** Entry of the text on the screen, if it has one. */
+    openId: string | undefined;
+    /** Returns whether it was copied. */
+    copy: (entry: DictatedText) => Promise<boolean>;
+    /** Shows an entry on the screen. Not for use during a dictation. */
+    open: (entry: DictatedText) => void;
+    setPinned: (id: string, isPinned: boolean) => void;
+    remove: (id: string) => void;
+    /** Keeps the pinned ones. */
+    clear: () => void;
+  };
 };
 
 /**
@@ -42,15 +65,54 @@ export function useDictation(
 ): Dictation {
   const [state, setState] = useState<DictationState>({ status: "idle" });
   const [text, setRenderedText] = useState("");
-  const [isCopied, setIsCopied] = useState(false);
+  const [copiedText, setCopiedText] = useState<string>();
+  const [openId, setRenderedOpenId] = useState<string>();
+  const history = useDictationHistory(onError);
   /** Never behind, even when many events arrive before a render. */
   const latestText = useRef("");
+  const latestOpenId = useRef<string>(undefined);
+  /** The last text that began on the screen. Saved, but only listed after it leaves the screen. */
+  const draftId = useRef<string>(undefined);
+  const unsaved = useRef<{ id: string; text: string; timeout: number }>(undefined);
   const levels = useRef<number[]>([]);
 
-  function setText(next: string) {
+  function setOpenId(id: string | undefined) {
+    latestOpenId.current = id;
+    setRenderedOpenId(id);
+  }
+
+  function saveNow() {
+    if (!unsaved.current) return;
+    const { id, text, timeout } = unsaved.current;
+    clearTimeout(timeout);
+    unsaved.current = undefined;
+    history.save(id, text);
+  }
+
+  function discardUnsaved() {
+    clearTimeout(unsaved.current?.timeout);
+    unsaved.current = undefined;
+  }
+
+  /** Puts another text on the screen. The one that was there stays in the history. */
+  function show(next: string, id: string | undefined) {
+    saveNow();
+    draftId.current = undefined;
     latestText.current = next;
     setRenderedText(next);
-    setIsCopied(false);
+    setOpenId(id);
+  }
+
+  function setText(next: string) {
+    // What comes after an empty text is a new one, so the history keeps the previous.
+    if (next.trim() === "") return show(next, undefined);
+    latestText.current = next;
+    setRenderedText(next);
+    const id = latestOpenId.current ?? String(Date.now());
+    if (id !== latestOpenId.current) draftId.current = id;
+    setOpenId(id);
+    discardUnsaved();
+    unsaved.current = { id, text: next, timeout: window.setTimeout(saveNow, SAVE_DELAY_MS) };
   }
 
   async function run(command: string, args?: Record<string, unknown>): Promise<boolean> {
@@ -63,10 +125,40 @@ export function useDictation(
     }
   }
 
-  async function copy() {
-    const copied = latestText.current;
+  async function copy(copied: string): Promise<boolean> {
     const isDone = await run("copy_text", { text: copied });
-    if (isDone && copied === latestText.current) setIsCopied(true);
+    if (isDone) setCopiedText(copied);
+    return isDone;
+  }
+
+  async function start(): Promise<boolean> {
+    if (!microphone.selected) return false;
+    levels.current = [];
+    return run("start_dictation", { microphoneId: microphone.selected.id });
+  }
+
+  async function startNew() {
+    // Only then, to leave the text alone if the microphone fails.
+    if (await start()) show("", undefined);
+  }
+
+  function remove(id: string) {
+    if (id === latestOpenId.current) {
+      discardUnsaved();
+      show("", undefined);
+    }
+    history.remove(id);
+  }
+
+  function clearHistory() {
+    discardUnsaved();
+    const id = latestOpenId.current;
+    const isDraft = id !== undefined && id === draftId.current;
+    const isPinned = history.entries.some((entry) => entry.id === id && entry.isPinned);
+    if (!isDraft && !isPinned) show("", undefined);
+    history.clear();
+    // What is on the screen stays, so it must still be saved.
+    if (id !== undefined && (isDraft || isPinned)) history.save(id, latestText.current);
   }
 
   useTauriEvent<DictationState>("dictation-state", setState);
@@ -81,7 +173,7 @@ export function useDictation(
   });
   // Not when a recording or a failure ends it, to leave the clipboard alone.
   useTauriEvent("dictation-completed", () => {
-    if (latestText.current.trim() !== "") void copy();
+    if (latestText.current.trim() !== "") void copy(latestText.current);
   });
   useEffect(() => {
     if (isTauri()) void invoke<DictationState>("get_dictation_state").then(setState);
@@ -91,14 +183,11 @@ export function useDictation(
     state,
     levels,
     text,
-    isCopied,
+    isCopied: text !== "" && copiedText === text,
     setText,
-    start: () => {
-      if (microphone.selected) {
-        levels.current = [];
-        void run("start_dictation", { microphoneId: microphone.selected.id });
-      }
-    },
+    clear: () => show("", undefined),
+    start: () => void startNew(),
+    continueText: () => void start(),
     pause: () => {
       const isDoubleClick =
         state.status === "listening" && Date.now() - state.sinceMs < DOUBLE_CLICK_MS;
@@ -106,6 +195,18 @@ export function useDictation(
     },
     resume: () => void run("resume_dictation"),
     finish: () => void run("finish_dictation"),
-    copy: () => void copy(),
+    copy: () => void copy(latestText.current),
+    history: {
+      entries: history.entries.filter(({ id }) => id !== openId || id !== draftId.current),
+      openId,
+      // The screen may have changes that the entry does not have yet.
+      copy: (entry) => copy(entry.id === latestOpenId.current ? latestText.current : entry.text),
+      open: (entry) => {
+        if (entry.id !== latestOpenId.current) show(entry.text, entry.id);
+      },
+      setPinned: history.setPinned,
+      remove,
+      clear: clearHistory,
+    },
   };
 }

@@ -1,7 +1,7 @@
 import { Check, Copy, Eraser, LoaderCircle } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { countWords } from "@/lib/count-words";
 import type { Dictation } from "@/lib/use-dictation";
 
 /** Distance from the end, in pixels, that still counts as following the text. */
@@ -25,16 +25,15 @@ function showText(area: HTMLTextAreaElement, text: string) {
   area.scrollTop = isCursorAtEnd && isScrolledToEnd ? area.scrollHeight : scrollTop;
 }
 
-function countWords(text: string): string {
-  const count = text.split(/\s+/).filter(Boolean).length;
-  if (count === 0) return "Nenhum texto ainda";
-  return count === 1 ? "1 palavra" : `${count} palavras`;
-}
+type DictationEditorProps = {
+  dictation: Dictation;
+  area: RefObject<HTMLTextAreaElement | null>;
+  /** Shown before the other buttons. */
+  historyButton: ReactNode;
+};
 
-export function DictationEditor({ dictation }: { dictation: Dictation }) {
-  const { state, text, isCopied, setText, copy } = dictation;
-  const area = useRef<HTMLTextAreaElement>(null);
-  const [isClearing, setIsClearing] = useState(false);
+export function DictationEditor({ dictation, area, historyButton }: DictationEditorProps) {
+  const { state, text, isCopied, setText, clear, copy } = dictation;
   const isEmpty = text.trim() === "";
   const isActive = state.status !== "idle";
   const isWriting = state.status === "listening" || state.status === "finishing";
@@ -58,30 +57,28 @@ export function DictationEditor({ dictation }: { dictation: Dictation }) {
           {isWriting && (
             <LoaderCircle size={13} strokeWidth={2.2} aria-hidden="true" className="animate-spin" />
           )}
-          {isWriting ? "Transcrevendo" : isCopied ? "Texto copiado" : countWords(text)}
+          {isWriting
+            ? "Transcrevendo"
+            : isCopied
+              ? "Texto copiado"
+              : isEmpty
+                ? "Nenhum texto ainda"
+                : countWords(text)}
         </span>
-        <Button size="sm" disabled={isEmpty} onClick={copy}>
+        {historyButton}
+        <Button size="sm" disabled={text === "" || isActive} onClick={clear}>
+          <Eraser size={14} aria-hidden="true" />
+          Limpar
+        </Button>
+        <Button variant="primary" size="sm" disabled={isEmpty} onClick={copy}>
           {isCopied ? (
-            <Check size={14} aria-hidden="true" className="text-primary" />
+            <Check size={14} aria-hidden="true" />
           ) : (
             <Copy size={14} aria-hidden="true" />
           )}
           Copiar
         </Button>
-        <Button size="sm" disabled={text === "" || isActive} onClick={() => setIsClearing(true)}>
-          <Eraser size={14} aria-hidden="true" />
-          Limpar
-        </Button>
       </div>
-      <ConfirmDialog
-        isOpen={isClearing}
-        onOpenChange={setIsClearing}
-        title="Limpar o texto?"
-        description="O texto será apagado."
-        cancelLabel="Cancelar"
-        confirmLabel="Limpar"
-        onConfirm={() => setText("")}
-      />
     </div>
   );
 }

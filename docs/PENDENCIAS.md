@@ -45,6 +45,7 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
 
 - [x] Ditar na tela "Ditado", com o texto chegando a cada pausa da fala
 - [x] Conferir a qualidade com termos técnicos em inglês
+- [x] Histórico com os 15 últimos ditados e até 10 fixados
 - [ ] **Corrigir nomes que o modelo não conhece**
   - O quê: uma lista de correções feita pela pessoa, como "Grisca" para "Griska".
   - Por quê: nomes próprios quase sempre saem errados.

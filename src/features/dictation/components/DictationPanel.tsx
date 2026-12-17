@@ -20,6 +20,7 @@ function describe(
   isRecording: boolean,
   model: ModelStatus | undefined,
   microphone: AudioSource,
+  hasText: boolean,
 ): Situation {
   switch (state.status) {
     case "listening":
@@ -53,7 +54,11 @@ function describe(
     };
   }
   const isReady = model !== undefined && microphone.selected !== undefined;
-  return { message: "Fale e o texto aparece abaixo", action: "start", isBlocked: !isReady };
+  return {
+    message: hasText ? "Comece outro ou continue este texto" : "Fale e o texto aparece abaixo",
+    action: "start",
+    isBlocked: !isReady,
+  };
 }
 
 /** Time spent listening, without the pauses. */
@@ -106,9 +111,16 @@ type DictationPanelProps = {
 };
 
 export function DictationPanel({ dictation, microphone, isRecording }: DictationPanelProps) {
-  const { state, levels, start, pause, resume, finish } = dictation;
+  const { state, levels, start, continueText, pause, resume, finish } = dictation;
+  const hasText = dictation.text.trim() !== "";
   const model = useModelStatus();
-  const { message, action, isBlocked } = describe(state, isRecording, model, microphone);
+  const { message, action, isBlocked } = describe(
+    state,
+    isRecording,
+    model,
+    microphone,
+    hasText,
+  );
   const isListening = state.status === "listening";
   const isPaused = state.status === "paused";
   const isIdle = state.status === "idle";
@@ -122,10 +134,17 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
       )}
     >
       {action === "start" && (
-        <Button variant="primary" size="pill" disabled={isBlocked} onClick={start}>
-          <Mic size={17} aria-hidden="true" />
-          Iniciar ditado
-        </Button>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <Button variant="primary" size="pill" disabled={isBlocked} onClick={start}>
+            <Mic size={17} aria-hidden="true" />
+            {hasText ? "Novo ditado" : "Iniciar ditado"}
+          </Button>
+          {hasText && (
+            <Button size="pill" disabled={isBlocked} onClick={continueText}>
+              Continuar
+            </Button>
+          )}
+        </div>
       )}
       {(isListening || isPaused) && (
         <div className="flex shrink-0 items-center gap-2.5">

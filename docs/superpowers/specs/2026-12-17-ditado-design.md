@@ -16,7 +16,7 @@ Transformar voz em texto, no próprio computador. O primeiro uso é escrever pro
 
 ## Fora desta etapa
 
-Atalho global, digitar direto em outro programa, histórico, exportar, Obsidian, escolha de modelo e escolha de idioma.
+Atalho global, digitar direto em outro programa, exportar, Obsidian, escolha de modelo e escolha de idioma.
 
 ## O que seria um fracasso
 
@@ -38,7 +38,7 @@ Atalho global, digitar direto em outro programa, histórico, exportar, Obsidian,
 
 ### Tela
 
-Segue o protótipo "Griska — protótipo desktop", sem os seletores, o histórico, "Salvar", "Exportar" e "Enviar ao Obsidian". O item "Ditado" da barra lateral passa a abri-la.
+Segue o protótipo "Griska — protótipo desktop", sem os seletores, "Salvar", "Exportar" e "Enviar ao Obsidian". O item "Ditado" da barra lateral passa a abri-la.
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -80,9 +80,23 @@ Segue o protótipo "Griska — protótipo desktop", sem os seletores, o históri
 ### Texto
 
 - É editável a qualquer momento. Cada trecho novo entra no fim, sem mover o cursor nem desfazer correções.
-- Um ditado novo continua o texto que já está na tela. Para começar do zero, "Limpar", que pede confirmação e fica desativado durante o ditado. **(proposta)**
+- Com um texto na tela, o painel oferece "Novo ditado", que começa do zero, e "Continuar", que acrescenta ao texto. "Limpar" esvazia a tela sem confirmação, porque o texto fica no histórico, e fica desativado durante o ditado.
 - Trocar de tela não interrompe o ditado nem apaga o texto. A barra lateral mostra que há um ditado ativo. **(proposta)**
-- O texto não é salvo em disco: fechar o app o apaga, sem perguntar. **(proposta)**
+- Fechar o app esvazia a tela, mas o texto fica no histórico.
+
+### Histórico
+
+**Decisão do usuário:** funciona como o Win+V do Windows.
+
+- Guarda os 15 ditados mais recentes e, além deles, até 10 fixados. O 16º recente apaga o mais antigo.
+- Um texto novo só aparece na lista quando sai da tela: com "Limpar", "Novo ditado" ou ao abrir outro item. **(decisão do usuário)**
+- Mesmo fora da lista, ele é salvo meio segundo depois de cada mudança, para não se perder se o app fechar. Nesse caso, aparece ao abrir o app de novo.
+- Um item aberto a partir do histórico continua na lista, destacado. Editar ou continuar o texto atualiza o mesmo item, que volta ao topo.
+- Os fixados vêm primeiro. Ao passar o mouse em um item, ou com o teclado, aparecem "Copiar", "Editar", "Fixar" e "Excluir". **(decisão do usuário)**
+- Clicar no item só copia. "Editar" o abre na tela, e fica desativado durante um ditado.
+- "Limpar histórico" pede confirmação e mantém os fixados.
+- Fica em `dictations.json`, na pasta de dados do app, e continua lá depois de fechar o app. **(proposta)**
+- Fica ao lado do texto quando a área da tela tem 960 px ou mais. Em espaços menores, abre por cima, pelo botão "Histórico". **(proposta)**
 
 ### Convivência com o resto do app (proposta)
 
