@@ -446,18 +446,37 @@ pub fn rename_recording(
     Ok(())
 }
 
+/// Deletes as many as possible. The error has each distinct reason once.
 #[tauri::command(async)]
-pub fn delete_recording(
+pub fn delete_recordings(
     app: AppHandle,
     state: State<'_, AppState>,
-    id: &str,
+    mut ids: Vec<String>,
 ) -> Result<(), String> {
     state.player.close();
-    state.transcriber.cancel(id);
-    let result = state.library.delete(id);
+    // The active transcription goes last, or the next one of the queue would start in between.
+    let active = state.transcriber.active().map(|active| active.id);
+    ids.sort_by_key(|id| Some(id) == active.as_ref());
+    for id in &ids {
+        state.transcriber.cancel(id);
+    }
+
+    let mut errors: Vec<String> = Vec::new();
+    for id in &ids {
+        if let Err(error) = state.library.delete(id) {
+            let message = error.to_string();
+            if !errors.contains(&message) {
+                errors.push(message);
+            }
+        }
+    }
     // Even an incomplete deletion takes the recording out of the list.
     notify_library(&app);
-    result.map_err(|error| error.to_string())
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join(" "))
+    }
 }
 
 #[tauri::command(async)]

@@ -85,6 +85,10 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 - Busca, filtros, ordenação e visualizações atuais continuam, agora com dados reais.
 - O nome inicial é "Gravação 16 dez, 14:30". Renomear muda só o título, não a pasta.
 - Excluir pede confirmação e apaga a pasta definitivamente.
+- O botão "Filtros" reúne período, duração e transcrição. Na tela ficam só os filtros ativos, que podem ser removidos um a um. **(decisão do usuário)**
+- Período e duração também aceitam um intervalo em "Personalizado", que substitui as opções prontas do grupo. Um campo vazio é sem limite. **(decisão do usuário)**
+- Abrir uma gravação com erro mostra um aviso de que ela está corrompida e pergunta se a pessoa quer excluí-la. Não há filtro para isso, porque é raro. **(decisão do usuário)**
+- Várias gravações podem ser selecionadas e excluídas com uma única confirmação. "Selecionar todas" vale só para as que aparecem com a busca e os filtros atuais. **(decisão do usuário)**
 - Abrir uma gravação mostra o player: tocar, pausar, avançar e silenciar cada faixa. As faixas tocam juntas.
 - Não é possível ouvir uma gravação enquanto outra está sendo feita, porque o som entraria na faixa do sistema. **(proposta)**
 

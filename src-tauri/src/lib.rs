@@ -57,7 +57,7 @@ pub fn run() {
             commands::get_recorder_state,
             commands::list_recordings,
             commands::rename_recording,
-            commands::delete_recording,
+            commands::delete_recordings,
             commands::get_settings,
             commands::save_settings,
             commands::player_load,

@@ -1,10 +1,11 @@
+import type { MouseEvent } from "react";
 import { Waveform } from "./Waveform";
 import { formatDuration } from "@/lib/format-duration";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 
 type RecordingCardProps = {
   recording: Recording;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, event: MouseEvent) => void;
 };
 
 export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
@@ -13,7 +14,7 @@ export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
   return (
     <button
       type="button"
-      onClick={() => onOpen(recording.id)}
+      onClick={(event) => onOpen(recording.id, event)}
       data-tone={recordingTone(recording.id)}
       className="group relative h-38 w-full overflow-hidden text-left rounded-xl border border-line-strong transition-colors duration-150 hover:border-line-control-hover"
     >

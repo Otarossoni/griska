@@ -31,10 +31,10 @@ export function App() {
   const dictation = useDictation(audioSources.microphone, setNotice);
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";
-  const { recordings, isLoading } = useRecordings();
+  const [openId, setOpenId] = useState<string>();
+  const { recordings, isLoading } = useRecordings(openId);
   const library = useLibrary(recordings);
 
-  const [openId, setOpenId] = useState<string>();
   const openRecording = recordings.find(({ id }) => id === openId);
 
   function navigate(next: Screen) {
@@ -80,7 +80,13 @@ export function App() {
           onOpenRecording={setOpenId}
         />
       ) : screen === "recordings" ? (
-        <Recordings library={library} recorder={recorder} isLoading={isLoading} onOpen={setOpenId} />
+        <Recordings
+          library={library}
+          recorder={recorder}
+          isLoading={isLoading}
+          onOpen={setOpenId}
+          onError={setNotice}
+        />
       ) : screen === "dictation" ? (
         <Dictation
           dictation={dictation}

@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Recording } from "./recording";
 import { useTauriEvent } from "./use-tauri-event";
 
-/** Finished recordings, newest first. */
-export function useRecordings() {
+/**
+ * Finished recordings, newest first. Reads them again when one is opened, because its files
+ * may have been damaged outside the app.
+ */
+export function useRecordings(openId: string | undefined) {
   const [recordings, setRecordings] = useState<Recording[]>();
 
   const latestRequest = useRef(0);
@@ -18,7 +21,7 @@ export function useRecordings() {
   }
 
   useTauriEvent("library-changed", () => void refresh());
-  useEffect(() => void refresh(), []);
+  useEffect(() => void refresh(), [openId]);
 
   return { recordings: recordings ?? [], isLoading: recordings === undefined };
 }

@@ -1,12 +1,7 @@
 import { ChevronDown, LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/cn";
-import {
-  filterLabels,
-  sortLabels,
-  type Library,
-  type LibraryFilter,
-  type LibrarySort,
-} from "../use-library";
+import { sortLabels, type Library, type LibrarySort } from "../use-library";
+import { FilterMenu } from "./FilterMenu";
 
 const views = [
   { view: "grid", label: "Grade", icon: LayoutGrid },
@@ -16,24 +11,7 @@ const views = [
 export function LibraryToolbar({ library }: { library: Library }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Filtros" className="flex flex-wrap gap-1.5">
-        {(Object.keys(filterLabels) as LibraryFilter[]).map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            aria-pressed={library.filter === filter}
-            onClick={() => library.setFilter(filter)}
-            className={cn(
-              "h-8 rounded-md border px-3 text-sm font-medium transition-colors duration-120",
-              library.filter === filter
-                ? "border-foreground bg-foreground text-background"
-                : "border-line-control text-nav hover:border-line-control-hover hover:bg-surface-hover",
-            )}
-          >
-            {filterLabels[filter]}
-          </button>
-        ))}
-      </div>
+      <FilterMenu library={library} />
 
       <label className="relative ml-auto flex items-center gap-2 text-sm text-muted">
         Ordenar por

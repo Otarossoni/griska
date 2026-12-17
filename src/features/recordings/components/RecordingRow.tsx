@@ -1,4 +1,6 @@
+import type { MouseEvent, ReactNode } from "react";
 import { Waveform } from "@/components/ui/Waveform";
+import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
@@ -8,19 +10,25 @@ const THUMBNAIL_BARS = 8;
 
 type RecordingRowProps = {
   recording: Recording;
-  onOpen: (id: string) => void;
+  isSelected: boolean;
+  onOpen: (id: string, event: MouseEvent) => void;
+  /** Shown over the thumbnail. */
+  checkbox: ReactNode;
 };
 
-export function RecordingRow({ recording, onOpen }: RecordingRowProps) {
+export function RecordingRow({ recording, isSelected, onOpen, checkbox }: RecordingRowProps) {
   const badge = recordingBadge(recording);
 
   return (
-    <li className="border-t border-line-subtle first:border-t-0">
+    <li className="group/item relative border-t border-line-subtle first:border-t-0">
       <button
         type="button"
-        onClick={() => onOpen(recording.id)}
+        onClick={(event) => onOpen(recording.id, event)}
         data-tone={recordingTone(recording.id)}
-        className="flex w-full items-center gap-3.5 py-2 pr-4 pl-2.5 text-left text-sm -outline-offset-2 hover:bg-surface-hover"
+        className={cn(
+          "flex w-full items-center gap-3.5 py-2 pr-4 pl-2.5 text-left text-sm -outline-offset-2",
+          isSelected ? "bg-surface-active" : "hover:bg-surface-hover",
+        )}
       >
       <span className="cover-gradient grid size-10 shrink-0 place-items-center rounded-md border border-line-strong text-(--tone-highlight)">
         <Waveform
@@ -47,6 +55,7 @@ export function RecordingRow({ recording, onOpen }: RecordingRowProps) {
       <span className="w-17.5 text-right text-subtle">{formatBytes(recording.sizeBytes)}</span>
       <span className="w-10 text-right text-2xs text-faint uppercase">{recording.format}</span>
       </button>
+      {checkbox}
     </li>
   );
 }

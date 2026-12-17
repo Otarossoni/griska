@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
 import { formatBytes } from "@/lib/format-bytes";
@@ -6,17 +7,31 @@ import type { Recorder } from "@/lib/use-recorder";
 import { EmptyLibrary } from "./components/EmptyLibrary";
 import { LibraryToolbar } from "./components/LibraryToolbar";
 import { RecordingRow } from "./components/RecordingRow";
+import { SelectCheckbox } from "./components/SelectCheckbox";
+import { SelectionBar } from "./components/SelectionBar";
 import type { Library } from "./use-library";
+import { useSelection, type Selection } from "./use-selection";
 
 type RecordingsProps = {
   library: Library;
   recorder: Recorder;
   isLoading: boolean;
   onOpen: (id: string) => void;
+  onError: (message: string) => void;
 };
 
-function LibraryContent({ library, onOpen }: Pick<RecordingsProps, "library" | "onOpen">) {
+type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen"> & {
+  selection: Selection;
+};
+
+function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
   const { items, view, reset } = library;
+
+  /** While selecting, a click anywhere on a recording marks it. */
+  function handleOpen(id: string, event: MouseEvent) {
+    if (selection.isSelecting) selection.toggle(id, event.shiftKey);
+    else onOpen(id);
+  }
 
   if (items.length === 0) {
     return (
@@ -36,7 +51,19 @@ function LibraryContent({ library, onOpen }: Pick<RecordingsProps, "library" | "
     return (
       <ul className="overflow-hidden rounded-xl border border-line bg-surface-translucent">
         {items.map((recording) => (
-          <RecordingRow key={recording.id} recording={recording} onOpen={onOpen} />
+          <RecordingRow
+            key={recording.id}
+            recording={recording}
+            isSelected={selection.isSelected(recording.id)}
+            onOpen={handleOpen}
+            checkbox={
+              <SelectCheckbox
+                recording={recording}
+                selection={selection}
+                className="top-1/2 left-4.5 -translate-y-1/2"
+              />
+            }
+          />
         ))}
       </ul>
     );
@@ -46,7 +73,20 @@ function LibraryContent({ library, onOpen }: Pick<RecordingsProps, "library" | "
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-3.5">
       {items.map((recording) => (
         <li key={recording.id} className="flex flex-col gap-2">
-          <RecordingCard recording={recording} onOpen={onOpen} />
+          <div className="group/item relative flex">
+            <RecordingCard recording={recording} onOpen={handleOpen} />
+            {selection.isSelected(recording.id) && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-xl border-2 border-primary"
+              />
+            )}
+            <SelectCheckbox
+              recording={recording}
+              selection={selection}
+              className="top-2 right-2"
+            />
+          </div>
           <div className="flex justify-between gap-2 px-0.5 text-xs text-subtle">
             <span>{formatRecordedAt(recording.recordedAt)}</span>
             <span>{formatBytes(recording.sizeBytes)}</span>
@@ -57,8 +97,9 @@ function LibraryContent({ library, onOpen }: Pick<RecordingsProps, "library" | "
   );
 }
 
-export function Recordings({ library, recorder, isLoading, onOpen }: RecordingsProps) {
-  const { items, totalCount, totalBytes } = library;
+export function Recordings({ library, recorder, isLoading, onOpen, onError }: RecordingsProps) {
+  const { items, totalCount } = library;
+  const selection = useSelection(items);
   // Loading takes a few milliseconds; nothing is better than flashing an empty library.
   if (isLoading) return null;
 
@@ -68,12 +109,16 @@ export function Recordings({ library, recorder, isLoading, onOpen }: RecordingsP
         <EmptyLibrary recorder={recorder} />
       ) : (
         <>
-          <LibraryToolbar library={library} />
+          {selection.isSelecting ? (
+            <SelectionBar selection={selection} onError={onError} />
+          ) : (
+            <LibraryToolbar library={library} />
+          )}
           <p className="text-sm text-subtle">
             {items.length} de {totalCount} {totalCount === 1 ? "gravação" : "gravações"} ·{" "}
-            {formatBytes(totalBytes)}
+            {formatBytes(items.reduce((total, { sizeBytes }) => total + sizeBytes, 0))}
           </p>
-          <LibraryContent library={library} onOpen={onOpen} />
+          <LibraryContent library={library} selection={selection} onOpen={onOpen} />
         </>
       )}
     </div>

@@ -104,6 +104,8 @@ pub struct RecordingSummary {
 #[derive(Debug)]
 pub enum LibraryError {
     NotFound,
+    /// The metadata cannot be understood.
+    Damaged,
     EmptyTitle,
     Busy,
     /// Left the list, but some files are still on disk.
@@ -115,6 +117,7 @@ impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotFound => f.write_str("Gravação não encontrada."),
+            Self::Damaged => f.write_str("O conteúdo desta gravação foi corrompido."),
             Self::EmptyTitle => f.write_str("O nome não pode ficar vazio."),
             Self::Busy => f.write_str("Aguarde a gravação terminar de ser salva."),
             Self::DeletionPending => f.write_str(
@@ -191,7 +194,14 @@ impl Library {
     }
 
     pub fn load(&self, id: &str) -> Result<Metadata, LibraryError> {
-        Ok(json_file::read(&self.dir(id)?.join(METADATA_FILE))?)
+        json_file::read(&self.dir(id)?.join(METADATA_FILE)).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => LibraryError::NotFound,
+            io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => {
+                eprintln!("Could not read the metadata of {id}: {error}");
+                LibraryError::Damaged
+            }
+            _ => error.into(),
+        })
     }
 
     pub fn update(
@@ -523,7 +533,15 @@ mod tests {
         assert_eq!(list[0].metadata.id, id);
         assert_eq!(list[0].metadata.state, RecordingState::Failed);
         assert_eq!(list[0].metadata.title, "Gravação 16 dez, 14:30");
-        assert_eq!(fs::read_to_string(&path).unwrap(), "{oops");
+        for content in ["{oops", "", "{}"] {
+            fs::write(&path, content).unwrap();
+            assert!(matches!(library.load(&id), Err(LibraryError::Damaged)));
+            assert!(matches!(
+                library.rename(&id, "New"),
+                Err(LibraryError::Damaged)
+            ));
+            assert_eq!(fs::read_to_string(&path).unwrap(), content);
+        }
         library.delete(&id).unwrap();
         assert!(library.list().is_empty());
     }

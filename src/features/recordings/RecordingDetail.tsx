@@ -34,6 +34,8 @@ export function RecordingDetail({
 }: RecordingDetailProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const { id, title, state, warnings } = recording;
+  /** Asked once each time it is opened. The damage may only be found afterwards. */
+  const [isKept, setIsKept] = useState(false);
   const isConverting = state === "converting";
   const badge = recordingBadge(recording);
   const player = usePlayer(id, onError);
@@ -69,7 +71,7 @@ export function RecordingDetail({
 
   async function remove() {
     try {
-      await invoke("delete_recording", { id });
+      await invoke("delete_recordings", { ids: [id] });
       onBack();
     } catch (error) {
       onError(String(error));
@@ -169,6 +171,15 @@ export function RecordingDetail({
         title="Excluir esta gravação?"
         description="O áudio será apagado deste computador. Não é possível desfazer."
         cancelLabel="Cancelar"
+        confirmLabel="Excluir"
+        onConfirm={() => void remove()}
+      />
+      <ConfirmDialog
+        isOpen={state === "failed" && !isKept}
+        onOpenChange={(isOpen) => setIsKept(!isOpen)}
+        title="Esta gravação está corrompida"
+        description="O conteúdo foi corrompido e não é possível recuperá-lo. Deseja excluir esta gravação? A exclusão não pode ser desfeita."
+        cancelLabel="Manter"
         confirmLabel="Excluir"
         onConfirm={() => void remove()}
       />
