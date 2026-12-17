@@ -22,7 +22,16 @@ export type Recording = {
   transcription: "none" | "pending" | "done";
 };
 
-const coverTones = ["blue", "green", "amber"] as const;
+const coverTones = [
+  "blue",
+  "green",
+  "amber",
+  "violet",
+  "pink",
+  "coral",
+  "indigo",
+  "teal",
+] as const;
 export type CoverTone = (typeof coverTones)[number];
 
 /** Cover color of a recording. Derived from the id, so that it never changes. */

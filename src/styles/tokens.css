@@ -117,3 +117,23 @@
   --tone-base: #33291a;
   --tone-highlight: #e5b567;
 }
+[data-tone="violet"] {
+  --tone-base: #271f45;
+  --tone-highlight: #a993f5;
+}
+[data-tone="pink"] {
+  --tone-base: #3a1a33;
+  --tone-highlight: #ee8fcb;
+}
+[data-tone="coral"] {
+  --tone-base: #3a2118;
+  --tone-highlight: #f39a72;
+}
+[data-tone="indigo"] {
+  --tone-base: #16264a;
+  --tone-highlight: #7da2f7;
+}
+[data-tone="teal"] {
+  --tone-base: #0c3530;
+  --tone-highlight: #4fd8bd;
+}
