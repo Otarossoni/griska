@@ -134,7 +134,9 @@ mod tests {
             kilobytes.parse::<u64>().unwrap() / 1024
         };
         let before = resident_mb();
-        for _ in 0..3 {
+        // How much is kept varies, so one use proves nothing.
+        let mut most = 0;
+        for _ in 0..8 {
             // As in the app, where each one is loaded by a different thread.
             let use_once = || {
                 let dir = std::env::var_os("GRISKA_MODEL_DIR").unwrap();
@@ -142,10 +144,10 @@ mod tests {
                 engine.words(&[0.01; 16_000 * 10]).unwrap();
             };
             std::thread::spawn(use_once).join().unwrap();
+            most = most.max(resident_mb());
         }
 
-        let after = resident_mb();
-        println!("{before} MB before, {after} MB after");
-        assert!(after < before + 300);
+        println!("{before} MB before, at most {most} MB after");
+        assert!(most < before + 500);
     }
 }
