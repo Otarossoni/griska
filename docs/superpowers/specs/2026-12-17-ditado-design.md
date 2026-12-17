@@ -66,6 +66,8 @@ Segue o protótipo "Griska — protótipo desktop", sem os seletores, o históri
 | Gravação em andamento | microfone desativado, com o motivo |
 | Sem microfone | microfone desativado, com o motivo |
 
+**Decisão do usuário:** esta tela é só para ditar. A barra do topo não mostra "Nova gravação" nem a busca de gravações. A barra de gravação em andamento continua aparecendo, porque explica o bloqueio do ditado e permite parar a gravação.
+
 ### Ditar
 
 - Usa o microfone escolhido no app. O áudio do sistema não entra.

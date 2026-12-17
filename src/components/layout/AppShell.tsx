@@ -92,6 +92,7 @@ export function AppShell({
                 : { title: screenTitles.recordings, onOpen: () => onNavigate("recordings") }
             }
             recorder={recorder}
+            hasRecordingActions={screen !== "dictation" || openTitle !== undefined}
             query={query}
             onQueryChange={onQueryChange}
           />
