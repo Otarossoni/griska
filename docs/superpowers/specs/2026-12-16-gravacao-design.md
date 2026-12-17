@@ -17,7 +17,7 @@ Gravar reuniões com o microfone e o áudio do sistema em faixas separadas, para
 
 ## Fora desta etapa
 
-Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notificações do sistema operacional. Estão em `docs/PENDENCIAS.md`. "Ditado" e "Configurar dispositivos" continuam apenas visuais.
+Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notificações do sistema operacional. Estão em `docs/PENDENCIAS.md`.
 
 ## O que seria um fracasso
 
@@ -65,6 +65,7 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 - O banner da tela "Início" mostra sempre os dois dispositivos, no mesmo lugar. Parado, cada um tem "Alterar". Gravando, cada um tem sua onda, e o banner mostra o tempo e "Parar gravação".
 - Iniciar uma gravação, de qualquer lugar, leva para essa tela. Nas outras, uma barra no topo mostra a gravação em andamento.
 - No menu da bandeja, "Nova gravação" abre o app já gravando. Durante a gravação, vira "Parar gravação". Durante um ditado, fica desativada, para não interrompê-lo.
+- Logo abaixo, "Novo ditado" abre a tela "Ditado" já ditando. Durante o ditado, vira "Finalizar ditado", que copia o texto. Durante uma gravação, fica desativado, porque o microfone está em uso. **(decisão do usuário)**
 
 ### Fechar a janela
 - O X só esconde a janela. O app continua na bandeja do sistema, e uma gravação ou um ditado em andamento também. Se uma gravação estiver tocando, ela pausa.

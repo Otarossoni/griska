@@ -3,7 +3,7 @@ import { Waveform } from "@/components/ui/Waveform";
 import { cn } from "@/lib/cn";
 import { recordingTone, type Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
-import type { AudioSources } from "@/lib/use-audio-sources";
+import type { AudioSource, AudioSources } from "@/lib/use-audio-sources";
 import { ModelDownloadIndicator } from "./ModelDownloadIndicator";
 import { SidebarDevice } from "./SidebarDevice";
 import { SidebarItem } from "./SidebarItem";
@@ -44,6 +44,8 @@ type SidebarProps = {
   onOpenRecording: (id: string) => void;
 };
 
+const isMissing = ({ isLoading, selected }: AudioSource) => !isLoading && selected === undefined;
+
 export function Sidebar({
   isExpanded,
   width,
@@ -56,6 +58,10 @@ export function Sidebar({
   onNavigate,
   onOpenRecording,
 }: SidebarProps) {
+  /** Collapsed, the devices are hidden, so the home warns that one is missing. */
+  const isWarningOfDevices =
+    !isExpanded && (isMissing(audioSources.microphone) || isMissing(audioSources.system));
+
   return (
     <aside
       className={cn(
@@ -68,34 +74,45 @@ export function Sidebar({
     >
       <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
         <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
-          {navItems.map(({ label, icon: Icon, screen: target }) => (
-            <SidebarItem
-              key={label}
-              label={label}
-              isExpanded={isExpanded}
-              isActive={target === screen}
-              onClick={() => onNavigate(target)}
-              icon={
-                <Icon
-                  size={17}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                  className={cn("shrink-0", target === "dictation" && isDictating && "text-primary")}
-                />
-              }
-              trailing={
-                target === "recordings" && recordings.length > 0 ? (
-                  <span className="text-2xs text-faint">{recordings.length}</span>
-                ) : target === "dictation" && isDictating ? (
-                  <span
-                    role="img"
-                    aria-label="Ditado em andamento"
-                    className="size-1.75 animate-record rounded-full bg-primary"
-                  />
-                ) : undefined
-              }
-            />
-          ))}
+          {navItems.map(({ label, icon: Icon, screen: target }) => {
+            const hasWarning = target === "home" && isWarningOfDevices;
+            return (
+              <SidebarItem
+                key={label}
+                label={hasWarning ? `${label} · Falta um dispositivo de áudio` : label}
+                isExpanded={isExpanded}
+                isActive={target === screen}
+                onClick={() => onNavigate(target)}
+                icon={
+                  <span className="relative shrink-0">
+                    <Icon
+                      size={17}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className={cn(target === "dictation" && isDictating && "text-primary")}
+                    />
+                    {hasWarning && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 -right-1 size-1.75 rounded-full bg-warning ring-2 ring-background"
+                      />
+                    )}
+                  </span>
+                }
+                trailing={
+                  target === "recordings" && recordings.length > 0 ? (
+                    <span className="text-2xs text-faint">{recordings.length}</span>
+                  ) : target === "dictation" && isDictating ? (
+                    <span
+                      role="img"
+                      aria-label="Ditado em andamento"
+                      className="size-1.75 animate-record rounded-full bg-primary"
+                    />
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </nav>
 
         {isExpanded && (
