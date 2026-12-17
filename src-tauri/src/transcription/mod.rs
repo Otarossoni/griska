@@ -265,7 +265,6 @@ impl Transcriber {
 
     /// Downloads the model again after an error that ended the attempts. Does nothing during a
     /// download.
-    #[allow(dead_code)] // Until the commands use it.
     pub fn retry_download(&self) {
         let mut state = self.shared.lock();
         if state.model_download.is_none() {

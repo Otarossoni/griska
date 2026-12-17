@@ -9,9 +9,11 @@ use std::{
 };
 
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::{
     convert::convert_or_warn,
+    dictation::{Dictation, DictationObserver, DictationState},
     library::{Library, RecordingState, RecordingSummary, TrackKind, TranscriptionState},
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
@@ -36,7 +38,9 @@ pub struct AppState {
     recorder: Recorder,
     player: Arc<Player>,
     transcriber: Arc<Transcriber>,
+    dictation: Arc<Dictation>,
     settings_path: PathBuf,
+    model_dir: PathBuf,
 }
 
 /// Prepares the recordings. Must run only in the first instance of the app, because it
@@ -45,21 +49,37 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let model_dir = storage_dir(app)?.join("models").join(model::NAME);
-    let (downloaded_dir, repaired_dir) = (model_dir.clone(), model_dir.clone());
+    let (downloaded_dir, prepared_dir) = (model_dir.clone(), model_dir.clone());
+    let (repaired_dir, dictated_dir) = (model_dir.clone(), model_dir.clone());
     let recording_app = app.clone();
+    let dictation_app = app.clone();
     let transcriber = Arc::new(Transcriber::new(
         library.clone(),
         Arc::new(TranscriptionEvents(app.clone())),
         Box::new(move |progress, keep_going| download_model(&downloaded_dir, progress, keep_going)),
-        Box::new(move |progress, keep_going| prepare_model(&model_dir, progress, keep_going)),
-        Box::new(move || {
-            if let Err(error) = model::remove_damaged(&repaired_dir, &model::FILES) {
-                eprintln!("Could not check the model: {error}");
-            }
-        }),
-        // The recorder is only created below.
+        Box::new(move |progress, keep_going| prepare_model(&prepared_dir, progress, keep_going)),
+        Box::new(move || repair_model(&repaired_dir)),
+        // The recorder and the dictation are only created below.
         Box::new(move || {
             recording_app
+                .try_state::<AppState>()
+                .is_some_and(|state| state.recorder.is_busy() || state.dictation.is_active())
+        }),
+    ));
+    let dictation_transcriber = transcriber.clone();
+    let dictation = Arc::new(Dictation::new(
+        Arc::new(DictationEvents(app.clone())),
+        Box::new(open_sources),
+        Box::new(move || match Parakeet::load(&dictated_dir) {
+            Ok(engine) => Ok(Box::new(engine)),
+            Err(error) => {
+                repair_model(&dictated_dir);
+                dictation_transcriber.retry_download();
+                Err(error.to_string())
+            }
+        }),
+        Box::new(move || {
+            dictation_app
                 .try_state::<AppState>()
                 .is_some_and(|state| state.recorder.is_busy())
         }),
@@ -120,9 +140,11 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     });
     let player = Arc::new(Player::new(PlayerEvents(app.clone())));
     let recording_player = player.clone();
+    let recording_dictation = dictation.clone();
     let open = move |request: &Request, events| {
         // Otherwise the playback would end up in the system track.
         recording_player.close();
+        recording_dictation.interrupt();
         open_sources(request, events)
     };
     app.manage(AppState {
@@ -135,7 +157,9 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         player,
         library,
         transcriber,
+        dictation,
         settings_path,
+        model_dir,
     });
     Ok(())
 }
@@ -195,6 +219,13 @@ fn download_model(
     )
 }
 
+/// Discards damaged files, so that they are downloaded again.
+fn repair_model(dir: &Path) {
+    if let Err(error) = model::remove_damaged(dir, &model::FILES) {
+        eprintln!("Could not check the model: {error}");
+    }
+}
+
 fn prepare_model(
     dir: &Path,
     progress: &dyn Fn(f64),
@@ -216,6 +247,30 @@ fn prepare_model(
 }
 
 struct TranscriptionEvents(AppHandle);
+
+struct DictationEvents(AppHandle);
+
+impl DictationObserver for DictationEvents {
+    fn state_changed(&self, state: &DictationState) {
+        emit(&self.0, "dictation-state", state);
+    }
+
+    fn level(&self, peak: f32) {
+        emit(&self.0, "dictation-level", peak);
+    }
+
+    fn text(&self, phrase: &str) {
+        emit(&self.0, "dictation-text", phrase);
+    }
+
+    fn completed(&self) {
+        emit(&self.0, "dictation-completed", ());
+    }
+
+    fn notice(&self, message: &str) {
+        emit(&self.0, "notice", message);
+    }
+}
 
 impl TranscriptionObserver for TranscriptionEvents {
     fn state_changed(&self, active: Option<&Active>) {
@@ -508,4 +563,52 @@ pub fn get_transcription_state(state: State<'_, AppState>) -> Option<Active> {
 #[tauri::command]
 pub fn get_model_download(state: State<'_, AppState>) -> Option<ModelDownload> {
     state.transcriber.model_download()
+}
+
+#[tauri::command(async)]
+pub fn is_model_installed(state: State<'_, AppState>) -> bool {
+    model::is_ready(&state.model_dir, &model::FILES)
+}
+
+#[tauri::command]
+pub fn retry_model_download(state: State<'_, AppState>) {
+    state.transcriber.retry_download();
+}
+
+#[tauri::command(async)]
+pub fn start_dictation(state: State<'_, AppState>, microphone_id: String) -> Result<(), String> {
+    if !model::is_ready(&state.model_dir, &model::FILES) {
+        return Err("O modelo de transcrição ainda não foi baixado.".to_owned());
+    }
+    // Otherwise the microphone would hear the playback.
+    state.player.close();
+    state.dictation.start(microphone_id)
+}
+
+#[tauri::command(async)]
+pub fn pause_dictation(state: State<'_, AppState>) {
+    state.dictation.pause();
+}
+
+#[tauri::command(async)]
+pub fn resume_dictation(state: State<'_, AppState>) -> Result<(), String> {
+    state.dictation.resume()
+}
+
+#[tauri::command(async)]
+pub fn finish_dictation(state: State<'_, AppState>) {
+    state.dictation.finish();
+}
+
+#[tauri::command]
+pub fn get_dictation_state(state: State<'_, AppState>) -> DictationState {
+    state.dictation.state()
+}
+
+#[tauri::command(async)]
+pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
+    app.clipboard().write_text(text).map_err(|error| {
+        eprintln!("Could not copy: {error}");
+        "Não foi possível copiar o texto.".to_owned()
+    })
 }

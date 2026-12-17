@@ -1,7 +1,6 @@
 mod audio;
 mod commands;
 mod convert;
-#[allow(dead_code)] // Until the commands use it.
 mod dictation;
 mod json_file;
 mod library;
@@ -32,6 +31,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| commands::setup(app.handle()))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -67,6 +67,14 @@ pub fn run() {
             commands::get_transcript,
             commands::get_transcription_state,
             commands::get_model_download,
+            commands::is_model_installed,
+            commands::retry_model_download,
+            commands::start_dictation,
+            commands::pause_dictation,
+            commands::resume_dictation,
+            commands::finish_dictation,
+            commands::get_dictation_state,
+            commands::copy_text,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
