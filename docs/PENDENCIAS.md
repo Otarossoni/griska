@@ -41,6 +41,17 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
 - [ ] Diferenciar os participantes remotos entre si (sem previsão)
 
+## Ditado
+
+- [x] Ditar na tela "Ditado", com o texto chegando a cada pausa da fala
+- [ ] **Conferir a qualidade com termos técnicos em inglês**
+  - O quê: ditar prompts reais com palavras como "commit", "branch" e "deploy".
+  - Por quê: o primeiro uso é escrever prompts, e isso ainda não foi testado. Se for ruim, pode ser preciso outro modelo.
+- [ ] **Atalho global para iniciar e finalizar**
+  - O quê: ditar a partir de qualquer programa, sem abrir o Griska antes.
+  - Por quê: o texto vai para outro programa, e trocar de janela atrapalha.
+- [ ] Testar o ditado em Windows
+
 ## Modelo
 
 ```

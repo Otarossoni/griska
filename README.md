@@ -1,6 +1,6 @@
 # Griska
 
-Aplicação desktop (Windows e Linux) para gravação de reuniões. Grava o microfone e o áudio do sistema em faixas separadas, em FLAC ou WAV, e permite ouvir, transcrever, renomear e excluir as gravações. Tudo fica no computador: a transcrição também é feita nele, com um modelo de cerca de 670 MB, baixado na primeira vez que o app é aberto.
+Aplicação desktop (Windows e Linux) para gravação de reuniões. Grava o microfone e o áudio do sistema em faixas separadas, em FLAC ou WAV, e permite ouvir, transcrever, renomear e excluir as gravações. Também transforma voz em texto na tela "Ditado". Tudo fica no computador: a transcrição também é feita nele, com um modelo de cerca de 670 MB, baixado na primeira vez que o app é aberto.
 
 O que falta está em [`docs/PENDENCIAS.md`](docs/PENDENCIAS.md).
 
@@ -35,7 +35,7 @@ src/
 ├── components/
 │   ├── layout/     # janela, barra de título, sidebar e barra superior
 │   └── ui/         # componentes reutilizáveis
-├── features/       # telas: home, recordings e settings
+├── features/       # telas: home, recordings, dictation e settings
 ├── lib/            # funções utilitárias e ponte com o Rust
 └── styles/         # tokens de design e estilos globais
 docs/               # pendências, design e planos
