@@ -115,6 +115,8 @@ struct State {
     /// Whether the active one must stop.
     is_cancelled: bool,
     model_download: Option<ModelDownload>,
+    /// Whether to download the model again.
+    wants_download: bool,
 }
 
 enum Failure {
@@ -261,6 +263,18 @@ impl Transcriber {
         self.shared.lock().active.clone()
     }
 
+    /// Downloads the model again after an error that ended the attempts. Does nothing during a
+    /// download.
+    #[allow(dead_code)] // Until the commands use it.
+    pub fn retry_download(&self) {
+        let mut state = self.shared.lock();
+        if state.model_download.is_none() {
+            state.wants_download = true;
+            drop(state);
+            self.shared.changed.notify_all();
+        }
+    }
+
     pub fn model_download(&self) -> Option<ModelDownload> {
         self.shared.lock().model_download
     }
@@ -289,7 +303,10 @@ impl Shared {
             if can_download {
                 can_download = self.download_model();
             }
-            let id = self.next(&mut engine);
+            let Some(id) = self.next(&mut engine) else {
+                can_download = true;
+                continue;
+            };
             self.count_attempts(&id, |attempts| attempts + 1);
             let result = catch_unwind(AssertUnwindSafe(|| self.transcribe(&id, &mut engine)))
                 .unwrap_or_else(|_| Err(Failure::Engine("unexpected failure".to_owned())));
@@ -326,6 +343,7 @@ impl Shared {
     /// download by itself. Returns whether it makes sense to try again later.
     fn download_model(&self) -> bool {
         let progress = |progress| self.download_advanced(progress);
+        self.lock().wants_download = false;
         loop {
             match (self.download)(&progress, &|| self.may_download()) {
                 Ok(()) => {
@@ -410,14 +428,18 @@ impl Shared {
         self.observer.model_changed(download.as_ref());
     }
 
-    /// Waits for a recording and makes it the active one.
-    fn next(&self, engine: &mut Option<Box<dyn Engine>>) -> String {
+    /// Waits for a recording and makes it the active one. `None` means that the model must be
+    /// downloaded first.
+    fn next(&self, engine: &mut Option<Box<dyn Engine>>) -> Option<String> {
         let mut state = self.lock();
         let id = loop {
             if let Some(id) = state.queue.pop_front() {
                 break id;
             }
             *engine = None;
+            if state.wants_download {
+                return None;
+            }
             state = self
                 .changed
                 .wait(state)
@@ -429,7 +451,7 @@ impl Shared {
             phase: Phase::Waiting,
             progress: 0.0,
         });
-        id
+        Some(id)
     }
 
     fn transcribe(&self, id: &str, engine: &mut Option<Box<dyn Engine>>) -> Result<(), Failure> {
@@ -1059,6 +1081,54 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(setup.notices().len(), 1);
         assert_eq!(setup.transcriber.model_download(), None);
+    }
+
+    #[test]
+    fn retries_the_download_when_asked() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let setup = setup_with_download(
+            move |progress, _| {
+                if counter.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return Err(ModelError::NoSpace);
+                }
+                progress(1.0);
+                Ok(())
+            },
+            || Ok("Oi."),
+        );
+        wait_until(|| setup.notices().len() == 1);
+
+        setup.transcriber.retry_download();
+        wait_until(|| setup.downloads() == [Some((Downloading, 1.0)), None]);
+
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(setup.notices().len(), 1);
+    }
+
+    #[test]
+    fn retry_during_a_download_is_ignored() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let is_released = Arc::new(AtomicBool::new(false));
+        let released = is_released.clone();
+        let setup = setup_with_download(
+            move |progress, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                progress(0.5);
+                wait_until(|| released.load(Ordering::SeqCst));
+                Ok(())
+            },
+            || Ok("Oi."),
+        );
+        wait_until(|| setup.transcriber.model_download().is_some());
+
+        setup.transcriber.retry_download();
+        is_released.store(true, Ordering::SeqCst);
+        wait_until(|| setup.downloads().last() == Some(&None));
+        std::thread::sleep(RETRY_INTERVAL);
+
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     /// A download that only ends when interrupted.

@@ -251,6 +251,19 @@ mod tests {
         .collect()
     }
 
+    #[test]
+    fn partial_files_are_not_ready() {
+        let dir = tempfile::tempdir().unwrap();
+        let (files, contents): (Vec<_>, Vec<_>) = files().into_iter().unzip();
+
+        fs::write(dir.path().join(files[0].name), &contents[0]).unwrap();
+        assert!(!is_ready(dir.path(), &files));
+        fs::write(partial_path(dir.path(), &files[1]), &contents[1]).unwrap();
+        assert!(!is_ready(dir.path(), &files));
+        fs::write(dir.path().join(files[1].name), &contents[1]).unwrap();
+        assert!(is_ready(dir.path(), &files));
+    }
+
     struct Setup {
         _temp: tempfile::TempDir,
         dir: PathBuf,
