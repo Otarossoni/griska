@@ -44,9 +44,10 @@ Hoje o app não tem nenhuma integração com elementos fora da própria janela.
 ## Ditado
 
 - [x] Ditar na tela "Ditado", com o texto chegando a cada pausa da fala
-- [ ] **Conferir a qualidade com termos técnicos em inglês**
-  - O quê: ditar prompts reais com palavras como "commit", "branch" e "deploy".
-  - Por quê: o primeiro uso é escrever prompts, e isso ainda não foi testado. Se for ruim, pode ser preciso outro modelo.
+- [x] Conferir a qualidade com termos técnicos em inglês
+- [ ] **Corrigir nomes que o modelo não conhece**
+  - O quê: uma lista de correções feita pela pessoa, como "Grisca" para "Griska".
+  - Por quê: nomes próprios quase sempre saem errados.
 - [ ] **Atalho global para iniciar e finalizar**
   - O quê: ditar a partir de qualquer programa, sem abrir o Griska antes.
   - Por quê: o texto vai para outro programa, e trocar de janela atrapalha.

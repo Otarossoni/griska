@@ -112,6 +112,8 @@ Segue o protótipo "Griska — protótipo desktop", sem os seletores, o históri
 
 **Risco a testar primeiro:** a qualidade em frases curtas e com termos em inglês ("commit", "deploy"). Se for ruim, voltamos a conversar antes de fazer a tela.
 
+**Resultado, em 2026-12-17:** o usuário ditou prompts reais no Linux. "commit", "branch", "deploy" e "pull request" saíram certos. Nomes próprios erram, e uma pausa no meio de uma frase pode gerar pontuação a mais.
+
 ## A cargo de quem implementa
 
 Duração exata da pausa que corta uma frase, limite de silêncio, nomes internos e detalhes visuais, seguindo o protótipo, `src/styles/tokens.css` e os componentes existentes. Ao terminar, atualizar `README.md` e incluir o atalho global em `docs/PENDENCIAS.md`.
