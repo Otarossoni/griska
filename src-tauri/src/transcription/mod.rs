@@ -31,6 +31,12 @@ const PAUSE_INTERVAL: Duration = Duration::from_millis(500);
 /// Crashes after which a transcription no longer resumes by itself.
 const MAX_ATTEMPTS: u32 = 2;
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long to wait before trying to download the model again.
+const RETRY_INTERVAL: Duration = if cfg!(test) {
+    Duration::from_millis(50)
+} else {
+    Duration::from_secs(30)
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -51,11 +57,35 @@ pub struct Active {
     pub progress: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DownloadStatus {
+    Downloading,
+    /// There is a recording in progress, and it may be of a call that needs the network.
+    Paused,
+    /// It failed, and will be tried again.
+    Offline,
+}
+
+/// The model being downloaded, with or without a recording waiting for it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ModelDownload {
+    pub status: DownloadStatus,
+    /// From 0 to 1.
+    pub progress: f64,
+}
+
 pub trait TranscriptionObserver: Send + Sync {
     fn state_changed(&self, active: Option<&Active>);
+    /// `None` when there is nothing being downloaded.
+    fn model_changed(&self, download: Option<&ModelDownload>);
     fn library_changed(&self);
     fn notice(&self, message: &str);
 }
+
+/// Downloads the model if needed. Receives the same as `Prepare`.
+pub type Download =
+    Box<dyn Fn(&dyn Fn(f64), &dyn Fn() -> bool) -> Result<(), ModelError> + Send + Sync>;
 
 /// Downloads the model if needed and loads it. Receives where to report the progress of the
 /// download and whether to keep going, which may block while there is a recording.
@@ -70,6 +100,7 @@ pub struct Transcriber {
 struct Shared {
     library: Library,
     observer: Arc<dyn TranscriptionObserver>,
+    download: Download,
     prepare: Prepare,
     repair: Box<dyn Fn() + Send + Sync>,
     is_recording: Box<dyn Fn() -> bool + Send + Sync>,
@@ -83,6 +114,7 @@ struct State {
     active: Option<Active>,
     /// Whether the active one must stop.
     is_cancelled: bool,
+    model_download: Option<ModelDownload>,
 }
 
 enum Failure {
@@ -118,10 +150,12 @@ impl From<LibraryError> for Failure {
 }
 
 impl Transcriber {
+    /// Starts to download the model right away, so that it is ready when needed.
     /// `repair` is called when the model fails, to discard damaged files.
     pub fn new(
         library: Library,
         observer: Arc<dyn TranscriptionObserver>,
+        download: Download,
         prepare: Prepare,
         repair: Box<dyn Fn() + Send + Sync>,
         is_recording: Box<dyn Fn() -> bool + Send + Sync>,
@@ -129,6 +163,7 @@ impl Transcriber {
         let shared = Arc::new(Shared {
             library,
             observer,
+            download,
             prepare,
             repair,
             is_recording,
@@ -225,6 +260,10 @@ impl Transcriber {
     pub fn active(&self) -> Option<Active> {
         self.shared.lock().active.clone()
     }
+
+    pub fn model_download(&self) -> Option<ModelDownload> {
+        self.shared.lock().model_download
+    }
 }
 
 impl State {
@@ -245,13 +284,20 @@ impl Shared {
     fn run(&self) {
         // Kept between recordings, but not while idle: it takes almost 2 GB.
         let mut engine = None;
+        let mut can_download = true;
         loop {
+            if can_download {
+                can_download = self.download_model();
+            }
             let id = self.next(&mut engine);
             self.count_attempts(&id, |attempts| attempts + 1);
             let result = catch_unwind(AssertUnwindSafe(|| self.transcribe(&id, &mut engine)))
                 .unwrap_or_else(|_| Err(Failure::Engine("unexpected failure".to_owned())));
             if let Err(failure) = result {
                 engine = None;
+                if !can_download {
+                    self.set_model_download(|_| None);
+                }
                 self.forget(&id);
                 match failure {
                     Failure::Cancelled => {}
@@ -274,6 +320,94 @@ impl Shared {
             self.changed.notify_all();
             self.observer.state_changed(None);
         }
+    }
+
+    /// Downloads the model while there is nothing to transcribe. A transcription continues the
+    /// download by itself. Returns whether it makes sense to try again later.
+    fn download_model(&self) -> bool {
+        let progress = |progress| self.download_advanced(progress);
+        loop {
+            match (self.download)(&progress, &|| self.may_download()) {
+                Ok(()) => {
+                    self.set_model_download(|_| None);
+                    return true;
+                }
+                Err(ModelError::Cancelled) => return true,
+                Err(ModelError::Offline) => {
+                    self.set_download_status(DownloadStatus::Offline);
+                    let (state, _) = self
+                        .changed
+                        .wait_timeout_while(self.lock(), RETRY_INTERVAL, |state| {
+                            state.queue.is_empty()
+                        })
+                        .unwrap_or_else(PoisonError::into_inner);
+                    if !state.queue.is_empty() {
+                        return true;
+                    }
+                }
+                Err(error) => {
+                    self.set_model_download(|_| None);
+                    self.observer.notice(&error.to_string());
+                    return false;
+                }
+            }
+        }
+    }
+
+    /// Blocks while there is a recording in progress. Returns false if there is something to
+    /// transcribe.
+    fn may_download(&self) -> bool {
+        loop {
+            if !self.lock().queue.is_empty() {
+                return false;
+            }
+            if !(self.is_recording)() {
+                return true;
+            }
+            self.set_download_status(DownloadStatus::Paused);
+            let state = self.lock();
+            if state.queue.is_empty() {
+                drop(
+                    self.changed
+                        .wait_timeout(state, PAUSE_INTERVAL)
+                        .unwrap_or_else(PoisonError::into_inner),
+                );
+            }
+        }
+    }
+
+    fn download_advanced(&self, progress: f64) {
+        self.set_model_download(|current| match current {
+            // Trying again from the same point does not mean that the network is back.
+            Some(download)
+                if download.status == DownloadStatus::Offline && progress <= download.progress =>
+            {
+                current
+            }
+            _ => Some(ModelDownload {
+                status: DownloadStatus::Downloading,
+                progress,
+            }),
+        });
+    }
+
+    fn set_download_status(&self, status: DownloadStatus) {
+        self.set_model_download(|current| {
+            let progress = current.map_or(0.0, |download| download.progress);
+            Some(ModelDownload { status, progress })
+        });
+    }
+
+    /// Only tells the interface when something changed.
+    fn set_model_download(&self, next: impl Fn(Option<ModelDownload>) -> Option<ModelDownload>) {
+        let mut state = self.lock();
+        let download = next(state.model_download);
+        if download == state.model_download {
+            return;
+        }
+        state.model_download = download;
+        drop(state);
+        self.observer.model_changed(download.as_ref());
     }
 
     /// Waits for a recording and makes it the active one.
@@ -362,8 +496,13 @@ impl Shared {
             Some(prepared) => prepared,
             None => {
                 self.enter(Phase::Transcribing, 0.0);
-                let progress = |progress| self.enter(Phase::Downloading, progress);
-                (self.prepare)(&progress, &|| self.wait_turn())?
+                let progress = |progress| {
+                    self.enter(Phase::Downloading, progress);
+                    self.download_advanced(progress);
+                };
+                let prepared = (self.prepare)(&progress, &|| self.wait_turn())?;
+                self.set_model_download(|_| None);
+                prepared
             }
         };
         self.enter(Phase::Transcribing, 0.0);
@@ -380,6 +519,9 @@ impl Shared {
                 return true;
             }
             self.enter(Phase::Waiting, 0.0);
+            if self.lock().model_download.is_some() {
+                self.set_download_status(DownloadStatus::Paused);
+            }
             let state = self.lock();
             if !state.is_cancelled {
                 drop(
@@ -457,12 +599,17 @@ mod tests {
     struct Log {
         phases: Mutex<Vec<Option<Phase>>>,
         notices: Mutex<Vec<String>>,
+        downloads: Mutex<Vec<Option<ModelDownload>>>,
     }
 
     impl TranscriptionObserver for Log {
         fn state_changed(&self, active: Option<&Active>) {
             let phase = active.map(|active| active.phase);
             self.phases.lock().unwrap().push(phase);
+        }
+
+        fn model_changed(&self, download: Option<&ModelDownload>) {
+            self.downloads.lock().unwrap().push(download.copied());
         }
 
         fn library_changed(&self) {}
@@ -500,6 +647,16 @@ mod tests {
     }
 
     fn setup(behavior: impl Fn() -> io::Result<&'static str> + Send + Sync + 'static) -> Setup {
+        setup_with_download(|_, _| Ok(()), behavior)
+    }
+
+    fn setup_with_download(
+        download: impl Fn(&dyn Fn(f64), &dyn Fn() -> bool) -> Result<(), ModelError>
+            + Send
+            + Sync
+            + 'static,
+        behavior: impl Fn() -> io::Result<&'static str> + Send + Sync + 'static,
+    ) -> Setup {
         let temp = tempfile::tempdir().unwrap();
         let library = Library::new(temp.path().join("recordings"));
         let log = Arc::new(Log::default());
@@ -512,6 +669,7 @@ mod tests {
             transcriber: Transcriber::new(
                 library.clone(),
                 log.clone(),
+                Box::new(download),
                 Box::new(move |progress, _| {
                     progress(1.0);
                     Ok(Box::new(FakeEngine(behavior.clone())))
@@ -584,6 +742,14 @@ mod tests {
 
         fn notices(&self) -> Vec<String> {
             self.log.notices.lock().unwrap().clone()
+        }
+
+        fn downloads(&self) -> Vec<Option<(DownloadStatus, f64)>> {
+            let downloads = self.log.downloads.lock().unwrap();
+            downloads
+                .iter()
+                .map(|download| download.map(|download| (download.status, download.progress)))
+                .collect()
         }
     }
 
@@ -819,5 +985,125 @@ mod tests {
         assert_eq!(attempts(), 0);
         assert_eq!(setup.transcription(&id), TranscriptionState::Pending);
         setup.wait_idle();
+    }
+
+    use DownloadStatus::{Downloading, Offline, Paused};
+
+    #[test]
+    fn downloads_the_model_without_being_asked() {
+        let setup = setup_with_download(
+            |progress, _| {
+                progress(0.5);
+                progress(1.0);
+                Ok(())
+            },
+            || Ok("Oi."),
+        );
+
+        wait_until(|| setup.downloads().last() == Some(&None));
+
+        let expected = [Some((Downloading, 0.5)), Some((Downloading, 1.0)), None];
+        assert_eq!(setup.downloads(), expected);
+        assert_eq!(setup.transcriber.model_download(), None);
+        assert!(setup.notices().is_empty());
+    }
+
+    #[test]
+    fn retries_the_download_without_notices() {
+        let calls = AtomicUsize::new(0);
+        let setup = setup_with_download(
+            move |progress, _| {
+                progress(0.5);
+                if calls.fetch_add(1, Ordering::SeqCst) < 2 {
+                    return Err(ModelError::Offline);
+                }
+                progress(1.0);
+                Ok(())
+            },
+            || Ok("Oi."),
+        );
+
+        wait_until(|| setup.downloads().last() == Some(&None));
+
+        // Trying again is not progress, so it does not blink.
+        let expected = [
+            Some((Downloading, 0.5)),
+            Some((Offline, 0.5)),
+            Some((Downloading, 1.0)),
+            None,
+        ];
+        assert_eq!(setup.downloads(), expected);
+        assert!(setup.notices().is_empty());
+    }
+
+    #[test]
+    fn does_not_insist_without_space() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let setup = setup_with_download(
+            move |_, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Err(ModelError::NoSpace)
+            },
+            || Ok("Oi."),
+        );
+
+        // The transcription tries by itself, and goes on if there is space by then.
+        let id = setup.ready();
+        wait_until(|| setup.notices().len() == 1);
+        setup.transcriber.request(&id).unwrap();
+        setup.wait_idle();
+        std::thread::sleep(RETRY_INTERVAL * 3);
+
+        assert_eq!(setup.transcription(&id), TranscriptionState::Done);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(setup.notices().len(), 1);
+        assert_eq!(setup.transcriber.model_download(), None);
+    }
+
+    /// A download that only ends when interrupted.
+    fn endless(progress: &dyn Fn(f64), keep_going: &dyn Fn() -> bool) -> Result<(), ModelError> {
+        while keep_going() {
+            progress(0.5);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Err(ModelError::Cancelled)
+    }
+
+    #[test]
+    fn transcription_takes_over_the_download() {
+        let setup = setup_with_download(endless, || Ok("Oi."));
+        let id = setup.ready();
+        wait_until(|| setup.transcriber.model_download().is_some());
+
+        setup.transcriber.request(&id).unwrap();
+        wait_until(|| setup.transcription(&id) == TranscriptionState::Done);
+
+        assert!(setup.downloads().contains(&Some((Downloading, 1.0))));
+        assert!(setup.notices().is_empty());
+    }
+
+    #[test]
+    fn request_does_not_wait_for_the_next_try() {
+        let setup = setup_with_download(|_, _| Err(ModelError::Offline), || Ok("Oi."));
+        let id = setup.ready();
+        wait_until(|| setup.downloads().last() == Some(&Some((Offline, 0.0))));
+
+        setup.transcriber.request(&id).unwrap();
+
+        wait_until(|| setup.transcription(&id) == TranscriptionState::Done);
+    }
+
+    #[test]
+    fn download_pauses_while_recording() {
+        let setup = setup_with_download(endless, || Ok("Oi."));
+        let status = || setup.transcriber.model_download().map(|model| model.status);
+        wait_until(|| status() == Some(Downloading));
+
+        setup.is_recording.store(true, Ordering::SeqCst);
+        wait_until(|| status() == Some(Paused));
+
+        setup.is_recording.store(false, Ordering::SeqCst);
+        wait_until(|| status() == Some(Downloading));
     }
 }

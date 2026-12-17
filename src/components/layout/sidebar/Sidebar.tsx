@@ -5,6 +5,7 @@ import { describeReadiness } from "@/lib/describe-readiness";
 import { recordingTone, type Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
+import { ModelDownloadIndicator } from "./ModelDownloadIndicator";
 import { RecordingStatus } from "./RecordingStatus";
 import { SidebarDevice } from "./SidebarDevice";
 import { SidebarItem } from "./SidebarItem";
@@ -118,6 +119,7 @@ export function Sidebar({
         )}
       </div>
 
+      <ModelDownloadIndicator isExpanded={isExpanded} />
       <StorageIndicator isExpanded={isExpanded} />
     </aside>
   );

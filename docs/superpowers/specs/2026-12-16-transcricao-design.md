@@ -68,7 +68,7 @@ Fica ao lado de "Abrir pasta", em verde:
 
 ### Configurações
 
-Novo grupo "Transcrição": "Manual" ou "Automática". O padrão é "Manual", para não baixar nem processar nada sem a pessoa pedir. **(proposta)**
+Novo grupo "Transcrição": "Manual" ou "Automática". O padrão é "Manual", para não processar nada sem a pessoa pedir. **(proposta)**
 
 No modo automático, a transcrição começa quando o áudio termina de ser processado: depois da conversão, em FLAC, ou depois de salvar, em WAV. Gravações antigas continuam manuais. **(proposta)**
 
@@ -103,10 +103,13 @@ Uma frase do microfone é descartada quando coincide no tempo com uma da faixa d
 ## Modelo
 
 - O programa que executa o modelo vai dentro do executável, que cresce cerca de 27 MB.
-- O modelo, de cerca de 670 MB, é baixado uma única vez, na primeira transcrição, porque ainda não há wizard. **(proposta)**
+- O modelo, de cerca de 670 MB, é baixado uma única vez, assim que o app é aberto pela primeira vez, mesmo no modo manual, porque ainda não há wizard. Decisão do usuário, que substitui o download na primeira transcrição.
+- O progresso aparece na barra lateral, acima de "Armazenamento", que não muda, e no botão de uma gravação que espere por ele. Dá para gravar enquanto isso: o download pausa durante a gravação, para não disputar a internet com a reunião.
+- Sem internet, o download na abertura tenta de novo a cada 30 segundos, sem avisos. Sem espaço em disco, avisa uma vez e só tenta de novo na próxima abertura ou transcrição.
+- Se alguém pedir uma transcrição antes do fim, ela continua o mesmo download.
 - O download é uma função independente da tela e da transcrição. O futuro wizard poderá chamá-la ou já entregar os arquivos na mesma pasta.
 - Antes de baixar, o app confere o espaço livre. Um download interrompido continua de onde parou. Cada arquivo só recebe o nome final depois de conferido por SHA-256, com versão fixa na origem. **(proposta)**
-- Sem internet, o app avisa e mantém o botão "Transcrever".
+- Sem internet durante uma transcrição, o app avisa e mantém o botão "Transcrever".
 - A licença do modelo é CC-BY-4.0 e exige atribuição à NVIDIA, que fica junto da opção em Configurações.
 
 ## Construção (proposta)

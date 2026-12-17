@@ -64,6 +64,7 @@ pub fn run() {
             commands::transcribe_recording,
             commands::get_transcript,
             commands::get_transcription_state,
+            commands::get_model_download,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

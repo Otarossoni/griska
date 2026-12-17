@@ -94,7 +94,8 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
         selected={settings?.transcription}
         onSelect={(transcription) => save({ transcription })}
       >
-        Na primeira vez, baixa um modelo de cerca de 670 MB. O áudio não sai deste computador.
+        Usa um modelo de cerca de 670 MB, baixado na primeira vez que o app é aberto. O áudio não
+        sai deste computador.
         Modelo Parakeet TDT 0.6B v3, da NVIDIA (CC-BY-4.0).
       </OptionGroup>
     </div>

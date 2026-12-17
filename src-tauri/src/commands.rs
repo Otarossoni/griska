@@ -24,7 +24,7 @@ use crate::{
         engine::{Engine, Parakeet},
         model::{self, ModelError},
         transcript::{group, Line},
-        Active, Transcriber, TranscriptionObserver,
+        Active, ModelDownload, Transcriber, TranscriptionObserver,
     },
 };
 
@@ -45,11 +45,12 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let model_dir = storage_dir(app)?.join("models").join(model::NAME);
-    let repaired_dir = model_dir.clone();
+    let (downloaded_dir, repaired_dir) = (model_dir.clone(), model_dir.clone());
     let recording_app = app.clone();
     let transcriber = Arc::new(Transcriber::new(
         library.clone(),
         Arc::new(TranscriptionEvents(app.clone())),
+        Box::new(move |progress, keep_going| download_model(&downloaded_dir, progress, keep_going)),
         Box::new(move |progress, keep_going| prepare_model(&model_dir, progress, keep_going)),
         Box::new(move || {
             if let Err(error) = model::remove_damaged(&repaired_dir, &model::FILES) {
@@ -179,11 +180,11 @@ impl AutomaticTranscription {
     }
 }
 
-fn prepare_model(
+fn download_model(
     dir: &Path,
     progress: &dyn Fn(f64),
     keep_going: &dyn Fn() -> bool,
-) -> Result<Box<dyn Engine>, ModelError> {
+) -> Result<(), ModelError> {
     model::ensure(
         dir,
         &model::FILES,
@@ -191,7 +192,15 @@ fn prepare_model(
         &available_bytes,
         progress,
         keep_going,
-    )?;
+    )
+}
+
+fn prepare_model(
+    dir: &Path,
+    progress: &dyn Fn(f64),
+    keep_going: &dyn Fn() -> bool,
+) -> Result<Box<dyn Engine>, ModelError> {
+    download_model(dir, progress, keep_going)?;
     match Parakeet::load(dir) {
         Ok(engine) => Ok(Box::new(engine)),
         Err(error) => {
@@ -211,6 +220,10 @@ struct TranscriptionEvents(AppHandle);
 impl TranscriptionObserver for TranscriptionEvents {
     fn state_changed(&self, active: Option<&Active>) {
         emit(&self.0, "transcription-state", active);
+    }
+
+    fn model_changed(&self, download: Option<&ModelDownload>) {
+        emit(&self.0, "model-download", download);
     }
 
     fn library_changed(&self) {
@@ -490,4 +503,9 @@ pub fn get_transcript(
 #[tauri::command]
 pub fn get_transcription_state(state: State<'_, AppState>) -> Option<Active> {
     state.transcriber.active()
+}
+
+#[tauri::command]
+pub fn get_model_download(state: State<'_, AppState>) -> Option<ModelDownload> {
+    state.transcriber.model_download()
 }
