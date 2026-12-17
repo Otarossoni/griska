@@ -29,6 +29,11 @@ export function App() {
   };
   useTauriEvent("new-recording-requested", recorder.start);
   const dictation = useDictation(audioSources.microphone, setNotice);
+  /** A dictation started from the tray is followed on its screen. */
+  useTauriEvent("new-dictation-requested", () => {
+    navigate("dictation");
+    dictation.start();
+  });
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";
   const [openId, setOpenId] = useState<string>();

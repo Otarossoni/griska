@@ -6,6 +6,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 
 - [x] Continuar na bandeja do sistema ao fechar a janela
 - [x] Iniciar e parar a gravação pelo menu da bandeja
+- [x] Iniciar e finalizar o ditado pelo menu da bandeja
 - [ ] **Mostrar no ícone da bandeja que há uma gravação**
   - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
   - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.

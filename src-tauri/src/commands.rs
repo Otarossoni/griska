@@ -200,6 +200,16 @@ pub fn request_recording(app: &AppHandle) {
     emit(app, "new-recording-requested", ());
 }
 
+/// The interface starts it, because it knows the chosen microphone and owns the text.
+pub fn request_dictation(app: &AppHandle) {
+    emit(app, "new-dictation-requested", ());
+}
+
+/// The text is copied by the interface when the last words arrive.
+pub fn finish_dictation_from(app: &AppHandle) {
+    app.state::<AppState>().dictation.finish();
+}
+
 /// Does not wait for the files, which may take a while.
 pub fn stop_recording_in_background(app: &AppHandle) {
     let app = app.clone();

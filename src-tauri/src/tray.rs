@@ -10,15 +10,20 @@ use crate::commands;
 
 const TRAY_ID: &str = "griska";
 const RECORD_ID: &str = "record";
+const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
 const QUIT_ID: &str = "quit";
 
 /// Starts a recording or, during one, stops it.
 struct RecordItem(MenuItem<Wry>);
 
+/// Starts a dictation or, during one, finishes it.
+struct DictateItem(MenuItem<Wry>);
+
 /// Fails on a desktop that has no place for the icon.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let record = MenuItem::with_id(app, RECORD_ID, "Nova gravação", true, None::<&str>)?;
+    let dictate = MenuItem::with_id(app, DICTATE_ID, "Novo ditado", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let open = MenuItem::with_id(app, OPEN_ID, "Abrir o Griska", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT_ID, "Sair", true, None::<&str>)?;
@@ -28,11 +33,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .title("Griska")
         .menu(&Menu::with_items(
             app,
-            &[&record, &separator, &open, &quit],
+            &[&record, &dictate, &separator, &open, &quit],
         )?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             RECORD_ID => start_or_stop(app),
+            DICTATE_ID => start_or_finish_dictation(app),
             OPEN_ID => show_window(app),
             QUIT_ID => quit_app(app),
             _ => {}
@@ -53,6 +59,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
     app.manage(RecordItem(record));
+    app.manage(DictateItem(dictate));
     Ok(())
 }
 
@@ -62,17 +69,28 @@ pub fn refresh(app: &AppHandle) {
     let current = app.clone();
     // Without waiting: the caller may hold something that the main thread is waiting for.
     let _ = app.run_on_main_thread(move || {
-        let Some(item) = current.try_state::<RecordItem>() else {
+        let (Some(record), Some(dictate)) = (
+            current.try_state::<RecordItem>(),
+            current.try_state::<DictateItem>(),
+        ) else {
             return;
         };
         let is_recording = commands::is_recording(&current);
-        let _ = item.0.set_text(if is_recording {
+        let is_dictating = commands::is_dictating(&current);
+        let _ = record.0.set_text(if is_recording {
             "Parar gravação"
         } else {
             "Nova gravação"
         });
         // Recording would end the dictation.
-        let _ = item.0.set_enabled(!commands::is_dictating(&current));
+        let _ = record.0.set_enabled(!is_dictating);
+        let _ = dictate.0.set_text(if is_dictating {
+            "Finalizar ditado"
+        } else {
+            "Novo ditado"
+        });
+        // The microphone is in use by the recording.
+        let _ = dictate.0.set_enabled(!is_recording);
     });
 }
 
@@ -82,6 +100,15 @@ fn start_or_stop(app: &AppHandle) {
     } else {
         show_window(app);
         commands::request_recording(app);
+    }
+}
+
+fn start_or_finish_dictation(app: &AppHandle) {
+    if commands::is_dictating(app) {
+        commands::finish_dictation_from(app);
+    } else {
+        show_window(app);
+        commands::request_dictation(app);
     }
 }
 
