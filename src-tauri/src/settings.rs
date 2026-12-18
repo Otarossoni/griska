@@ -37,9 +37,13 @@ pub enum CloseAction {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
+    /// Darker than `Dark`.
+    Obsidian,
     Dark,
+    /// A little lighter than `Dark`.
+    Graphite,
     Light,
-    /// Follows the operating system.
+    /// Follows the operating system, between `Dark` and `Light`.
     #[default]
     System,
 }
@@ -108,7 +112,7 @@ mod tests {
             transcription: TranscriptionMode::Automatic,
             tray: false,
             on_close: CloseAction::Ask,
-            theme: Theme::System,
+            theme: Theme::Obsidian,
             language: Some(Language::En),
         };
 

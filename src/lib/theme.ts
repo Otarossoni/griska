@@ -2,9 +2,11 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /** Mirrors `Theme` in src-tauri/src/settings.rs. */
-export type Theme = "dark" | "light" | "system";
+export type Theme = Appearance | "system";
 
-type Appearance = "dark" | "light";
+const appearances = ["obsidian", "dark", "graphite", "light"] as const;
+
+type Appearance = (typeof appearances)[number];
 
 /**
  * A copy of the saved theme, read before the first render. The settings come from Rust a moment
@@ -17,10 +19,13 @@ let stopFollowingSystem: (() => void) | undefined;
 
 export function storedTheme(): Theme {
   const theme = localStorage.getItem(STORAGE_KEY);
-  return theme === "dark" || theme === "light" ? theme : "system";
+  return appearances.find((appearance) => appearance === theme) ?? "system";
 }
 
-/** Paints the app in `theme`. With "system", it follows the operating system as it changes. */
+/**
+ * Paints the app in `theme`. With "system", it follows the operating system as it changes,
+ * between dark and light only.
+ */
 export function applyTheme(theme: Theme): void {
   if (theme === current) return;
   current = theme;
@@ -35,11 +40,11 @@ function paint(appearance: Appearance): void {
   const root = document.documentElement;
   root.dataset.theme = appearance;
   // Native parts, such as scrollbars and text fields, follow too.
-  root.style.colorScheme = appearance;
+  root.style.colorScheme = appearance === "light" ? "light" : "dark";
 }
 
 /** Calls `onChange` now and at each change. Returns how to stop. */
-function followSystem(onChange: (appearance: Appearance) => void): () => void {
+function followSystem(onChange: (appearance: "dark" | "light") => void): () => void {
   const media = window.matchMedia("(prefers-color-scheme: light)");
   const fromMedia = () => onChange(media.matches ? "light" : "dark");
   if (!isTauri()) {

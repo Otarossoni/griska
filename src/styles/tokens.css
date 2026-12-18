@@ -1,7 +1,7 @@
 /*
  * Griska design tokens. Single source for colors, type, radii and atmosphere.
  * Every token below becomes a Tailwind utility (e.g. `bg-surface`, `text-muted`).
- * The values are the dark theme; `[data-theme="light"]`, at the end, replaces the colors.
+ * The values are the dark theme; the `[data-theme]` blocks, at the end, replace the colors.
  */
 @theme {
   /* Surfaces */
@@ -148,6 +148,82 @@
 [data-tone="teal"] {
   --tone-base: #0c3530;
   --tone-highlight: #4fd8bd;
+}
+
+/* Obsidian theme: darker than dark, in neutral grays. What is not here stays as in dark. */
+[data-theme="obsidian"] {
+  --color-background: #08080a;
+  --color-surface: #111113;
+  --color-surface-translucent: rgb(17 17 19 / 0.75);
+  --color-menu: #131315;
+  --color-surface-hover: #19191c;
+  --color-surface-active: #1d1d21;
+
+  --color-window-edge: rgb(237 237 239 / 0.05);
+  --color-line-subtle: #1a1a1d;
+  --color-line: #202023;
+  --color-line-strong: #252528;
+  --color-line-control: #313135;
+  --color-line-control-hover: #424247;
+
+  --color-foreground: #ededef;
+  --color-soft: #d4d4d8;
+  --color-nav: #b4b4ba;
+  --color-window-control: #9d9da4;
+  --color-muted: #919198;
+  --color-subtle: #808087;
+  --color-faint: #6a6a71;
+
+  --color-meter-off: #2d2d31;
+  --color-scrollbar: #232326;
+  --color-cover-end: #09090b;
+
+  --text-shadow-hero: 3px 3px 0 #12463a, 6px 6px 0 #071a15;
+
+  --background-image-window:
+    radial-gradient(1100px 700px at 100% 105%, rgb(22 70 60 / 0.28), transparent 70%),
+    radial-gradient(700px 400px at 55% -20%, rgb(22 62 54 / 0.12), transparent 70%);
+  --background-image-hero: linear-gradient(100deg, #0a0a0c 0%, #0c1110 40%, #0d2520 75%, #133b31 100%);
+  --background-image-empty-library: linear-gradient(180deg, rgb(18 56 47 / 0.35), rgb(17 17 19 / 0.6));
+  --background-image-cover-caption: linear-gradient(180deg, transparent, rgb(5 5 6 / 0.92) 60%);
+}
+
+/* Graphite theme: a little lighter than dark. What is not here stays as in dark. */
+[data-theme="graphite"] {
+  --color-background: #1c1d20;
+  --color-surface: #25262a;
+  --color-surface-translucent: rgb(37 38 42 / 0.75);
+  --color-menu: #2a2b2f;
+  --color-surface-hover: #2e2f34;
+  --color-surface-active: #313237;
+
+  --color-window-edge: rgb(240 240 242 / 0.05);
+  --color-line-subtle: #2c2d31;
+  --color-line: #303135;
+  --color-line-strong: #36373c;
+  --color-line-control: #414248;
+  --color-line-control-hover: #4e4f56;
+
+  --color-foreground: #f0f0f2;
+  --color-soft: #d8d8dc;
+  --color-nav: #bbbbc1;
+  --color-window-control: #a6a6ad;
+  --color-muted: #9c9ca3;
+  --color-subtle: #8c8c94;
+  --color-faint: #7a7a82;
+
+  --color-meter-off: #3e3f45;
+  --color-scrollbar: #3a3b41;
+  --color-cover-end: #1e1f22;
+
+  --text-shadow-hero: 3px 3px 0 #1e5b48, 6px 6px 0 #13302a;
+
+  --background-image-window:
+    radial-gradient(1100px 700px at 100% 105%, rgb(40 100 86 / 0.28), transparent 70%),
+    radial-gradient(700px 400px at 55% -20%, rgb(40 90 80 / 0.12), transparent 70%);
+  --background-image-hero: linear-gradient(100deg, #202124 0%, #22272a 40%, #1f3a33 75%, #2a5a4c 100%);
+  --background-image-empty-library: linear-gradient(180deg, rgb(18 56 47 / 0.35), rgb(37 38 42 / 0.6));
+  --background-image-cover-caption: linear-gradient(180deg, transparent, rgb(22 23 25 / 0.92) 60%);
 }
 
 /* Light theme. Same names, so the utilities follow without changes. */

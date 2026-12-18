@@ -26,6 +26,8 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
     { value: "system", label: texts.themes.system },
     { value: "dark", label: texts.themes.dark },
     { value: "light", label: texts.themes.light },
+    { value: "obsidian", label: texts.themes.obsidian },
+    { value: "graphite", label: texts.themes.graphite },
   ];
   const closeActions: SelectOption<CloseAction>[] = [
     { value: "tray", label: texts.closeActions.tray, disabled: !hasTray },
