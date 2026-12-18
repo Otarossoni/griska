@@ -17,6 +17,8 @@ env:
   CARGO_INCREMENTAL: 0
   # Debug info makes the build slower and the cache larger, and nobody debugs here.
   CARGO_PROFILE_DEV_DEBUG: 0
+  # Without it, the audio tests are so slow on Windows that they time out.
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1
 
 jobs:
   interface:
@@ -54,8 +56,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential file libasound2-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev \
-            patchelf pkg-config rpm xdg-utils
+            build-essential file libasound2-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
+            libwebkit2gtk-4.1-dev patchelf pkg-config rpm xdg-utils
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -65,6 +67,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       - run: pnpm install --frozen-lockfile
       - name: Test the backend
         working-directory: src-tauri
@@ -89,6 +92,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       # Some tests take permissions away from a file, which does not stop root.
       - name: Leave root
         run: |
