@@ -17,7 +17,7 @@ let stopFollowingSystem: (() => void) | undefined;
 
 export function storedTheme(): Theme {
   const theme = localStorage.getItem(STORAGE_KEY);
-  return theme === "light" || theme === "system" ? theme : "dark";
+  return theme === "dark" || theme === "light" ? theme : "system";
 }
 
 /** Paints the app in `theme`. With "system", it follows the operating system as it changes. */

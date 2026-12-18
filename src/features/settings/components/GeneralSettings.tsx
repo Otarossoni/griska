@@ -23,9 +23,9 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
     ...languages.map((language) => ({ value: language, label: languageNames[language] })),
   ];
   const themes: SelectOption<Theme>[] = [
+    { value: "system", label: texts.themes.system },
     { value: "dark", label: texts.themes.dark },
     { value: "light", label: texts.themes.light },
-    { value: "system", label: texts.themes.system },
   ];
   const closeActions: SelectOption<CloseAction>[] = [
     { value: "tray", label: texts.closeActions.tray, disabled: !hasTray },

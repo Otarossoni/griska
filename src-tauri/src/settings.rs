@@ -37,10 +37,10 @@ pub enum CloseAction {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
-    #[default]
     Dark,
     Light,
     /// Follows the operating system.
+    #[default]
     System,
 }
 
@@ -140,7 +140,7 @@ mod tests {
 
         assert!(settings.tray);
         assert_eq!(settings.on_close, CloseAction::Tray);
-        assert_eq!(settings.theme, Theme::Dark);
+        assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, None);
     }
 }
