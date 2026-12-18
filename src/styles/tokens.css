@@ -108,10 +108,19 @@
 
   /* Motion */
   --animate-record: record 1.6s ease-in-out infinite;
+  --animate-screen: screen 0.2s ease-out;
 
   @keyframes record {
     50% {
       opacity: 0.35;
+    }
+  }
+
+  /* A screen coming in. */
+  @keyframes screen {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
     }
   }
 }

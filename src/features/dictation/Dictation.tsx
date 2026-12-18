@@ -74,7 +74,8 @@ export function Dictation({ dictation, microphone, isRecording }: DictationProps
   return (
     <div className="@container h-full">
       <div className="mx-auto flex h-full min-h-110 max-w-content gap-3 px-5.5 pt-5 pb-7">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {/* The columns come in, not the screen: as tall as the window, it would flash a scrollbar. */}
+        <div className="flex min-w-0 flex-1 animate-screen flex-col gap-3">
           <DictationPanel dictation={dictation} microphone={microphone} isRecording={isRecording} />
           <DictationEditor
             dictation={dictation}
@@ -84,7 +85,7 @@ export function Dictation({ dictation, microphone, isRecording }: DictationProps
         </div>
         <aside
           aria-label={t.dictation.history.label}
-          className="hidden w-72 shrink-0 flex-col rounded-xl border border-line-strong bg-surface-translucent @min-[960px]:flex"
+          className="hidden w-72 shrink-0 animate-screen flex-col rounded-xl border border-line-strong bg-surface-translucent @min-[960px]:flex"
         >
           <DictationHistory dictation={dictation} onEdit={focusText} />
         </aside>

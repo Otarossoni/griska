@@ -105,7 +105,7 @@ export function Recordings({ library, recorder, isLoading, onOpen, onError }: Re
   if (isLoading) return null;
 
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-4 px-5.5 pt-5 pb-7">
+    <div className="mx-auto flex max-w-content animate-screen flex-col gap-4 px-5.5 pt-5 pb-7">
       {totalCount === 0 ? (
         <EmptyLibrary recorder={recorder} />
       ) : (

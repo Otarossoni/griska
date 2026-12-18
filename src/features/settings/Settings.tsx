@@ -26,7 +26,7 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
   const { title, description } = t.settings.categories[category];
 
   return (
-    <div className="flex max-w-275 items-start gap-7 px-5.5 pt-5 pb-7">
+    <div className="flex max-w-275 animate-screen items-start gap-7 px-5.5 pt-5 pb-7">
       <nav aria-label={t.settings.categoriesLabel} className="flex w-45 shrink-0 flex-col gap-0.5">
         {categories.map((key) => {
           const isCurrent = key === category;

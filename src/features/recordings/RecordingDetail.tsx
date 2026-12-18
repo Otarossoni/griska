@@ -89,7 +89,7 @@ export function RecordingDetail({
   ];
 
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-3.5 px-5.5 pt-5 pb-7">
+    <div className="mx-auto flex max-w-content animate-screen flex-col gap-3.5 px-5.5 pt-5 pb-7">
       <section className="flex flex-wrap items-end gap-5">
         <div
           data-tone={recordingTone(id)}
