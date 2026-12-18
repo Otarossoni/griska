@@ -7,6 +7,7 @@ import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
 import { Settings } from "@/features/settings/Settings";
 import { useI18n } from "@/i18n/i18n";
+import { useClock } from "@/lib/clock";
 import type { Screen } from "@/lib/screens";
 import { useAudioSources } from "@/lib/use-audio-sources";
 import { useDictation } from "@/lib/use-dictation";
@@ -15,8 +16,9 @@ import { useRecordings } from "@/lib/use-recordings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 export function App() {
-  // Everything renders again in another language, including the texts made outside components.
+  // Everything renders again in another language or clock, including the texts made outside components.
   const { language } = useI18n();
+  useClock();
   const [screen, setScreen] = useState<Screen>("home");
   const audioSources = useAudioSources();
   const [notice, setNotice] = useState<string>();

@@ -9,10 +9,11 @@ mod fr;
 mod it;
 mod pt_br;
 mod ru;
+mod system_clock;
 
 use std::{
     fmt::Display,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use serde::{Deserialize, Serialize};
@@ -89,6 +90,30 @@ impl Language {
     }
 }
 
+/// How the time is written. Mirrors `Clock` in src/lib/clock.ts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Clock {
+    /// Follows the operating system.
+    #[default]
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "12h")]
+    TwelveHour,
+    #[serde(rename = "24h")]
+    TwentyFourHour,
+}
+
+impl Clock {
+    /// The chosen clock, or the one of the system. A system that does not say leaves the usual one
+    /// in the language of the interface.
+    pub fn resolve(self, language: Language) -> Self {
+        match self {
+            Self::System => system_clock::read().unwrap_or(language.catalog().usual_clock),
+            chosen => chosen,
+        }
+    }
+}
+
 /// The country of the system, as in `BR`. `LC_TIME` comes first, as the one of dates on Linux.
 /// `None` when no tag has it.
 pub fn system_region() -> Option<String> {
@@ -122,6 +147,23 @@ pub fn current() -> Language {
 pub fn set_current(language: Language) {
     let index = Language::ALL.iter().position(|&other| other == language);
     CURRENT.store(index.unwrap_or(0), Ordering::Relaxed);
+}
+
+/// Whether the current times have AM and PM.
+static TWELVE_HOUR_CLOCK: AtomicBool = AtomicBool::new(false);
+
+/// The clock in use, already resolved: never `Clock::System`.
+pub fn clock() -> Clock {
+    if TWELVE_HOUR_CLOCK.load(Ordering::Relaxed) {
+        Clock::TwelveHour
+    } else {
+        Clock::TwentyFourHour
+    }
+}
+
+/// Takes a resolved clock.
+pub fn set_clock(clock: Clock) {
+    TWELVE_HOUR_CLOCK.store(clock == Clock::TwelveHour, Ordering::Relaxed);
 }
 
 /// The texts in the current language.
@@ -165,8 +207,8 @@ pub struct Catalog {
     /// Title of a new recording. `{day}`, `{month}` and `{time}`.
     pub default_title: &'static str,
     pub months: [&'static str; 12],
-    /// Whether the time has AM and PM, as in `2:30 PM`.
-    pub twelve_hour_clock: bool,
+    /// For a system that does not say how it writes the time.
+    pub usual_clock: Clock,
 
     // Commands.
     /// `{error}`.
@@ -256,19 +298,19 @@ impl Catalog {
             self.system_audio_not_recorded,
         ]
     }
+}
 
-    /// `14:30`, or `2:30 PM` in a language with a 12-hour clock.
-    pub fn time(&self, hour: u32, minute: u32) -> String {
-        if !self.twelve_hour_clock {
-            return format!("{hour:02}:{minute:02}");
-        }
-        let period = if hour < 12 { "AM" } else { "PM" };
-        let hour = match hour % 12 {
-            0 => 12,
-            other => other,
-        };
-        format!("{hour}:{minute:02} {period}")
+/// `14:30`, or `2:30 PM` with a 12-hour clock. The interface writes it the same way.
+pub fn format_time(clock: Clock, hour: u32, minute: u32) -> String {
+    if clock != Clock::TwelveHour {
+        return format!("{hour:02}:{minute:02}");
     }
+    let period = if hour < 12 { "AM" } else { "PM" };
+    let hour = match hour % 12 {
+        0 => 12,
+        other => other,
+    };
+    format!("{hour}:{minute:02} {period}")
 }
 
 #[cfg(test)]
@@ -315,11 +357,20 @@ mod tests {
 
     #[test]
     fn formats_both_clocks() {
-        assert_eq!(pt_br::CATALOG.time(14, 5), "14:05");
-        assert_eq!(en::CATALOG.time(14, 5), "2:05 PM");
-        assert_eq!(en::CATALOG.time(0, 30), "12:30 AM");
-        assert_eq!(en::CATALOG.time(12, 0), "12:00 PM");
-        assert_eq!(de::CATALOG.time(9, 5), "09:05");
+        assert_eq!(format_time(Clock::TwentyFourHour, 14, 5), "14:05");
+        assert_eq!(format_time(Clock::TwentyFourHour, 0, 30), "00:30");
+        assert_eq!(format_time(Clock::TwelveHour, 14, 5), "2:05 PM");
+        assert_eq!(format_time(Clock::TwelveHour, 0, 30), "12:30 AM");
+        assert_eq!(format_time(Clock::TwelveHour, 12, 0), "12:00 PM");
+    }
+
+    #[test]
+    fn a_chosen_clock_wins_over_the_system() {
+        for clock in [Clock::TwelveHour, Clock::TwentyFourHour] {
+            assert_eq!(clock.resolve(Language::En), clock);
+            assert_eq!(clock.resolve(Language::PtBr), clock);
+        }
+        assert_ne!(Clock::System.resolve(Language::En), Clock::System);
     }
 
     #[test]

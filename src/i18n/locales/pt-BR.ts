@@ -1,8 +1,6 @@
 /** Texts in Portuguese. The other catalogs must have the same keys, as `Messages` requires. */
 export const ptBR = {
   formats: {
-    /** How the hour is written, as in `09:05`. */
-    hour: "2-digit" as "2-digit" | "numeric",
     /** Order of a typed date, as in `09/12/2026`. */
     dateOrder: "dmy" as "dmy" | "mdy",
     /** Between the fields of a typed date. Any of them is read, this one is written. */
@@ -331,8 +329,11 @@ export const ptBR = {
       about: { title: "Sobre", description: "Versão, licenças e atualizações." },
     },
     language: "Idioma",
-    languageHelp: "Dos textos do aplicativo. A transcrição reconhece sozinha a língua falada.",
+    languageHelp: "Escolha o idioma que o Griska deve exibir.",
     followSystem: "Seguir o sistema",
+    clock: "Formato de hora",
+    clockHelp: "Dos horários na tela e no título das novas gravações.",
+    clocks: { system: "Seguir o sistema", "12h": "12 horas", "24h": "24 horas" },
     theme: "Tema",
     themeHelp: "Cores do aplicativo. “Seguir o sistema” alterna entre escuro e claro.",
     themes: {

@@ -13,7 +13,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
-use crate::i18n::{self, fill, tr, Language};
+use crate::i18n::{self, fill, tr, Clock, Language};
 use crate::{
     convert::convert_or_warn,
     dictation::{
@@ -59,7 +59,7 @@ pub struct AppState {
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
-    i18n::set_current(Language::resolve(settings::load(&settings_path).language));
+    apply_texts(&settings::load(&settings_path));
     let model_dir = storage_dir(app)?.join("models").join(model::NAME);
     let (downloaded_dir, prepared_dir) = (model_dir.clone(), model_dir.clone());
     let (repaired_dir, dictated_dir) = (model_dir.clone(), model_dir.clone());
@@ -530,17 +530,30 @@ pub fn save_settings(
 ) -> Result<(), String> {
     settings::save(&state.settings_path, &settings)
         .map_err(|error| fill(tr().settings_not_saved, &[("error", &error)]))?;
-    i18n::set_current(Language::resolve(settings.language));
+    apply_texts(&settings);
     let current = app.clone();
     let _ = app.run_on_main_thread(move || tray::set_visible(&current, settings.tray));
     tray::refresh(&app);
     Ok(())
 }
 
+/// From here on, the texts follow these settings.
+fn apply_texts(settings: &Settings) {
+    let language = Language::resolve(settings.language);
+    i18n::set_current(language);
+    i18n::set_clock(settings.clock.resolve(language));
+}
+
 /// The language that the interface must use: the chosen one or the one of the system.
 #[tauri::command]
 pub fn get_language() -> Language {
     i18n::current()
+}
+
+/// The clock that the interface must use: the chosen one or the one of the system.
+#[tauri::command]
+pub fn get_clock() -> Clock {
+    i18n::clock()
 }
 
 /// The country of the system, which says how the week starts.

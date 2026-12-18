@@ -1,4 +1,5 @@
 import { getLanguage, getMessages } from "@/i18n/i18n";
+import { getClock } from "./clock";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -11,9 +12,12 @@ export function daysSince(isoDate: string, now = new Date()): number {
   return Math.round((startOfDay(now) - startOfDay(new Date(isoDate))) / DAY_MS);
 }
 
+/** `14:30` or `2:30 PM`. Rust writes it the same way in the titles of the recordings. */
 function formatTime(date: Date): string {
-  const { hour } = getMessages().formats;
-  return date.toLocaleTimeString(getLanguage(), { hour, minute: "2-digit" });
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  if (getClock() === "24h") return `${String(hours).padStart(2, "0")}:${minutes}`;
+  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
 }
 
 /** Formats a date as `Dec 9`, with the year when it is not the current one. */

@@ -1,4 +1,4 @@
-use super::Catalog;
+use super::{Catalog, Clock};
 
 pub const CATALOG: Catalog = Catalog {
     recording_not_found: "Recording not found.",
@@ -13,7 +13,7 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ],
-    twelve_hour_clock: true,
+    usual_clock: Clock::TwelveHour,
 
     settings_not_saved: "Couldn't save the settings: {error}",
     audio_not_read: "Couldn't read the audio: {error}",

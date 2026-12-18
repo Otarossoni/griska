@@ -3,7 +3,6 @@ import type { Messages } from "./pt-BR";
 /** Texts in Italian. */
 export const it: Messages = {
   formats: {
-    hour: "2-digit",
     dateOrder: "dmy",
     dateSeparator: "/",
     datePlaceholder: "gg/mm/aaaa",
@@ -336,9 +335,11 @@ export const it: Messages = {
       about: { title: "Informazioni", description: "Versione, licenze e aggiornamenti." },
     },
     language: "Lingua",
-    languageHelp:
-      "Dei testi dell’app. La trascrizione riconosce da sola la lingua parlata.",
+    languageHelp: "Scegli la lingua in cui visualizzare Griska.",
     followSystem: "Segui il sistema",
+    clock: "Formato dell’ora",
+    clockHelp: "Per gli orari sullo schermo e nel titolo delle nuove registrazioni.",
+    clocks: { system: "Segui il sistema", "12h": "12 ore", "24h": "24 ore" },
     theme: "Tema",
     themeHelp: "Colori dell’app. «Segui il sistema» alterna tra scuro e chiaro.",
     themes: {

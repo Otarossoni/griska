@@ -7,7 +7,7 @@ use std::{
 use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
-use crate::i18n::{fill, tr};
+use crate::i18n::{self, fill, format_time, tr};
 use crate::{json_file, settings::AudioFormat, transcription::transcript::Transcript};
 
 const METADATA_FILE: &str = "metadata.json";
@@ -380,7 +380,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
     }
 }
 
-/// In the language of the moment. It does not change with the language afterwards.
+/// In the language and clock of the moment. It does not change with them afterwards.
 fn default_title(date: DateTime<Local>) -> String {
     let texts = tr();
     fill(
@@ -388,7 +388,10 @@ fn default_title(date: DateTime<Local>) -> String {
         &[
             ("day", &date.day()),
             ("month", &texts.months[date.month0() as usize]),
-            ("time", &texts.time(date.hour(), date.minute())),
+            (
+                "time",
+                &format_time(i18n::clock(), date.hour(), date.minute()),
+            ),
         ],
     )
 }

@@ -1836,6 +1836,7 @@ dependencies = [
  "cpal",
  "flac-codec",
  "fs4",
+ "gio",
  "glib",
  "hound",
  "libc",
@@ -1852,6 +1853,7 @@ dependencies = [
  "transcribe-rs",
  "tray-icon",
  "ureq",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

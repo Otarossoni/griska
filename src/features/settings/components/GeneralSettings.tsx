@@ -2,6 +2,7 @@ import { Select, type SelectOption } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { useI18n } from "@/i18n/i18n";
 import { isLanguage, languageNames, languages } from "@/i18n/languages";
+import type { ClockChoice } from "@/lib/clock";
 import type { Theme } from "@/lib/theme";
 import type { CloseAction, Settings } from "@/lib/use-settings";
 import { SettingRow, SettingsCard } from "./SettingsCard";
@@ -21,6 +22,11 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
   const languageOptions: SelectOption<string>[] = [
     { value: FOLLOW_SYSTEM, label: texts.followSystem },
     ...languages.map((language) => ({ value: language, label: languageNames[language] })),
+  ];
+  const clocks: SelectOption<ClockChoice>[] = [
+    { value: "system", label: texts.clocks.system },
+    { value: "12h", label: texts.clocks["12h"] },
+    { value: "24h", label: texts.clocks["24h"] },
   ];
   const themes: SelectOption<Theme>[] = [
     { value: "system", label: texts.themes.system },
@@ -48,6 +54,15 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
           value={settings && (settings.language ?? FOLLOW_SYSTEM)}
           options={languageOptions}
           onChange={(value) => save({ language: isLanguage(value) ? value : null })}
+          disabled={settings === undefined}
+        />
+      </SettingRow>
+      <SettingRow label={texts.clock} help={texts.clockHelp}>
+        <Select
+          label={texts.clock}
+          value={settings?.clock}
+          options={clocks}
+          onChange={(clock) => save({ clock })}
           disabled={settings === undefined}
         />
       </SettingRow>

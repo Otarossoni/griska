@@ -2,7 +2,10 @@ use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{i18n::Language, json_file};
+use crate::{
+    i18n::{Clock, Language},
+    json_file,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -60,6 +63,8 @@ pub struct Settings {
     pub theme: Theme,
     /// Of the interface. `None` follows the operating system.
     pub language: Option<Language>,
+    /// Of the times on the screen and in the titles of new recordings.
+    pub clock: Clock,
 }
 
 impl Default for Settings {
@@ -71,6 +76,7 @@ impl Default for Settings {
             on_close: CloseAction::default(),
             theme: Theme::default(),
             language: None,
+            clock: Clock::default(),
         }
     }
 }
@@ -114,6 +120,7 @@ mod tests {
             on_close: CloseAction::Ask,
             theme: Theme::Obsidian,
             language: Some(Language::En),
+            clock: Clock::TwelveHour,
         };
 
         save(&path, &settings).unwrap();
@@ -146,5 +153,6 @@ mod tests {
         assert_eq!(settings.on_close, CloseAction::Tray);
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, None);
+        assert_eq!(settings.clock, Clock::System);
     }
 }

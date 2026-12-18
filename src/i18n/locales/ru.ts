@@ -12,7 +12,6 @@ function plural(count: number, one: string, few: string, many: string): string {
 /** Texts in Russian. */
 export const ru: Messages = {
   formats: {
-    hour: "2-digit",
     dateOrder: "dmy",
     dateSeparator: ".",
     datePlaceholder: "дд.мм.гггг",
@@ -344,8 +343,11 @@ export const ru: Messages = {
       about: { title: "О программе", description: "Версия, лицензии и обновления." },
     },
     language: "Язык",
-    languageHelp: "Текстов приложения. Расшифровка сама распознаёт язык речи.",
+    languageHelp: "Выберите язык, на котором отображается Griska.",
     followSystem: "Как в системе",
+    clock: "Формат времени",
+    clockHelp: "Для времени на экране и в названиях новых записей.",
+    clocks: { system: "Как в системе", "12h": "12-часовой", "24h": "24-часовой" },
     theme: "Тема",
     themeHelp: "Цвета приложения. «Как в системе» переключает между тёмной и светлой.",
     themes: {

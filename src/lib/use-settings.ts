@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { syncLanguage } from "@/i18n/i18n";
 import type { Language } from "@/i18n/languages";
+import { type ClockChoice, syncClock } from "./clock";
 import type { AudioFormat } from "./recording";
 import { applyTheme, storedTheme, type Theme } from "./theme";
 
@@ -20,6 +21,8 @@ export type Settings = {
   theme: Theme;
   /** Of the interface. `null` follows the operating system. */
   language: Language | null;
+  /** Of the times on the screen and in the titles of new recordings. */
+  clock: ClockChoice;
 };
 
 /** Settings are saved as soon as they change. */
@@ -36,6 +39,7 @@ export function useSettings(onError: (message: string) => void) {
         onClose: "tray",
         theme: storedTheme(),
         language: null,
+        clock: "system",
       });
   }, []);
 
@@ -53,8 +57,11 @@ export function useSettings(onError: (message: string) => void) {
       onError(String(error));
       return;
     }
-    // After saving, because Rust only then knows the language.
+    // After saving, because Rust only then knows the language and the clock.
     if (next.language !== previous.language) await syncLanguage(next.language);
+    // The language matters too, for a system that does not say its clock.
+    if (next.clock !== previous.clock || next.language !== previous.language)
+      await syncClock(next.clock);
   }
 
   return { settings, save: (change: Partial<Settings>) => void save(change) };
