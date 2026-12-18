@@ -1,15 +1,17 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { EllipsisVertical } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 
 type FileInfoDialogProps = { rows: [label: string, value: string][] };
 
 /** The button and the dialog it opens. */
 export function FileInfoDialog({ rows }: FileInfoDialogProps) {
+  const { t } = useI18n();
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <Button size="icon" aria-label="Detalhes do arquivo" title="Detalhes do arquivo">
+        <Button size="icon" aria-label={t.recording.fileDetails} title={t.recording.fileDetails}>
           <EllipsisVertical size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       </Dialog.Trigger>
@@ -19,7 +21,7 @@ export function FileInfoDialog({ rows }: FileInfoDialogProps) {
           aria-describedby={undefined}
           className="fixed top-1/2 left-1/2 z-50 flex w-100 -translate-1/2 flex-col gap-3 rounded-xl border border-line-strong bg-menu p-5 shadow-menu"
         >
-          <Dialog.Title className="text-xl font-semibold">Detalhes do arquivo</Dialog.Title>
+          <Dialog.Title className="text-xl font-semibold">{t.recording.fileDetails}</Dialog.Title>
           <dl>
             {rows.map(([label, value]) => (
               <div
@@ -32,7 +34,7 @@ export function FileInfoDialog({ rows }: FileInfoDialogProps) {
             ))}
           </dl>
           <Dialog.Close asChild>
-            <Button className="self-end">Fechar</Button>
+            <Button className="self-end">{t.common.close}</Button>
           </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>

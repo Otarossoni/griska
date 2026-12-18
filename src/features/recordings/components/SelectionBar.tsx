@@ -3,6 +3,7 @@ import { Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import type { Selection } from "../use-selection";
 
@@ -16,7 +17,8 @@ export function SelectionBar({ selection, onError }: SelectionBarProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const { selected, selectableCount, selectAll, clear } = selection;
   const count = selected.length;
-  const isSingle = count === 1;
+  const { t } = useI18n();
+  const texts = t.recordings.selection;
 
   async function remove() {
     const ids = selected.map(({ id }) => id);
@@ -29,39 +31,39 @@ export function SelectionBar({ selection, onError }: SelectionBarProps) {
   }
 
   return (
-    <div role="group" aria-label="Seleção" className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={texts.label} className="flex flex-wrap items-center gap-2">
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Cancelar seleção"
-        title="Cancelar seleção (Esc)"
+        aria-label={texts.cancel}
+        title={texts.cancelHint}
         onClick={clear}
         className="px-2"
       >
         <X size={15} strokeWidth={1.75} aria-hidden="true" />
       </Button>
       <span aria-live="polite" className="text-md font-semibold">
-        {count} {isSingle ? "selecionada" : "selecionadas"}
+        {texts.selected(count)}
       </span>
       <span className="text-sm text-subtle">
         {formatBytes(selected.reduce((total, { sizeBytes }) => total + sizeBytes, 0))}
       </span>
       <div className="ml-auto flex gap-2">
         <Button size="sm" onClick={selectAll} disabled={count === selectableCount}>
-          Selecionar todas ({selectableCount})
+          {texts.selectAll(selectableCount)}
         </Button>
         <Button variant="danger" size="sm" onClick={() => setIsConfirming(true)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          Excluir
+          {t.common.delete}
         </Button>
       </div>
       <ConfirmDialog
         isOpen={isConfirming}
         onOpenChange={setIsConfirming}
-        title={isSingle ? "Excluir esta gravação?" : `Excluir ${count} gravações?`}
-        description="O áudio e a transcrição serão apagados deste computador. Não é possível desfazer."
-        cancelLabel="Cancelar"
-        confirmLabel="Excluir"
+        title={texts.confirmTitle(count)}
+        description={texts.confirmDescription}
+        cancelLabel={t.common.cancel}
+        confirmLabel={t.common.delete}
         onConfirm={() => void remove()}
       />
     </div>

@@ -2,6 +2,7 @@
 
 use std::{fs, io, path::Path};
 
+use crate::i18n::tr;
 use crate::{
     convert::same_samples,
     library::{Library, LibraryError, Metadata, RecordingState, Track},
@@ -51,7 +52,7 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
         match repaired {
             Ok(repaired) => {
                 if repaired.tracks.len() < metadata.tracks.len() {
-                    let warning = "Uma das faixas não pôde ser recuperada.";
+                    let warning = tr().track_not_recovered;
                     metadata.warnings.push(warning.to_owned());
                 }
                 metadata.tracks = repaired.tracks;
@@ -64,7 +65,7 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
             }
             Err(error) => {
                 eprintln!("Could not repair {id}: {error}");
-                let warning = "O áudio desta gravação não pôde ser recuperado.";
+                let warning = tr().audio_not_recovered;
                 metadata.warnings.push(warning.to_owned());
                 metadata.state = RecordingState::Failed;
             }

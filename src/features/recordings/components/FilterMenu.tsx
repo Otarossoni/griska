@@ -2,9 +2,11 @@ import * as Popover from "@radix-ui/react-popover";
 import { ListFilter, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import {
   filterGroups,
+  filterLabel,
   listActiveFilters,
   NO_FILTERS,
   toggleCustom,
@@ -45,14 +47,16 @@ export function FilterMenu({ library }: { library: Library }) {
   const { filters, setFilters, countMatches } = library;
   const { days, seconds } = filters;
   const activeFilters = listActiveFilters(filters);
+  const { t } = useI18n();
+  const texts = t.recordings.filters;
 
   return (
-    <div role="group" aria-label="Filtros" className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={texts.label} className="flex flex-wrap items-center gap-1.5">
       <Popover.Root>
         <Popover.Trigger asChild>
           <Button size="sm" className="text-nav">
             <ListFilter size={14} strokeWidth={1.75} aria-hidden="true" />
-            Filtros
+            {texts.label}
           </Button>
         </Popover.Trigger>
         <Popover.Portal>
@@ -60,18 +64,18 @@ export function FilterMenu({ library }: { library: Library }) {
             align="start"
             sideOffset={6}
             collisionPadding={12}
-            aria-label="Filtros"
+            aria-label={texts.label}
             className="scroll-area z-40 flex max-h-(--radix-popover-content-available-height) w-116 flex-col gap-3.5 rounded-xl border border-line-strong bg-menu p-3.5 shadow-menu outline-none"
           >
             {filterGroups.map((group) => (
               <div
-                key={group.label}
+                key={group.id}
                 role="group"
-                aria-label={group.label}
+                aria-label={filterLabel.group(group)}
                 className="flex flex-wrap gap-1.5"
               >
                 <span aria-hidden="true" className="w-full text-xs text-muted">
-                  {group.label}
+                  {filterLabel.group(group)}
                 </span>
                 {group.options.map((option) => {
                   const isActive = filters.options.includes(option.id);
@@ -83,7 +87,7 @@ export function FilterMenu({ library }: { library: Library }) {
                       isDimmed={!isActive && count === 0}
                       onClick={() => setFilters(toggleOption(filters, group, option.id))}
                     >
-                      {option.label}
+                      {filterLabel.option(option)}
                       <span className="text-2xs opacity-65">{count}</span>
                     </OptionButton>
                   );
@@ -93,7 +97,7 @@ export function FilterMenu({ library }: { library: Library }) {
                     isActive={filters[group.custom] !== undefined}
                     onClick={() => setFilters(toggleCustom(filters, group))}
                   >
-                    Personalizado
+                    {texts.custom}
                   </OptionButton>
                 )}
                 {group.custom === "days" && days && (
@@ -118,7 +122,7 @@ export function FilterMenu({ library }: { library: Library }) {
         <button
           key={key}
           type="button"
-          aria-label={`Remover filtro ${label}`}
+          aria-label={texts.remove(label)}
           onClick={() => setFilters(remove)}
           className="flex h-7 items-center gap-1.5 rounded-full border border-line-control bg-surface-active pr-2 pl-3 text-sm text-soft hover:border-line-control-hover"
         >
@@ -128,7 +132,7 @@ export function FilterMenu({ library }: { library: Library }) {
       ))}
       {activeFilters.length > 0 && (
         <Button variant="ghost" size="xs" onClick={() => setFilters(NO_FILTERS)}>
-          Limpar
+          {t.common.clear}
         </Button>
       )}
     </div>

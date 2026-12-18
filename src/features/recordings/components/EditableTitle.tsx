@@ -1,5 +1,6 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/i18n/i18n";
 
 type EditableTitleProps = {
   title: string;
@@ -9,14 +10,15 @@ type EditableTitleProps = {
 /** Enter or leaving the field saves; Esc cancels. An empty name changes nothing. */
 export function EditableTitle({ title, onRename }: EditableTitleProps) {
   const [draft, setDraft] = useState<string>();
+  const texts = useI18n().t.recording;
 
   if (draft === undefined) {
     return (
       <h2 className="min-w-0 text-title font-bold tracking-tight">
         <button
           type="button"
-          title="Renomear"
-          aria-label={`Renomear ${title}`}
+          title={texts.rename}
+          aria-label={texts.renameTitle(title)}
           onClick={() => setDraft(title)}
           className="group -ml-2 flex max-w-full items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-120 hover:bg-surface-hover"
         >
@@ -40,7 +42,7 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
   return (
     <input
       autoFocus
-      aria-label="Nome da gravação"
+      aria-label={texts.name}
       maxLength={120}
       value={draft}
       onFocus={(event) => event.target.select()}

@@ -1,6 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSource } from "@/lib/use-audio-sources";
 
@@ -51,6 +52,7 @@ export function DeviceMenu({
   isLocked = false,
   children,
 }: DeviceMenuProps) {
+  const { t } = useI18n();
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild disabled={isLocked || source.devices.length === 0}>
@@ -74,7 +76,7 @@ export function DeviceMenu({
             {source.systemDefault && (
               <DeviceMenuItem
                 value={SYSTEM_DEFAULT}
-                label={`Padrão do sistema: ${source.systemDefault.name}`}
+                label={t.sidebar.systemDefault(source.systemDefault.name)}
                 className="bg-surface-active text-foreground data-highlighted:bg-line-control"
               />
             )}

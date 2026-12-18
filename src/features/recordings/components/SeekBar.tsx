@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Waveform } from "@/components/ui/Waveform";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/format-duration";
 
@@ -25,6 +26,7 @@ export function SeekBar({
 }: SeekBarProps) {
   /** Position under the pointer. The audio only jumps when it is released. */
   const [dragged, setDragged] = useState<number>();
+  const { t } = useI18n();
   const position = Math.min(dragged ?? positionSeconds, durationSeconds);
   const percent = durationSeconds > 0 ? (position / durationSeconds) * 100 : 0;
 
@@ -56,7 +58,7 @@ export function SeekBar({
     <div
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      aria-label="Posição da reprodução"
+      aria-label={t.recording.player.position}
       aria-disabled={disabled}
       aria-valuemin={0}
       aria-valuemax={Math.floor(durationSeconds)}

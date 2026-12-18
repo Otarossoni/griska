@@ -1,19 +1,17 @@
 import { useState } from "react";
+import { getLanguage } from "@/i18n/i18n";
 import type { Recording } from "@/lib/recording";
 import { matchesFilters, NO_FILTERS, type FilterGroup } from "./library-filters";
 
-export const sortLabels = {
-  date: "Data",
-  name: "Nome",
-  duration: "Duração",
-};
+/** Their names are in `sorts` of the recordings in the catalogs. */
+export const librarySorts = ["date", "name", "duration"] as const;
 
-export type LibrarySort = keyof typeof sortLabels;
+export type LibrarySort = (typeof librarySorts)[number];
 export type LibraryView = "grid" | "list";
 
 const comparators: Record<LibrarySort, (a: Recording, b: Recording) => number> = {
   date: (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
-  name: (a, b) => a.title.localeCompare(b.title, "pt-BR"),
+  name: (a, b) => a.title.localeCompare(b.title, getLanguage()),
   duration: (a, b) => b.durationSeconds - a.durationSeconds,
 };
 

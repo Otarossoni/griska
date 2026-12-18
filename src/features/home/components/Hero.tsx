@@ -1,6 +1,7 @@
 import { Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { RecordingClock } from "@/components/ui/RecordingClock";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Recorder } from "@/lib/use-recorder";
@@ -9,7 +10,7 @@ import { HeroSource } from "./HeroSource";
 const displayClass = "font-extrabold tracking-[-0.05em] text-hero-title text-shadow-hero";
 
 /**
- * Digits are taller than the letters of "gravar", so they are smaller and lower to look as if
+ * Digits are taller than the letters of the word "record", so they are smaller and lower to look as if
  * they were in the same place. The line keeps the height of the word, and nothing else moves.
  */
 const clockClass =
@@ -31,10 +32,11 @@ type HeroProps = {
 /** Where a recording starts and, while it lasts, where it is followed. */
 export function Hero({ headline, audioSources, recorder, isDictating }: HeroProps) {
   const { state, levels, canStart, isStopping, start, stop } = recorder;
+  const { t } = useI18n();
 
   return (
     <section
-      aria-label="Gravação"
+      aria-label={t.home.hero}
       className="relative h-59 shrink-0 overflow-hidden rounded-xl border border-line-strong bg-hero"
     >
       <div aria-hidden="true" className="absolute inset-0 bg-hero-beams" />
@@ -50,7 +52,7 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                     aria-hidden="true"
                     className="size-3 animate-record rounded-full bg-record"
                   />
-                  Gravando
+                  {t.home.recording}
                 </h1>
                 <RecordingClock
                   since={state.startedAtMs}
@@ -65,7 +67,7 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                 className={cn(actionClass, "bg-background/45")}
               >
                 <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
-                {isStopping ? "Salvando…" : "Parar gravação"}
+                {isStopping ? t.common.saving : t.home.stopRecording}
               </Button>
             </>
           ) : (
@@ -74,7 +76,7 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                 <span className="text-eyebrow tracking-[-0.02em] whitespace-nowrap text-hero-eyebrow">
                   {headline}
                 </span>
-                <span className={cn(displayClass, "text-display leading-[0.95]")}>gravar</span>
+                <span className={cn(displayClass, "text-display leading-[0.95]")}>{t.home.action}</span>
               </h1>
               <Button
                 key="start"
@@ -85,14 +87,14 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                 className={actionClass}
               >
                 <span className="size-2.5 rounded-full bg-primary-foreground" />
-                Iniciar gravação
+                {t.home.startRecording}
               </Button>
             </>
           )}
         </div>
 
         <ul
-          aria-label="Dispositivos de áudio"
+          aria-label={t.home.devices}
           className="flex h-full min-w-0 flex-1 flex-col justify-center gap-3"
         >
           <HeroSource

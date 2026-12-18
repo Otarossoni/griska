@@ -7,6 +7,7 @@ use std::{
 use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{fill, tr};
 use crate::{json_file, settings::AudioFormat, transcription::transcript::Transcript};
 
 const METADATA_FILE: &str = "metadata.json";
@@ -17,9 +18,6 @@ const METADATA_VERSION: u32 = 1;
 const DELETING_SUFFIX: &str = ".griska-deleting";
 const MAX_TITLE_CHARS: usize = 120;
 const ID_FORMAT: &str = "%Y-%m-%dT%H-%M-%S";
-const MONTHS: [&str; 12] = [
-    "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -116,15 +114,12 @@ pub enum LibraryError {
 impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound => f.write_str("Gravação não encontrada."),
-            Self::Damaged => f.write_str("O conteúdo desta gravação foi corrompido."),
-            Self::EmptyTitle => f.write_str("O nome não pode ficar vazio."),
-            Self::Busy => f.write_str("Aguarde a gravação terminar de ser salva."),
-            Self::DeletionPending => f.write_str(
-                "Alguns arquivos da gravação ainda não puderam ser apagados. \
-                 O Griska tentará de novo na próxima abertura.",
-            ),
-            Self::Io(error) => write!(f, "Não foi possível acessar a gravação: {error}"),
+            Self::NotFound => f.write_str(tr().recording_not_found),
+            Self::Damaged => f.write_str(tr().recording_corrupted),
+            Self::EmptyTitle => f.write_str(tr().empty_title),
+            Self::Busy => f.write_str(tr().recording_busy),
+            Self::DeletionPending => f.write_str(tr().deletion_pending),
+            Self::Io(error) => f.write_str(&fill(tr().recording_not_accessed, &[("error", error)])),
         }
     }
 }
@@ -356,7 +351,7 @@ impl Library {
                 ..metadata
             },
             Err(_) => Metadata {
-                warnings: vec!["Os dados desta gravação estão danificados.".to_owned()],
+                warnings: vec![tr().recording_data_damaged.to_owned()],
                 ..blank_metadata(id, date_from_id(id))
             },
         };
@@ -385,13 +380,16 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
     }
 }
 
+/// In the language of the moment. It does not change with the language afterwards.
 fn default_title(date: DateTime<Local>) -> String {
-    format!(
-        "Gravação {} {}, {:02}:{:02}",
-        date.day(),
-        MONTHS[date.month0() as usize],
-        date.hour(),
-        date.minute()
+    let texts = tr();
+    fill(
+        texts.default_title,
+        &[
+            ("day", &date.day()),
+            ("month", &texts.months[date.month0() as usize]),
+            ("time", &texts.time(date.hour(), date.minute())),
+        ],
     )
 }
 

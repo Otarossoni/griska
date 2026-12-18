@@ -22,6 +22,7 @@ use flac_codec::{decode::FlacSampleReader, metadata::Metadata as _};
 use hound::WavReader;
 use serde::Serialize;
 
+use crate::i18n::tr;
 use crate::{
     audio::{audio_host, is_fatal},
     library::TrackKind,
@@ -489,7 +490,7 @@ fn run(commands: &Receiver<Command>, observer: &dyn PlayerObserver) {
             if let Some(playback) = &mut playback {
                 playback.output = None;
             }
-            observer.failed("Não foi possível tocar a gravação.");
+            observer.failed(tr().playback_failed);
         }
 
         let is_playing_now = playback.as_ref().is_some_and(|p| p.output.is_some());

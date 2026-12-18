@@ -1,3 +1,4 @@
+import { getMessages } from "@/i18n/i18n";
 import type { AudioSources } from "./use-audio-sources";
 
 export type AudioFormat = "flac" | "wav";
@@ -15,6 +16,7 @@ export type Recording = {
   /** Whether the app closed unexpectedly while recording. */
   recovered: boolean;
   tracks: { kind: keyof AudioSources; deviceName: string }[];
+  /** In the language of the interface. */
   warnings: string[];
   /** Normalized amplitudes, from 0 to 1. */
   waveform: number[];
@@ -42,7 +44,8 @@ export function recordingTone(id: string): CoverTone {
 
 /** Short label for recordings that need attention. */
 export function recordingBadge({ state, recovered }: Recording): string | undefined {
-  if (state === "failed") return "Com erro";
-  if (state === "converting") return "Convertendo";
-  return recovered ? "Recuperada" : undefined;
+  const { badges } = getMessages().recordings;
+  if (state === "failed") return badges.failed;
+  if (state === "converting") return badges.converting;
+  return recovered ? badges.recovered : undefined;
 }

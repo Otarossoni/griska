@@ -5,6 +5,7 @@ use std::{io, path::PathBuf, time::Duration};
 use serde::Serialize;
 
 use super::track::{waveform, TrackWriter};
+use crate::i18n::tr;
 use crate::{
     library::{Library, LibraryError, RecordingState, Track, TrackKind},
     recovery::WAVEFORM_BARS,
@@ -30,14 +31,10 @@ impl StopReason {
     pub fn message(self) -> Option<&'static str> {
         match self {
             Self::User => None,
-            Self::LowDisk => Some("A gravação parou porque o disco está quase cheio."),
-            Self::MaxDuration => Some("A gravação parou ao atingir o limite de 12 horas."),
-            Self::AllSourcesLost => {
-                Some("A gravação parou porque os dispositivos foram desconectados.")
-            }
-            Self::WriteFailed => {
-                Some("A gravação parou porque não foi possível salvar o áudio no disco.")
-            }
+            Self::LowDisk => Some(tr().stopped_low_disk),
+            Self::MaxDuration => Some(tr().stopped_max_duration),
+            Self::AllSourcesLost => Some(tr().stopped_devices_lost),
+            Self::WriteFailed => Some(tr().stopped_write_failed),
         }
     }
 }
@@ -147,12 +144,8 @@ impl Session {
             return None;
         }
         let message = match kind {
-            TrackKind::Microphone => {
-                "O microfone foi desconectado. A faixa dele segue em silêncio."
-            }
-            TrackKind::System => {
-                "A saída de áudio foi desconectada. A faixa do sistema segue em silêncio."
-            }
+            TrackKind::Microphone => tr().microphone_lost,
+            TrackKind::System => tr().system_audio_lost,
         };
         // Only explains what the user will hear, so failing to save it is not worth stopping.
         let _ = self.library.update(&self.id, |metadata| {
@@ -166,8 +159,7 @@ impl Session {
         if std::mem::replace(&mut self.has_gaps, true) {
             return None;
         }
-        let message = "O computador não conseguiu salvar todo o áudio a tempo. \
-                       Alguns trechos ficaram em silêncio.";
+        let message = tr().audio_dropped;
         // As in `lose`, not worth stopping for.
         let _ = self.library.update(&self.id, |metadata| {
             metadata.warnings.push(message.to_owned())

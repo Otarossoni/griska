@@ -15,6 +15,7 @@ use std::{
 
 use serde::Serialize;
 
+use crate::i18n::{fill, tr};
 use crate::{
     convert::with_retries,
     library::{Library, LibraryError, RecordingState, TrackKind, TranscriptionState},
@@ -138,7 +139,7 @@ impl From<ModelError> for Failure {
 
 impl From<io::Error> for Failure {
     fn from(error: io::Error) -> Self {
-        Self::Failed(format!("Não foi possível transcrever a gravação: {error}"))
+        Self::Failed(fill(tr().recording_not_transcribed, &[("error", &error)]))
     }
 }
 
@@ -188,9 +189,7 @@ impl Transcriber {
             RecordingState::Recording | RecordingState::Converting => {
                 return Err(LibraryError::Busy.to_string())
             }
-            RecordingState::Failed => {
-                return Err("O áudio desta gravação não pode ser lido.".to_owned())
-            }
+            RecordingState::Failed => return Err(tr().recording_audio_unreadable.to_owned()),
         }
         if metadata.transcription == TranscriptionState::Done || state.includes(id) {
             return Ok(());
@@ -219,9 +218,7 @@ impl Transcriber {
         if attempts >= MAX_ATTEMPTS {
             shared.forget(id);
             shared.observer.library_changed();
-            shared.observer.notice(
-                "Uma transcrição foi interrompida várias vezes e não vai recomeçar sozinha.",
-            );
+            shared.observer.notice(tr().transcription_interrupted);
         } else if let Err(error) = self.request(id) {
             eprintln!("Could not resume {id}: {error}");
         }
@@ -320,8 +317,7 @@ impl Shared {
                     Failure::Engine(error) => {
                         eprintln!("Could not transcribe {id}: {error}");
                         (self.repair)();
-                        self.observer
-                            .notice("Não foi possível transcrever a gravação. Tente de novo.");
+                        self.observer.notice(tr().transcription_failed);
                     }
                     Failure::Failed(message) => {
                         eprintln!("Could not transcribe {id}: {message}");

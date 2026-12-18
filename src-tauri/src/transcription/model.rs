@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use crate::i18n::{fill, tr};
 use sha2::{Digest, Sha256};
 
 pub const NAME: &str = "parakeet-tdt-0.6b-v3-int8";
@@ -65,15 +66,12 @@ pub enum ModelError {
 impl fmt::Display for ModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::NoSpace => "Sem espaço em disco para baixar o modelo de transcrição.",
-            Self::Offline => {
-                "Não foi possível baixar o modelo de transcrição. \
-                 Confira a internet e tente de novo."
-            }
-            Self::Damaged => "O modelo de transcrição está danificado. Tente de novo.",
-            Self::Cancelled => "A transcrição foi cancelada.",
+            Self::NoSpace => tr().model_no_space,
+            Self::Offline => tr().model_offline,
+            Self::Damaged => tr().model_damaged,
+            Self::Cancelled => tr().transcription_cancelled,
             Self::Io(error) => {
-                return write!(f, "Não foi possível preparar a transcrição: {error}")
+                return f.write_str(&fill(tr().transcription_not_prepared, &[("error", error)]))
             }
         })
     }

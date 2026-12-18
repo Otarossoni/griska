@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { formatDuration, parseDuration } from "@/lib/format-duration";
 import type { Range } from "../filter-ranges";
 import { RangeField } from "./RangeField";
@@ -16,19 +17,20 @@ type DurationRangePickerProps = {
 };
 
 export function DurationRangePicker({ range, onChange }: DurationRangePickerProps) {
+  const texts = useI18n().t.recordings.filters;
   return (
     <div className="flex w-full items-center gap-2 pt-1 text-sm text-muted">
-      De
+      {texts.from}
       <RangeField
         {...shared}
-        label="Duração mínima"
+        label={texts.minDuration}
         value={range.from}
         onChange={(from) => onChange({ ...range, from })}
       />
-      até
+      {texts.to}
       <RangeField
         {...shared}
-        label="Duração máxima"
+        label={texts.maxDuration}
         value={range.to}
         onChange={(to) => onChange({ ...range, to })}
       />

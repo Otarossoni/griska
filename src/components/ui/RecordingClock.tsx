@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { formatDuration } from "@/lib/format-duration";
 
 type RecordingClockProps = {
@@ -9,6 +10,7 @@ type RecordingClockProps = {
 
 export function RecordingClock({ since, className }: RecordingClockProps) {
   const [now, setNow] = useState(Date.now);
+  const { t } = useI18n();
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 250);
@@ -16,7 +18,7 @@ export function RecordingClock({ since, className }: RecordingClockProps) {
   }, []);
 
   return (
-    <span role="timer" aria-label="Tempo de gravação" className={className}>
+    <span role="timer" aria-label={t.recordingBar.clock} className={className}>
       {formatDuration(Math.max(0, now - since) / 1000)}
     </span>
   );

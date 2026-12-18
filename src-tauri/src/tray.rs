@@ -8,7 +8,7 @@ use tauri::{
     AppHandle, Manager, Wry,
 };
 
-use crate::commands;
+use crate::{commands, i18n::tr};
 
 const TRAY_ID: &str = "griska";
 const RECORD_ID: &str = "record";
@@ -16,7 +16,8 @@ const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
 const QUIT_ID: &str = "quit";
 
-/// Menu items whose text follows what the app is doing. `None` while there is no icon.
+/// Menu items whose text follows what the app is doing and its language. `None` while there is no
+/// icon.
 #[derive(Default)]
 struct Items(Mutex<Option<MenuItems>>);
 
@@ -25,6 +26,8 @@ struct MenuItems {
     record: MenuItem<Wry>,
     /// Starts a dictation or, during one, finishes it.
     dictate: MenuItem<Wry>,
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 /// Shows or removes the icon. Must run on the main thread.
@@ -50,11 +53,18 @@ fn items(app: &AppHandle, change: impl FnOnce(&mut Option<MenuItems>)) {
 
 /// Fails on a desktop that has no place for the icon.
 fn create(app: &AppHandle) -> tauri::Result<()> {
-    let record = MenuItem::with_id(app, RECORD_ID, "Nova gravação", true, None::<&str>)?;
-    let dictate = MenuItem::with_id(app, DICTATE_ID, "Novo ditado", true, None::<&str>)?;
+    let texts = tr();
+    let record = MenuItem::with_id(app, RECORD_ID, texts.tray_new_recording, true, None::<&str>)?;
+    let dictate = MenuItem::with_id(
+        app,
+        DICTATE_ID,
+        texts.tray_new_dictation,
+        true,
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let open = MenuItem::with_id(app, OPEN_ID, "Abrir o Griska", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT_ID, "Sair", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, OPEN_ID, texts.tray_open, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_ID, texts.tray_quit, true, None::<&str>)?;
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         // Generated from tray-icon.svg.
         .icon(tauri::include_image!("icons/tray.png"))
@@ -86,13 +96,20 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.tooltip("Griska");
     }
     tray.build(app)?;
-    items(app, |items| *items = Some(MenuItems { record, dictate }));
+    items(app, |items| {
+        *items = Some(MenuItems {
+            record,
+            dictate,
+            open,
+            quit,
+        })
+    });
     refresh(app);
     Ok(())
 }
 
 /// Makes the menu match what the app is doing. Must be called when a recording or a dictation
-/// starts or ends.
+/// starts or ends, and when the language changes.
 pub fn refresh(app: &AppHandle) {
     let current = app.clone();
     // Without waiting: the caller may hold something that the main thread is waiting for.
@@ -105,23 +122,34 @@ pub fn refresh(app: &AppHandle) {
     });
 }
 
-fn update(app: &AppHandle, MenuItems { record, dictate }: &MenuItems) {
+fn update(
+    app: &AppHandle,
+    MenuItems {
+        record,
+        dictate,
+        open,
+        quit,
+    }: &MenuItems,
+) {
+    let texts = tr();
     let is_recording = commands::is_recording(app);
     let is_dictating = commands::is_dictating(app);
     let _ = record.set_text(if is_recording {
-        "Parar gravação"
+        texts.tray_stop_recording
     } else {
-        "Nova gravação"
+        texts.tray_new_recording
     });
     // Recording would end the dictation.
     let _ = record.set_enabled(!is_dictating);
     let _ = dictate.set_text(if is_dictating {
-        "Finalizar ditado"
+        texts.tray_finish_dictation
     } else {
-        "Novo ditado"
+        texts.tray_new_dictation
     });
     // The microphone is in use by the recording.
     let _ = dictate.set_enabled(!is_recording);
+    let _ = open.set_text(texts.tray_open);
+    let _ = quit.set_text(texts.tray_quit);
 }
 
 fn start_or_stop(app: &AppHandle) {

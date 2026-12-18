@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useI18n } from "@/i18n/i18n";
 
 /** Rows of settings, one below the other. */
 export function SettingsCard({ children }: { children: ReactNode }) {
@@ -19,6 +20,7 @@ type SettingRowProps = {
 };
 
 export function SettingRow({ label, help, isComingSoon = false, children }: SettingRowProps) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.75">
       <div className="flex min-w-0 flex-1 basis-65 flex-col gap-0.75">
@@ -26,7 +28,7 @@ export function SettingRow({ label, help, isComingSoon = false, children }: Sett
           {label}
           {isComingSoon && (
             <span className="rounded-xs border border-line-control px-1.5 py-px text-2xs font-medium text-subtle">
-              Em breve
+              {t.common.comingSoon}
             </span>
           )}
         </span>

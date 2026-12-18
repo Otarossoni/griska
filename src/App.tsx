@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Dictation } from "@/features/dictation/Dictation";
 import { Home } from "@/features/home/Home";
@@ -6,6 +6,7 @@ import { RecordingDetail } from "@/features/recordings/RecordingDetail";
 import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
 import { Settings } from "@/features/settings/Settings";
+import { useI18n } from "@/i18n/i18n";
 import type { Screen } from "@/lib/screens";
 import { useAudioSources } from "@/lib/use-audio-sources";
 import { useDictation } from "@/lib/use-dictation";
@@ -14,10 +15,14 @@ import { useRecordings } from "@/lib/use-recordings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 export function App() {
+  // Everything renders again in another language, including the texts made outside components.
+  const { language } = useI18n();
   const [screen, setScreen] = useState<Screen>("home");
   const audioSources = useAudioSources();
   const [notice, setNotice] = useState<string>();
   useTauriEvent("notice", setNotice);
+  // A notice on the screen stays in the language it came in. It goes away instead.
+  useEffect(() => setNotice(undefined), [language]);
   const ownRecorder = useRecorder(audioSources, setNotice);
   /** A recording is followed on the home, wherever it was started. */
   const recorder = {

@@ -1,0 +1,288 @@
+//! Texts for the user, in the language of the interface.
+//!
+//! To add a language: write its catalog in a new file, like `en.rs`, and add it to `Language`.
+
+mod en;
+mod pt_br;
+
+use std::{
+    fmt::Display,
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+use serde::{Deserialize, Serialize};
+
+/// A language of the interface. Mirrors `Language` in src/i18n/languages.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Language {
+    #[serde(rename = "pt-BR")]
+    PtBr,
+    #[serde(rename = "en")]
+    En,
+}
+
+impl Language {
+    pub const ALL: [Language; 2] = [Language::PtBr, Language::En];
+    /// For a system whose language the app does not have.
+    const FALLBACK: Language = Language::En;
+
+    fn catalog(self) -> &'static Catalog {
+        match self {
+            Self::PtBr => &pt_br::CATALOG,
+            Self::En => &en::CATALOG,
+        }
+    }
+
+    /// Takes a tag such as `pt-BR`, `pt_PT.UTF-8` or `en-US`. `None` for another language.
+    fn from_tag(tag: &str) -> Option<Self> {
+        let primary = tag.split(['-', '_', '.']).next()?.to_ascii_lowercase();
+        match primary.as_str() {
+            "pt" => Some(Self::PtBr),
+            "en" => Some(Self::En),
+            _ => None,
+        }
+    }
+
+    /// The first language of the system that the app has.
+    pub fn of_system() -> Self {
+        sys_locale::get_locales()
+            .find_map(|tag| Self::from_tag(&tag))
+            .unwrap_or(Self::FALLBACK)
+    }
+
+    /// The chosen language, or the one of the system when there is no choice.
+    pub fn resolve(choice: Option<Language>) -> Self {
+        choice.unwrap_or_else(Self::of_system)
+    }
+}
+
+/// Index in `Language::ALL`. Portuguese until the settings are read, which keeps the tests stable.
+static CURRENT: AtomicUsize = AtomicUsize::new(0);
+
+pub fn current() -> Language {
+    Language::ALL
+        .get(CURRENT.load(Ordering::Relaxed))
+        .copied()
+        .unwrap_or(Language::PtBr)
+}
+
+pub fn set_current(language: Language) {
+    let index = Language::ALL.iter().position(|&other| other == language);
+    CURRENT.store(index.unwrap_or(0), Ordering::Relaxed);
+}
+
+/// The texts in the current language.
+pub fn tr() -> &'static Catalog {
+    current().catalog()
+}
+
+/// Replaces each `{name}` in `template` by its value.
+pub fn fill(template: &str, values: &[(&str, &dyn Display)]) -> String {
+    values
+        .iter()
+        .fold(template.to_owned(), |text, (name, value)| {
+            text.replace(&format!("{{{name}}}"), &value.to_string())
+        })
+}
+
+/// Warnings are saved in the recording, in the language of that moment. Gives one that the app
+/// knows in the current language. Others stay as they are.
+pub fn localize_warning(text: &str) -> String {
+    Language::ALL
+        .iter()
+        .find_map(|language| {
+            let warnings = language.catalog().saved_warnings();
+            let index = warnings.iter().position(|warning| *warning == text)?;
+            Some(tr().saved_warnings()[index].to_owned())
+        })
+        .unwrap_or_else(|| text.to_owned())
+}
+
+/// Every text for the user. Some are templates, filled by `fill`.
+pub struct Catalog {
+    // Library.
+    pub recording_not_found: &'static str,
+    pub recording_corrupted: &'static str,
+    pub empty_title: &'static str,
+    pub recording_busy: &'static str,
+    pub deletion_pending: &'static str,
+    /// `{error}`.
+    pub recording_not_accessed: &'static str,
+    pub recording_data_damaged: &'static str,
+    /// Title of a new recording. `{day}`, `{month}` and `{time}`.
+    pub default_title: &'static str,
+    pub months: [&'static str; 12],
+    /// Whether the time has AM and PM, as in `2:30 PM`.
+    pub twelve_hour_clock: bool,
+
+    // Commands.
+    /// `{error}`.
+    pub settings_not_saved: &'static str,
+    /// `{error}`.
+    pub audio_not_read: &'static str,
+    /// `{error}`.
+    pub folder_not_opened: &'static str,
+    pub stop_recording_to_listen: &'static str,
+    pub finish_dictation_to_listen: &'static str,
+    /// `{error}`.
+    pub audio_not_opened: &'static str,
+    pub transcript_not_read: &'static str,
+    pub model_not_downloaded: &'static str,
+    pub text_not_copied: &'static str,
+
+    // Saved in the recording, so that the user knows what they will hear.
+    pub track_not_recovered: &'static str,
+    pub audio_not_recovered: &'static str,
+    pub no_space_to_convert: &'static str,
+    pub conversion_failed: &'static str,
+    pub microphone_lost: &'static str,
+    pub system_audio_lost: &'static str,
+    pub audio_dropped: &'static str,
+    pub microphone_not_recorded: &'static str,
+    pub system_audio_not_recorded: &'static str,
+
+    // Recording.
+    pub conversion_not_finished: &'static str,
+    pub playback_failed: &'static str,
+    pub stopped_low_disk: &'static str,
+    pub stopped_max_duration: &'static str,
+    pub stopped_devices_lost: &'static str,
+    pub stopped_write_failed: &'static str,
+    pub stopped_internal_error: &'static str,
+    pub already_recording: &'static str,
+    pub recording_not_started: &'static str,
+    pub low_disk_to_start: &'static str,
+    pub no_device_opened: &'static str,
+
+    // Transcription.
+    pub model_no_space: &'static str,
+    pub model_offline: &'static str,
+    pub model_damaged: &'static str,
+    pub transcription_cancelled: &'static str,
+    /// `{error}`.
+    pub transcription_not_prepared: &'static str,
+    /// `{error}`.
+    pub recording_not_transcribed: &'static str,
+    pub recording_audio_unreadable: &'static str,
+    pub transcription_interrupted: &'static str,
+    pub transcription_failed: &'static str,
+
+    // Dictation.
+    pub dictation_while_recording: &'static str,
+    pub microphone_not_opened: &'static str,
+    pub dictation_microphone_lost: &'static str,
+    pub dictation_failed: &'static str,
+    /// `{max}`.
+    pub too_many_pinned: &'static str,
+    /// `{error}`.
+    pub history_not_saved: &'static str,
+    /// `{error}`.
+    pub history_not_read: &'static str,
+
+    // Tray menu.
+    pub tray_new_recording: &'static str,
+    pub tray_stop_recording: &'static str,
+    pub tray_new_dictation: &'static str,
+    pub tray_finish_dictation: &'static str,
+    pub tray_open: &'static str,
+    pub tray_quit: &'static str,
+}
+
+impl Catalog {
+    /// In the same order in every language.
+    fn saved_warnings(&self) -> [&'static str; 9] {
+        [
+            self.track_not_recovered,
+            self.audio_not_recovered,
+            self.no_space_to_convert,
+            self.conversion_failed,
+            self.microphone_lost,
+            self.system_audio_lost,
+            self.audio_dropped,
+            self.microphone_not_recorded,
+            self.system_audio_not_recorded,
+        ]
+    }
+
+    /// `14:30`, or `2:30 PM` in a language with a 12-hour clock.
+    pub fn time(&self, hour: u32, minute: u32) -> String {
+        if !self.twelve_hour_clock {
+            return format!("{hour:02}:{minute:02}");
+        }
+        let period = if hour < 12 { "AM" } else { "PM" };
+        let hour = match hour % 12 {
+            0 => 12,
+            other => other,
+        };
+        format!("{hour}:{minute:02} {period}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_tags_of_every_system() {
+        assert_eq!(Language::from_tag("pt-BR"), Some(Language::PtBr));
+        assert_eq!(Language::from_tag("pt_PT.UTF-8"), Some(Language::PtBr));
+        assert_eq!(Language::from_tag("en-US"), Some(Language::En));
+        assert_eq!(Language::from_tag("EN"), Some(Language::En));
+        assert_eq!(Language::from_tag("de-DE"), None);
+        assert_eq!(Language::from_tag(""), None);
+    }
+
+    #[test]
+    fn a_choice_wins_over_the_system() {
+        assert_eq!(Language::resolve(Some(Language::En)), Language::En);
+        assert_eq!(Language::resolve(Some(Language::PtBr)), Language::PtBr);
+    }
+
+    #[test]
+    fn fills_every_value() {
+        let text = fill("{a} and {b}, {a}", &[("a", &1), ("b", &"two")]);
+        assert_eq!(text, "1 and two, 1");
+    }
+
+    #[test]
+    fn formats_both_clocks() {
+        assert_eq!(pt_br::CATALOG.time(14, 5), "14:05");
+        assert_eq!(en::CATALOG.time(14, 5), "2:05 PM");
+        assert_eq!(en::CATALOG.time(0, 30), "12:30 AM");
+        assert_eq!(en::CATALOG.time(12, 0), "12:00 PM");
+    }
+
+    #[test]
+    fn saved_warnings_are_distinct_in_every_language() {
+        for language in Language::ALL {
+            let warnings = language.catalog().saved_warnings();
+            for (index, warning) in warnings.iter().enumerate() {
+                assert!(!warnings[..index].contains(warning), "{warning}");
+            }
+        }
+    }
+
+    #[test]
+    fn templates_keep_their_values() {
+        for language in Language::ALL {
+            let catalog = language.catalog();
+            for template in [
+                catalog.recording_not_accessed,
+                catalog.settings_not_saved,
+                catalog.audio_not_read,
+                catalog.folder_not_opened,
+                catalog.audio_not_opened,
+                catalog.transcription_not_prepared,
+                catalog.recording_not_transcribed,
+                catalog.history_not_saved,
+                catalog.history_not_read,
+            ] {
+                assert!(template.contains("{error}"), "{template}");
+            }
+            assert!(catalog.too_many_pinned.contains("{max}"));
+            for value in ["{day}", "{month}", "{time}"] {
+                assert!(catalog.default_title.contains(value));
+            }
+        }
+    }
+}

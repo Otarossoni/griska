@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { Recording } from "@/lib/recording";
 import type { Selection } from "../use-selection";
@@ -11,6 +12,7 @@ type SelectCheckboxProps = {
 
 /** Appears when hovering the closest `group/item`, or always while selecting. */
 export function SelectCheckbox({ recording, selection, className }: SelectCheckboxProps) {
+  const { t } = useI18n();
   if (!selection.isSelectable(recording)) return null;
   const isSelected = selection.isSelected(recording.id);
 
@@ -19,7 +21,7 @@ export function SelectCheckbox({ recording, selection, className }: SelectCheckb
       type="button"
       role="checkbox"
       aria-checked={isSelected}
-      aria-label={`Selecionar ${recording.title}`}
+      aria-label={t.recordings.select(recording.title)}
       onClick={(event) => selection.toggle(recording.id, event.shiftKey)}
       className={cn(
         "absolute grid size-6 place-items-center rounded-sm border transition-opacity duration-120 group-hover/item:opacity-100 focus-visible:opacity-100",

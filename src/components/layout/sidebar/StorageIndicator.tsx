@@ -1,4 +1,5 @@
 import { HardDrive } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { useDiskUsage, type DiskUsage } from "@/lib/use-disk-usage";
@@ -29,24 +30,22 @@ function LegendRow({ marker, label, value }: { marker: string; label: string; va
 export function StorageIndicator({ isExpanded }: { isExpanded: boolean }) {
   const diskUsage = useDiskUsage();
   const usage = diskUsage && describeUsage(diskUsage);
+  const texts = useI18n().t.sidebar.storage;
 
   return (
     <div
-      title={
-        usage
-          ? `Armazenamento: ${usage.available} livres de ${usage.total}`
-          : "Armazenamento indisponível"
-      }
+      title={usage ? texts.tooltip(usage.available, usage.total) : texts.unavailable}
       className="flex shrink-0 flex-col gap-2.5 border-t border-line-subtle px-4 pt-3.5 pb-4 text-xs text-muted"
     >
       <div className={cn("flex items-center gap-1.5", !isExpanded && "justify-center")}>
         <HardDrive size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
         {isExpanded && (
           <>
-            <span className="flex-1 text-md font-medium text-soft">Armazenamento</span>
+            <span className="flex-1 text-md font-medium text-soft">{texts.title}</span>
             {usage && (
               <span className="whitespace-nowrap">
-                {usage.percent}%<span className="hidden @min-[216px]:inline"> usado</span>
+                {usage.percent}%
+                <span className="hidden @min-[216px]:inline">{texts.usedSuffix}</span>
               </span>
             )}
           </>
@@ -62,10 +61,10 @@ export function StorageIndicator({ isExpanded }: { isExpanded: boolean }) {
             />
           </div>
           <div className="flex flex-col gap-1.25">
-            <LegendRow marker="bg-primary" label="Usado" value={usage?.used ?? UNAVAILABLE} />
+            <LegendRow marker="bg-primary" label={texts.used} value={usage?.used ?? UNAVAILABLE} />
             <LegendRow
               marker="border border-line-control-hover"
-              label="Livre"
+              label={texts.free}
               value={usage?.available ?? UNAVAILABLE}
             />
           </div>

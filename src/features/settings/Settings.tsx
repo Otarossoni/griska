@@ -1,34 +1,34 @@
 import { useState } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { useSettings } from "@/lib/use-settings";
 import { GeneralSettings } from "./components/GeneralSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
 
-const categories = {
-  general: ["Geral", "Idioma, aparência e comportamento da janela."],
-  audio: ["Áudio", "Dispositivos usados para capturar sua voz e o som do computador."],
-  recording: ["Gravação", "Formato dos novos arquivos e transcrição."],
-  storage: ["Armazenamento", "Onde as gravações ficam salvas neste computador."],
-  integrations: [
-    "Integrações",
-    "Conecte o Griska a aplicativos instalados neste computador. Nada é enviado pela internet.",
-  ],
-  privacy: ["Privacidade", "Como o Griska trata a captura e os seus dados."],
-  about: ["Sobre", "Versão, licenças e atualizações."],
-} satisfies Record<string, [title: string, description: string]>;
+/** Their texts are in `categories` of the settings in the catalogs. */
+const categories = [
+  "general",
+  "audio",
+  "recording",
+  "storage",
+  "integrations",
+  "privacy",
+  "about",
+] as const;
 
-type Category = keyof typeof categories;
+type Category = (typeof categories)[number];
 
 export function Settings({ onError }: { onError: (message: string) => void }) {
   const { settings, save } = useSettings(onError);
   const [category, setCategory] = useState<Category>("general");
-  const [title, description] = categories[category];
+  const { t } = useI18n();
+  const { title, description } = t.settings.categories[category];
 
   return (
     <div className="flex max-w-275 flex-wrap items-start gap-7 px-5.5 pt-5 pb-7">
-      <nav aria-label="Categorias" className="flex shrink-0 basis-45 flex-col gap-0.5">
-        {(Object.keys(categories) as Category[]).map((key) => {
+      <nav aria-label={t.settings.categoriesLabel} className="flex shrink-0 basis-45 flex-col gap-0.5">
+        {categories.map((key) => {
           const isCurrent = key === category;
           return (
             <button
@@ -43,7 +43,7 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
                   : "text-nav hover:bg-surface-hover hover:text-foreground",
               )}
             >
-              {categories[key][0]}
+              {t.settings.categories[key].title}
             </button>
           );
         })}

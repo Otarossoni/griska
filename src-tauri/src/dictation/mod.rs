@@ -17,6 +17,7 @@ use std::{
 use chrono::Local;
 use serde::Serialize;
 
+use crate::i18n::tr;
 use crate::{
     recorder::{OpenSources, Opened, Request, SourceEvent},
     transcription::{engine::Engine, transcript::plain_text},
@@ -27,11 +28,6 @@ use phrases::Phrases;
 const QUEUE_BLOCKS: usize = 1_024;
 const LISTEN_TIMEOUT: Duration = Duration::from_millis(25);
 const LEVEL_INTERVAL: Duration = Duration::from_millis(100);
-
-const RECORDING: &str = "Finalize a gravação em andamento para usar o ditado.";
-const NO_MICROPHONE: &str = "Não foi possível abrir o microfone.";
-const LOST: &str = "O microfone foi desconectado. O ditado foi finalizado.";
-const FAILED: &str = "Não foi possível transcrever o ditado. Tente de novo.";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(
@@ -144,7 +140,7 @@ impl Dictation {
         // for `controls`.
         if (self.shared.is_recording)() {
             self.shared.is_active.store(false, Ordering::SeqCst);
-            return Err(RECORDING.to_owned());
+            return Err(tr().dictation_while_recording.to_owned());
         }
 
         let (sender, received) = mpsc::channel();
@@ -154,14 +150,14 @@ impl Dictation {
         std::thread::spawn(move || {
             let run = || shared.run(microphone_id, &ready, received);
             if catch_unwind(AssertUnwindSafe(run)).is_err() {
-                shared.observer.notice(FAILED);
+                shared.observer.notice(tr().dictation_failed);
                 shared.set_state(DictationState::Idle);
             }
             shared.is_active.store(false, Ordering::SeqCst);
         });
         started
             .recv()
-            .unwrap_or_else(|_| Err(NO_MICROPHONE.to_owned()))?;
+            .unwrap_or_else(|_| Err(tr().microphone_not_opened.to_owned()))?;
         *controls = Some(sender);
         Ok(())
     }
@@ -254,7 +250,7 @@ impl Shared {
         drop(controls);
         drop(phrases);
         if end == End::MicrophoneLost {
-            self.observer.notice(LOST);
+            self.observer.notice(tr().dictation_microphone_lost);
         }
         match writer.join() {
             Ok(Ok(has_text)) => {
@@ -264,9 +260,9 @@ impl Shared {
             }
             Ok(Err(error)) => {
                 eprintln!("Could not transcribe the dictation: {error}");
-                self.observer.notice(FAILED);
+                self.observer.notice(tr().dictation_failed);
             }
-            Err(_) => self.observer.notice(FAILED),
+            Err(_) => self.observer.notice(tr().dictation_failed),
         }
         self.set_state(DictationState::Idle);
     }
@@ -402,10 +398,10 @@ impl Microphone {
         let source = opened
             .sources
             .first()
-            .ok_or_else(|| NO_MICROPHONE.to_owned())?;
+            .ok_or_else(|| tr().microphone_not_opened.to_owned())?;
         let phrases = Phrases::new(source.sample_rate).map_err(|error| {
             eprintln!("Could not prepare the microphone: {error}");
-            NO_MICROPHONE.to_owned()
+            tr().microphone_not_opened.to_owned()
         })?;
         Ok(Self {
             channels: usize::from(source.channels).max(1),
@@ -781,7 +777,10 @@ mod tests {
         setup.wait_for(&Paused);
 
         setup.has_microphone.store(false, Ordering::SeqCst);
-        assert_eq!(setup.dictation.resume(), Err(NO_MICROPHONE.to_owned()));
+        assert_eq!(
+            setup.dictation.resume(),
+            Err(tr().microphone_not_opened.to_owned())
+        );
         assert!(matches!(
             setup.dictation.state(),
             DictationState::Paused { .. }
@@ -810,7 +809,7 @@ mod tests {
         let setup = setup(numbered());
         setup.has_microphone.store(false, Ordering::SeqCst);
 
-        assert_eq!(setup.start(), Err(NO_MICROPHONE.to_owned()));
+        assert_eq!(setup.start(), Err(tr().microphone_not_opened.to_owned()));
         setup.wait_idle();
         assert_eq!(setup.events(), []);
     }
@@ -832,7 +831,10 @@ mod tests {
         let setup = setup(numbered());
         setup.is_recording.store(true, Ordering::SeqCst);
 
-        assert_eq!(setup.start(), Err(RECORDING.to_owned()));
+        assert_eq!(
+            setup.start(),
+            Err(tr().dictation_while_recording.to_owned())
+        );
         assert!(!setup.is_open());
         setup.wait_idle();
     }
@@ -886,7 +888,7 @@ mod tests {
 
         let events = setup.events();
         assert!(events.contains(&text("Frase 1.")));
-        assert!(events.contains(&notice(LOST)));
+        assert!(events.contains(&notice(tr().dictation_microphone_lost)));
         assert!(!events.contains(&Completed));
     }
 
@@ -897,7 +899,10 @@ mod tests {
             setup.speak();
             setup.stay_quiet();
             setup.wait_idle();
-            assert_eq!(setup.events(), [Listening, Finishing, notice(FAILED), Idle]);
+            assert_eq!(
+                setup.events(),
+                [Listening, Finishing, notice(tr().dictation_failed), Idle]
+            );
             assert!(!setup.is_open());
         };
 

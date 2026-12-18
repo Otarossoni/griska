@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
+import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
 import type { Recorder } from "@/lib/use-recorder";
@@ -26,6 +27,7 @@ type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen"> & {
 
 function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
   const { items, view, reset } = library;
+  const { t } = useI18n();
 
   /** While selecting, a click anywhere on a recording marks it. */
   function handleOpen(id: string, event: MouseEvent) {
@@ -36,12 +38,10 @@ function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-5 py-16 text-center">
-        <p className="text-xl font-semibold">Nada encontrado</p>
-        <p className="text-md text-muted">
-          Nenhuma gravação corresponde à busca e aos filtros atuais.
-        </p>
+        <p className="text-xl font-semibold">{t.recordings.nothingFound}</p>
+        <p className="text-md text-muted">{t.recordings.nothingMatches}</p>
         <Button className="mt-2" onClick={reset}>
-          Limpar busca e filtros
+          {t.recordings.resetSearch}
         </Button>
       </div>
     );
@@ -100,6 +100,7 @@ function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
 export function Recordings({ library, recorder, isLoading, onOpen, onError }: RecordingsProps) {
   const { items, totalCount } = library;
   const selection = useSelection(items);
+  const { t } = useI18n();
   // Loading takes a few milliseconds; nothing is better than flashing an empty library.
   if (isLoading) return null;
 
@@ -115,7 +116,7 @@ export function Recordings({ library, recorder, isLoading, onOpen, onError }: Re
             <LibraryToolbar library={library} />
           )}
           <p className="text-sm text-subtle">
-            {items.length} de {totalCount} {totalCount === 1 ? "gravação" : "gravações"} ·{" "}
+            {t.recordings.count(items.length, totalCount)} ·{" "}
             {formatBytes(items.reduce((total, { sizeBytes }) => total + sizeBytes, 0))}
           </p>
           <LibraryContent library={library} selection={selection} onOpen={onOpen} />

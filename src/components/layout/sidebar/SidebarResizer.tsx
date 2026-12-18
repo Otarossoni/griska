@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { SIDEBAR_WIDTH, clampSidebarWidth } from "./sidebar-width";
 
@@ -19,6 +20,7 @@ export function SidebarResizer({
   onResizingChange,
 }: SidebarResizerProps) {
   const dragStart = useRef({ pointerX: 0, width: 0 });
+  const { t } = useI18n();
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -49,7 +51,7 @@ export function SidebarResizer({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Redimensionar barra lateral"
+      aria-label={t.window.resizeSidebar}
       aria-valuenow={width}
       aria-valuemin={SIDEBAR_WIDTH.min}
       aria-valuemax={SIDEBAR_WIDTH.max}

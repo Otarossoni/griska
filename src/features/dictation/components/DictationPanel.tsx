@@ -4,6 +4,8 @@ import { useEffect, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { LevelMeter } from "@/components/ui/LevelMeter";
 import { LiveWave } from "@/components/ui/LiveWave";
+import { useI18n } from "@/i18n/i18n";
+import type { Messages } from "@/i18n/locales/pt-BR";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/format-duration";
 import { toLoudness } from "@/lib/loudness";
@@ -21,41 +23,45 @@ function describe(
   model: ModelStatus | undefined,
   microphone: AudioSource,
   hasText: boolean,
+  texts: Messages["dictation"],
 ): Situation {
   switch (state.status) {
     case "listening":
-      return { message: "Ouvindo", action: "pause" };
+      return { message: texts.listening, action: "pause" };
     case "paused":
-      return { message: "Ditado pausado", action: "resume" };
+      return { message: texts.paused, action: "resume" };
     case "finishing":
-      return { message: "Finalizando transcrição…", action: "wait" };
+      return { message: texts.finishing, action: "wait" };
   }
   if (isRecording) {
     return {
-      message: "Finalize a gravação em andamento para usar o ditado.",
+      message: texts.whileRecording,
       action: "start",
       isBlocked: true,
     };
   }
   switch (model?.status) {
     case "missing":
-      return { message: "O modelo de transcrição não foi baixado.", action: "download" };
+      return { message: texts.modelMissing, action: "download" };
     case "offline":
-      return { message: "Sem conexão. Tentando de novo em breve.", action: "wait" };
+      return { message: texts.offline, action: "wait" };
     case "downloading":
     case "paused":
-      return { message: `Baixando modelo ${Math.floor(model.progress * 100)}%`, action: "wait" };
+      return {
+        message: texts.downloading(Math.floor(model.progress * 100)),
+        action: "wait",
+      };
   }
   if (!microphone.selected && !microphone.isLoading) {
     return {
-      message: "Nenhum microfone disponível. Conecte um dispositivo para ditar.",
+      message: texts.noMicrophone,
       action: "start",
       isBlocked: true,
     };
   }
   const isReady = model !== undefined && microphone.selected !== undefined;
   return {
-    message: hasText ? "Comece outro ou continue este texto" : "Fale e o texto aparece abaixo",
+    message: hasText ? texts.continueOrNew : texts.speak,
     action: "start",
     isBlocked: !isReady,
   };
@@ -65,6 +71,7 @@ function describe(
 function Clock({ state }: { state: DictationState }) {
   const [now, setNow] = useState(Date.now);
   const isListening = state.status === "listening";
+  const { t } = useI18n();
   useEffect(() => {
     if (!isListening) return;
     const interval = setInterval(() => setNow(Date.now()), 250);
@@ -76,7 +83,7 @@ function Clock({ state }: { state: DictationState }) {
   return (
     <span
       role="timer"
-      aria-label="Tempo de ditado"
+      aria-label={t.dictation.clock}
       className="text-eyebrow leading-none font-medium tracking-tight tabular-nums"
     >
       {formatDuration((state.recordedMs + current) / 1000)}
@@ -113,12 +120,15 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
   const { state, levels, start, continueText, pause, resume, finish } = dictation;
   const hasText = dictation.text.trim() !== "";
   const model = useModelStatus();
+  const { t } = useI18n();
+  const texts = t.dictation;
   const { message, action, isBlocked } = describe(
     state,
     isRecording,
     model,
     microphone,
     hasText,
+    texts,
   );
   const isListening = state.status === "listening";
   const isPaused = state.status === "paused";
@@ -126,7 +136,7 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
 
   return (
     <section
-      aria-label="Ditado"
+      aria-label={texts.label}
       className={cn(
         "flex min-h-28 flex-wrap items-center gap-5 rounded-xl border bg-hero px-5 py-4.5",
         isListening ? "border-primary/35" : "border-line-strong",
@@ -136,11 +146,11 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
         <div className="flex shrink-0 items-center gap-2.5">
           <Button variant="primary" size="pill" disabled={isBlocked} onClick={start}>
             <Mic size={17} aria-hidden="true" />
-            {hasText ? "Novo ditado" : "Iniciar ditado"}
+            {hasText ? texts.new : texts.start}
           </Button>
           {hasText && (
             <Button size="pill" disabled={isBlocked} onClick={continueText}>
-              Continuar
+              {texts.continue}
             </Button>
           )}
         </div>
@@ -150,17 +160,17 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
           {isListening ? (
             <Button size="pill" onClick={pause}>
               <Pause size={14} fill="currentColor" aria-hidden="true" />
-              Pausar
+              {texts.pause}
             </Button>
           ) : (
             <Button variant="primary" size="pill" onClick={resume}>
               <Play size={14} fill="currentColor" aria-hidden="true" />
-              Retomar
+              {texts.resume}
             </Button>
           )}
           <Button size="pill" onClick={finish}>
             <Square size={11} fill="currentColor" aria-hidden="true" />
-            Finalizar
+            {texts.finish}
           </Button>
         </div>
       )}
@@ -172,7 +182,7 @@ export function DictationPanel({ dictation, microphone, isRecording }: Dictation
       {action === "download" && (
         <Button variant="primary" onClick={() => void invoke("retry_model_download")}>
           <Download size={15} aria-hidden="true" />
-          Baixar modelo
+          {texts.downloadModel}
         </Button>
       )}
 

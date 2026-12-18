@@ -1,5 +1,6 @@
 import { Captions, House, Library, Settings, type LucideIcon } from "lucide-react";
 import { Waveform } from "@/components/ui/Waveform";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { recordingTone, type Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
@@ -10,16 +11,15 @@ import { SidebarItem } from "./SidebarItem";
 import { StorageIndicator } from "./StorageIndicator";
 
 type NavItem = {
-  label: string;
   icon: LucideIcon;
   screen: Screen;
 };
 
 const navItems: NavItem[] = [
-  { label: "Início", icon: House, screen: "home" },
-  { label: "Gravações", icon: Library, screen: "recordings" },
-  { label: "Ditado", icon: Captions, screen: "dictation" },
-  { label: "Configurações", icon: Settings, screen: "settings" },
+  { icon: House, screen: "home" },
+  { icon: Library, screen: "recordings" },
+  { icon: Captions, screen: "dictation" },
+  { icon: Settings, screen: "settings" },
 ];
 
 const RECENT_LIMIT = 4;
@@ -58,6 +58,7 @@ export function Sidebar({
   onNavigate,
   onOpenRecording,
 }: SidebarProps) {
+  const { t } = useI18n();
   /** Collapsed, the devices are hidden, so the home warns that one is missing. */
   const isWarningOfDevices =
     !isExpanded && (isMissing(audioSources.microphone) || isMissing(audioSources.system));
@@ -73,13 +74,14 @@ export function Sidebar({
       style={isExpanded ? { width } : undefined}
     >
       <div className="scroll-area flex min-h-0 flex-1 flex-col px-2.5 py-3.5">
-        <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
-          {navItems.map(({ label, icon: Icon, screen: target }) => {
+        <nav aria-label={t.sidebar.mainNavigation} className="flex flex-col gap-0.5">
+          {navItems.map(({ icon: Icon, screen: target }) => {
             const hasWarning = target === "home" && isWarningOfDevices;
+            const label = t.screens[target];
             return (
               <SidebarItem
-                key={label}
-                label={hasWarning ? `${label} · Falta um dispositivo de áudio` : label}
+                key={target}
+                label={hasWarning ? t.sidebar.missingDevice(label) : label}
                 isExpanded={isExpanded}
                 isActive={target === screen}
                 onClick={() => onNavigate(target)}
@@ -105,7 +107,7 @@ export function Sidebar({
                   ) : target === "dictation" && isDictating ? (
                     <span
                       role="img"
-                      aria-label="Ditado em andamento"
+                      aria-label={t.sidebar.dictating}
                       className="size-1.75 animate-record rounded-full bg-primary"
                     />
                   ) : undefined
@@ -117,11 +119,11 @@ export function Sidebar({
 
         {isExpanded && (
           <>
-            <SectionLabel>Dispositivos</SectionLabel>
+            <SectionLabel>{t.sidebar.devices}</SectionLabel>
             <SidebarDevice kind="microphone" source={audioSources.microphone} isLocked={isRecording || isDictating} />
             <SidebarDevice kind="system" source={audioSources.system} isLocked={isRecording} />
 
-            {recordings.length > 0 && <SectionLabel>Recentes</SectionLabel>}
+            {recordings.length > 0 && <SectionLabel>{t.sidebar.recent}</SectionLabel>}
             {recordings.slice(0, RECENT_LIMIT).map((recording) => (
               <SidebarItem
                 key={recording.id}

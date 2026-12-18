@@ -13,6 +13,7 @@ use flac_codec::{
 };
 use hound::WavReader;
 
+use crate::i18n::tr;
 use crate::{
     library::{Library, LibraryError, Metadata, RecordingState, Track},
     settings::AudioFormat,
@@ -61,11 +62,11 @@ pub fn convert_recording(
             }
             Ok(Outcome::Empty) => {}
             Ok(Outcome::NoSpace) => {
-                warning = Some("Sem espaço para converter. O áudio foi mantido em WAV.");
+                warning = Some(tr().no_space_to_convert);
             }
             Err(error) => {
                 eprintln!("Could not convert {}: {error}", wav.display());
-                warning = Some("A conversão para FLAC falhou. O áudio foi mantido em WAV.");
+                warning = Some(tr().conversion_failed);
             }
         }
     }
@@ -91,10 +92,7 @@ pub fn convert_or_warn(
 ) {
     if let Err(error) = convert_recording(library, id, free_space) {
         eprintln!("Could not convert {id}: {error}");
-        warn(
-            "Não foi possível concluir a conversão de uma gravação. O áudio foi mantido. \
-             Feche e abra o Griska para tentar de novo.",
-        );
+        warn(tr().conversion_not_finished);
     }
 }
 

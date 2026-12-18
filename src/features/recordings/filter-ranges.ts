@@ -1,3 +1,4 @@
+import { getMessages } from "@/i18n/i18n";
 import { fromDay } from "@/lib/day";
 import { formatDay } from "@/lib/format-recorded-at";
 
@@ -15,17 +16,21 @@ export function isInRange<T extends string | number>(value: T, range: Range<T>):
   return (from === undefined || value >= from) && (to === undefined || value <= to);
 }
 
-/** Formats as `1 a 10 dez`. Undefined without limits. */
+/** Formats as `Dec 1 to Dec 10`, or `1 a 10 dez` in Portuguese. Undefined without limits. */
 export function formatDayRange(range: Range<string>): string | undefined {
+  const { formats } = getMessages();
   const { from, to } = sortRange(range);
   if (from && to) {
     if (from === to) return formatDay(fromDay(to));
     const isSameMonth = from.slice(0, 7) === to.slice(0, 7);
-    const start = isSameMonth ? fromDay(from).getDate() : formatDay(fromDay(from));
-    return `${start} a ${formatDay(fromDay(to))}`;
+    const start =
+      isSameMonth && formats.shortensSameMonth
+        ? fromDay(from).getDate()
+        : formatDay(fromDay(from));
+    return formats.range(start, formatDay(fromDay(to)));
   }
-  if (from) return `Desde ${formatDay(fromDay(from))}`;
-  return to && `Até ${formatDay(fromDay(to))}`;
+  if (from) return formats.since(formatDay(fromDay(from)));
+  return to && formats.upTo(formatDay(fromDay(to)));
 }
 
 /** Formats seconds as `34 s`, `2 min 34 s` or `1 h 5 min`. */
@@ -39,15 +44,16 @@ function formatLength(total: number): string {
   return used.map(([amount, unit]) => `${amount} ${unit}`).join(" ") || "0 s";
 }
 
-/** Formats a range of seconds as `5 a 20 min` or `30 s a 2 min 34 s`. Undefined without limits. */
+/** Formats a range of seconds as `5 to 20 min` or `30 s to 2 min 34 s`. Undefined without limits. */
 export function formatDurationRange(range: Range<number>): string | undefined {
+  const { formats } = getMessages();
   const { from, to } = sortRange(range);
   if (from !== undefined && to !== undefined) {
     if (from === to) return formatLength(to);
-    if (to < 60) return `${from} a ${to} s`;
+    if (to < 60) return formats.range(from, `${to} s`);
     const isWholeMinutes = from > 0 && to < 3600 && from % 60 === 0 && to % 60 === 0;
-    return `${isWholeMinutes ? from / 60 : formatLength(from)} a ${formatLength(to)}`;
+    return formats.range(isWholeMinutes ? from / 60 : formatLength(from), formatLength(to));
   }
-  if (from !== undefined) return `${formatLength(from)} ou mais`;
-  return to === undefined ? undefined : `Até ${formatLength(to)}`;
+  if (from !== undefined) return formats.orMore(formatLength(from));
+  return to === undefined ? undefined : formats.upTo(formatLength(to));
 }

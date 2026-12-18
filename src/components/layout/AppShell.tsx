@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { Recording } from "@/lib/recording";
-import { screenTitles, type Screen } from "@/lib/screens";
+import type { Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import { useIsMaximized } from "@/lib/use-is-maximized";
 import type { Recorder } from "@/lib/use-recorder";
@@ -51,6 +52,7 @@ export function AppShell({
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH.default);
   const [isResizing, setIsResizing] = useState(false);
   const isMaximized = useIsMaximized();
+  const { t } = useI18n();
   const isHomeVisible = screen === "home" && openTitle === undefined;
 
   return (
@@ -87,11 +89,11 @@ export function AppShell({
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
-            title={openTitle ?? screenTitles[screen]}
+            title={openTitle ?? t.screens[screen]}
             parent={
               openTitle === undefined
                 ? undefined
-                : { title: screenTitles.recordings, onOpen: () => onNavigate("recordings") }
+                : { title: t.screens.recordings, onOpen: () => onNavigate("recordings") }
             }
             recorder={recorder}
             hasRecordingActions={screen !== "dictation" || openTitle !== undefined}

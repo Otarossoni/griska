@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { DeviceMenu } from "@/components/ui/DeviceMenu";
 import { LiveWave } from "@/components/ui/LiveWave";
-import { audioSourceLabels } from "@/lib/audio-source-labels";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSource, AudioSources } from "@/lib/use-audio-sources";
 import type { RecorderState, SourceLevels } from "@/lib/use-recorder";
@@ -39,13 +39,13 @@ type HeroSourceProps = {
 
 /** A device in the hero, in the same place before and during a recording. */
 export function HeroSource({ kind, source, state, levels, isLocked }: HeroSourceProps) {
-  const { name } = audioSourceLabels[kind];
+  const { t } = useI18n();
+  const { name } = t.audioSources[kind];
   const isRecording = state.status === "recording";
   const recorded = isRecording ? state.sources.find((item) => item.kind === kind) : undefined;
   const deviceName = isRecording
-    ? (recorded?.deviceName ?? "Fora desta gravação")
-    : (source.selected?.name ??
-      (source.isLoading ? "Procurando…" : "Nenhum dispositivo encontrado"));
+    ? (recorded?.deviceName ?? t.home.notInRecording)
+    : (source.selected?.name ?? (source.isLoading ? t.common.searching : t.home.noDeviceFound));
 
   return (
     <li className="flex min-h-0 max-h-24 flex-1 flex-col gap-1.5">
@@ -58,16 +58,16 @@ export function HeroSource({ kind, source, state, levels, isLocked }: HeroSource
           {deviceName}
         </span>
         {recorded?.isLost && (
-          <span className="ml-auto shrink-0 text-warning">Desconectado</span>
+          <span className="ml-auto shrink-0 text-warning">{t.common.disconnected}</span>
         )}
         {!isRecording && (
           <DeviceMenu source={source} isLocked={isLocked}>
             <Button
               size="xs"
-              aria-label={`Alterar ${name}`}
+              aria-label={t.home.changeDevice(name)}
               className="ml-auto bg-background/45 text-foreground"
             >
-              Alterar
+              {t.home.change}
             </Button>
           </DeviceMenu>
         )}

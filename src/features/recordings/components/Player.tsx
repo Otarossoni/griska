@@ -1,5 +1,6 @@
 import { Pause, Play, RotateCcw, RotateCw, Volume1 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 import { formatDuration } from "@/lib/format-duration";
 import type { RecordingPlayer } from "@/lib/use-player";
 import { SeekBar } from "./SeekBar";
@@ -22,13 +23,15 @@ type PlayerProps = {
 export function Player({ player, levels, durationSeconds, isLocked }: PlayerProps) {
   const { positionSeconds, speed } = player;
   const PlayIcon = player.isPlaying ? Pause : Play;
+  const { t, language } = useI18n();
+  const texts = t.recording.player;
 
   const skip = (seconds: number) =>
     void player.seek(Math.min(durationSeconds, Math.max(0, positionSeconds + seconds)));
 
   return (
     <section
-      aria-label="Player de áudio"
+      aria-label={texts.label}
       className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface-translucent px-5 pt-4.5 pb-3.5"
     >
       <SeekBar
@@ -47,8 +50,8 @@ export function Player({ player, levels, durationSeconds, isLocked }: PlayerProp
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            aria-label="Retroceder 10 segundos"
-            title="Retroceder 10 s"
+            aria-label={texts.back}
+            title={texts.backHint}
             disabled={isLocked}
             onClick={() => skip(-SKIP_SECONDS)}
             className={skipClass}
@@ -57,7 +60,7 @@ export function Player({ player, levels, durationSeconds, isLocked }: PlayerProp
           </button>
           <button
             type="button"
-            aria-label={player.isPlaying ? "Pausar" : "Tocar"}
+            aria-label={player.isPlaying ? texts.pause : texts.play}
             disabled={isLocked}
             onClick={player.toggle}
             className="grid size-11.5 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-120 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50"
@@ -66,8 +69,8 @@ export function Player({ player, levels, durationSeconds, isLocked }: PlayerProp
           </button>
           <button
             type="button"
-            aria-label="Avançar 10 segundos"
-            title="Avançar 10 s"
+            aria-label={texts.forward}
+            title={texts.forwardHint}
             disabled={isLocked}
             onClick={() => skip(SKIP_SECONDS)}
             className={skipClass}
@@ -78,19 +81,19 @@ export function Player({ player, levels, durationSeconds, isLocked }: PlayerProp
         <div className="flex flex-1 items-center justify-end gap-2.5">
           <Button
             size="sm"
-            aria-label="Velocidade de reprodução"
-            title="Velocidade de reprodução"
+            aria-label={texts.speed}
+            title={texts.speed}
             disabled={isLocked}
             onClick={() =>
               player.setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1)
             }
             className="min-w-13 justify-center"
           >
-            {speed.toLocaleString("pt-BR")}×
+            {speed.toLocaleString(language)}×
           </Button>
           <Volume1 size={16} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
           <VolumeSlider
-            label="Volume"
+            label={texts.volume}
             value={player.volume}
             disabled={isLocked}
             onChange={player.setVolume}
@@ -98,7 +101,7 @@ export function Player({ player, levels, durationSeconds, isLocked }: PlayerProp
           />
         </div>
       </div>
-      {isLocked && <p className="text-sm text-muted">Pare a gravação para ouvir.</p>}
+      {isLocked && <p className="text-sm text-muted">{t.common.stopRecordingToListen}</p>}
     </section>
   );
 }

@@ -1,5 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { syncLanguage } from "@/i18n/i18n";
+import type { Language } from "@/i18n/languages";
 import type { AudioFormat } from "./recording";
 import { applyTheme, storedTheme, type Theme } from "./theme";
 
@@ -16,6 +18,8 @@ export type Settings = {
   tray: boolean;
   onClose: CloseAction;
   theme: Theme;
+  /** Of the interface. `null` follows the operating system. */
+  language: Language | null;
 };
 
 /** Settings are saved as soon as they change. */
@@ -31,6 +35,7 @@ export function useSettings(onError: (message: string) => void) {
         tray: true,
         onClose: "tray",
         theme: storedTheme(),
+        language: null,
       });
   }, []);
 
@@ -46,7 +51,10 @@ export function useSettings(onError: (message: string) => void) {
       setSettings(previous);
       applyTheme(previous.theme);
       onError(String(error));
+      return;
     }
+    // After saving, because Rust only then knows the language.
+    if (next.language !== previous.language) await syncLanguage(next.language);
   }
 
   return { settings, save: (change: Partial<Settings>) => void save(change) };

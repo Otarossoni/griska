@@ -1,3 +1,5 @@
+import { getMessages } from "@/i18n/i18n";
+import type { Messages } from "@/i18n/locales/pt-BR";
 import { toDay } from "@/lib/day";
 import { daysSince } from "@/lib/format-recorded-at";
 import type { Recording } from "@/lib/recording";
@@ -15,14 +17,23 @@ export type Filters = {
 
 export const NO_FILTERS: Filters = { options: [] };
 
+/** Text of a group or of an option, in the language in use. */
+export const filterLabel = {
+  group: (group: FilterGroup) => getMessages().recordings.filters.groups[group.id],
+  option: (option: FilterOption) => getMessages().recordings.filters.options[option.id],
+};
+
+type FilterTexts = Messages["recordings"]["filters"];
+
 type FilterOption = {
-  id: string;
-  label: string;
+  /** Also the key of its text, in `options` of the filters in the catalogs. */
+  id: keyof FilterTexts["options"];
   matches: (recording: Recording) => boolean;
 };
 
 export type FilterGroup = {
-  label: string;
+  /** Also the key of its text, in `groups` of the filters in the catalogs. */
+  id: keyof FilterTexts["groups"];
   /** Whether choosing an option replaces the previous one. */
   isExclusive?: boolean;
   /** Range that can be used in place of the options. */
@@ -33,39 +44,37 @@ export type FilterGroup = {
 /** Option ids are unique across groups. */
 export const filterGroups: FilterGroup[] = [
   {
-    label: "Período",
+    id: "period",
     isExclusive: true,
     custom: "days",
     options: [
-      { id: "today", label: "Hoje", matches: (r) => daysSince(r.recordedAt) < 1 },
-      { id: "week", label: "Últimos 7 dias", matches: (r) => daysSince(r.recordedAt) < 7 },
-      { id: "month", label: "Últimos 30 dias", matches: (r) => daysSince(r.recordedAt) < 30 },
+      { id: "today", matches: (r) => daysSince(r.recordedAt) < 1 },
+      { id: "week", matches: (r) => daysSince(r.recordedAt) < 7 },
+      { id: "month", matches: (r) => daysSince(r.recordedAt) < 30 },
     ],
   },
   {
-    label: "Duração",
+    id: "duration",
     custom: "seconds",
     options: [
-      { id: "up-to-1", label: "Até 1 min", matches: (r) => r.durationSeconds <= MINUTE },
+      { id: "up-to-1", matches: (r) => r.durationSeconds <= MINUTE },
       {
         id: "1-to-15",
-        label: "1 a 15 min",
         matches: (r) => r.durationSeconds > MINUTE && r.durationSeconds <= 15 * MINUTE,
       },
       {
         id: "15-to-45",
-        label: "15 a 45 min",
         matches: (r) => r.durationSeconds > 15 * MINUTE && r.durationSeconds <= 45 * MINUTE,
       },
-      { id: "over-45", label: "Mais de 45 min", matches: (r) => r.durationSeconds > 45 * MINUTE },
+      { id: "over-45", matches: (r) => r.durationSeconds > 45 * MINUTE },
     ],
   },
   {
-    label: "Transcrição",
+    id: "transcription",
     options: [
-      { id: "not-transcribed", label: "Sem transcrição", matches: (r) => r.transcription === "none" },
-      { id: "queued", label: "Na fila", matches: (r) => r.transcription === "pending" },
-      { id: "transcribed", label: "Transcrita", matches: (r) => r.transcription === "done" },
+      { id: "not-transcribed", matches: (r) => r.transcription === "none" },
+      { id: "queued", matches: (r) => r.transcription === "pending" },
+      { id: "transcribed", matches: (r) => r.transcription === "done" },
     ],
   },
 ];
@@ -119,10 +128,10 @@ export function listActiveFilters(filters: Filters): ActiveFilter[] {
   return filterGroups.flatMap((group) => {
     const active: ActiveFilter[] = group.options
       .filter(({ id }) => filters.options.includes(id))
-      .map(({ id, label }) => ({
-        key: id,
-        label,
-        remove: (current) => toggleOption(current, group, id),
+      .map((option) => ({
+        key: option.id,
+        label: filterLabel.option(option),
+        remove: (current) => toggleOption(current, group, option.id),
       }));
     const label =
       group.custom === "days"

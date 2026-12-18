@@ -2,6 +2,7 @@ mod audio;
 mod commands;
 mod convert;
 mod dictation;
+mod i18n;
 mod json_file;
 mod library;
 mod player;
@@ -67,6 +68,7 @@ pub fn run() {
             commands::delete_recordings,
             commands::get_settings,
             commands::save_settings,
+            commands::get_language,
             commands::hide_window,
             commands::quit_app,
             commands::player_load,

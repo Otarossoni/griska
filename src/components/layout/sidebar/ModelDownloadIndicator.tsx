@@ -1,31 +1,27 @@
 import { Download } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { useModelDownload, type ModelDownload } from "@/lib/use-model-download";
-
-const details: Record<ModelDownload["status"], string> = {
-  downloading: "Baixando o modelo. Você já pode gravar.",
-  paused: "Pausado durante a gravação.",
-  offline: "Sem conexão. Tentando de novo em breve.",
-};
+import { useModelDownload } from "@/lib/use-model-download";
 
 /** Takes no space once the transcription model is in the computer. */
 export function ModelDownloadIndicator({ isExpanded }: { isExpanded: boolean }) {
   const download = useModelDownload();
+  const texts = useI18n().t.sidebar.model;
   if (!download) return null;
 
   const percent = Math.floor(download.progress * 100);
-  const detail = details[download.status];
+  const detail = texts[download.status];
 
   return (
     <div
-      title={`Transcrição: ${percent}%. ${detail}`}
+      title={texts.tooltip(percent, detail)}
       className="flex shrink-0 flex-col gap-2.5 border-t border-line-subtle px-4 py-3.5 text-xs text-muted"
     >
       <div className={cn("flex items-center gap-1.5", !isExpanded && "justify-center")}>
         <Download size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
         {isExpanded && (
           <>
-            <span className="flex-1 text-md font-medium text-soft">Transcrição</span>
+            <span className="flex-1 text-md font-medium text-soft">{texts.title}</span>
             <span className="tabular-nums">{percent}%</span>
           </>
         )}
@@ -35,7 +31,7 @@ export function ModelDownloadIndicator({ isExpanded }: { isExpanded: boolean }) 
         <>
           <div
             role="progressbar"
-            aria-label="Download do modelo de transcrição"
+            aria-label={texts.progress}
             aria-valuenow={percent}
             className="flex h-1 overflow-hidden rounded-xs bg-line-subtle"
           >

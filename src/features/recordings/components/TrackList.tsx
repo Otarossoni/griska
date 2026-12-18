@@ -2,7 +2,7 @@ import { Volume1, VolumeX } from "lucide-react";
 import { useMemo } from "react";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { Waveform } from "@/components/ui/Waveform";
-import { audioSourceLabels } from "@/lib/audio-source-labels";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { Recording } from "@/lib/recording";
 import type { RecordingPlayer } from "@/lib/use-player";
@@ -26,6 +26,8 @@ type TrackListProps = {
 };
 
 export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProps) {
+  const { t } = useI18n();
+  const texts = t.recording.tracks;
   const levels = useMemo(
     () => ({
       microphone: halve(waveforms?.microphone ?? []),
@@ -41,17 +43,17 @@ export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProp
     >
       <div className="mb-1.5 flex items-baseline justify-between">
         <h2 id="tracks-title" className="text-lg font-bold">
-          Fontes de áudio
+          {texts.title}
         </h2>
         <span className="text-xs text-subtle">
-          {tracks.length > 1 ? "Faixas armazenadas separadamente" : "Gravada em faixa única"}
+          {tracks.length > 1 ? texts.separate : texts.single}
         </span>
       </div>
       {tracks.map(({ kind, deviceName }) => {
-        const { name } = audioSourceLabels[kind];
+        const { name } = t.audioSources[kind];
         const isMuted = player.muted.includes(kind);
         const volume = player.trackVolumes[kind] ?? 1;
-        const muteLabel = `${isMuted ? "Ativar" : "Silenciar"} ${name.toLowerCase()}`;
+        const muteLabel = isMuted ? texts.unmute(name) : texts.mute(name);
         const MuteIcon = isMuted ? VolumeX : Volume1;
         return (
           <div key={kind} className="flex items-center gap-3 border-t border-line-subtle py-3">
@@ -95,7 +97,7 @@ export function TrackList({ tracks, player, waveforms, isLocked }: TrackListProp
               <MuteIcon size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
             <VolumeSlider
-              label={`Volume: ${name}`}
+              label={texts.volume(name)}
               value={volume}
               disabled={isMuted || isLocked}
               onChange={(next) => player.setTrackVolume(kind, next)}

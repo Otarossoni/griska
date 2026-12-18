@@ -1,7 +1,9 @@
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 import type { Recorder } from "@/lib/use-recorder";
 
 export function EmptyLibrary({ recorder }: { recorder: Recorder }) {
+  const texts = useI18n().t.recordings.empty;
   return (
     <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-xl border border-line bg-empty-library px-6 pt-16 pb-18 text-center">
       <div aria-hidden="true" className="empty-dots absolute inset-0" />
@@ -17,9 +19,9 @@ export function EmptyLibrary({ recorder }: { recorder: Recorder }) {
         />
         <circle cx="84" cy="28" r="3" className="fill-record" />
       </svg>
-      <h2 className="relative text-3xl font-bold tracking-[-0.02em]">Sua biblioteca está vazia</h2>
+      <h2 className="relative text-3xl font-bold tracking-[-0.02em]">{texts.title}</h2>
       <p className="relative max-w-105 text-md leading-[1.55] text-muted">
-        As reuniões que você gravar aparecem aqui, salvas apenas neste computador.
+        {texts.description}
       </p>
       <Button
         variant="primary"
@@ -28,7 +30,7 @@ export function EmptyLibrary({ recorder }: { recorder: Recorder }) {
         disabled={!recorder.canStart}
         className="relative mt-1.5"
       >
-        Iniciar primeira gravação
+        {texts.start}
       </Button>
     </div>
   );

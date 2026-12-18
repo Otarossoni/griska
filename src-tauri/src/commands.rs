@@ -1,4 +1,5 @@
-//! Bridge between the interface and the recordings. Errors are texts in pt-BR.
+//! Bridge between the interface and the recordings. Errors are texts in the language of the
+//! interface.
 
 use std::{
     path::{Path, PathBuf},
@@ -12,6 +13,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
+use crate::i18n::{self, fill, tr, Language};
 use crate::{
     convert::convert_or_warn,
     dictation::{
@@ -57,6 +59,7 @@ pub struct AppState {
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let library = Library::new(storage_dir(app)?.join("recordings"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
+    i18n::set_current(Language::resolve(settings::load(&settings_path).language));
     let model_dir = storage_dir(app)?.join("models").join(model::NAME);
     let (downloaded_dir, prepared_dir) = (model_dir.clone(), model_dir.clone());
     let (repaired_dir, dictated_dir) = (model_dir.clone(), model_dir.clone());
@@ -446,6 +449,11 @@ pub fn get_recorder_state(state: State<'_, AppState>) -> RecorderState {
 pub fn list_recordings(state: State<'_, AppState>) -> Vec<RecordingSummary> {
     let mut recordings = state.library.list();
     for RecordingSummary { metadata, .. } in &mut recordings {
+        metadata.warnings = metadata
+            .warnings
+            .iter()
+            .map(|warning| i18n::localize_warning(warning))
+            .collect();
         // Nothing would ever finish it. Better to let the user ask again.
         if metadata.transcription == TranscriptionState::Pending
             && !state.transcriber.is_queued(&metadata.id)
@@ -521,10 +529,18 @@ pub fn save_settings(
     settings: Settings,
 ) -> Result<(), String> {
     settings::save(&state.settings_path, &settings)
-        .map_err(|error| format!("Não foi possível salvar as configurações: {error}"))?;
+        .map_err(|error| fill(tr().settings_not_saved, &[("error", &error)]))?;
+    i18n::set_current(Language::resolve(settings.language));
     let current = app.clone();
     let _ = app.run_on_main_thread(move || tray::set_visible(&current, settings.tray));
+    tray::refresh(&app);
     Ok(())
+}
+
+/// The language that the interface must use: the chosen one or the one of the system.
+#[tauri::command]
+pub fn get_language() -> Language {
+    i18n::current()
 }
 
 #[tauri::command]
@@ -553,7 +569,7 @@ pub fn get_waveforms(
             Ok((track.kind, peaks))
         })
         .collect::<std::io::Result<_>>()
-        .map_err(|error| format!("Não foi possível ler o áudio: {error}"))
+        .map_err(|error| fill(tr().audio_not_read, &[("error", &error)]))
 }
 
 /// Shows the files of a recording in the file manager of the system.
@@ -568,7 +584,7 @@ pub fn open_recording_folder(state: State<'_, AppState>, id: &str) -> Result<(),
     let mut child = std::process::Command::new(program)
         .arg(dir)
         .spawn()
-        .map_err(|error| format!("Não foi possível abrir a pasta: {error}"))?;
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
     // It may last as long as the file manager, and must be waited for to be released.
     std::thread::spawn(move || child.wait());
     Ok(())
@@ -576,11 +592,11 @@ pub fn open_recording_folder(state: State<'_, AppState>, id: &str) -> Result<(),
 
 fn refuse_while_listening(state: &AppState) -> Result<(), String> {
     if state.recorder.is_busy() {
-        return Err("Pare a gravação para ouvir.".to_owned());
+        return Err(tr().stop_recording_to_listen.to_owned());
     }
     // The microphone would hear it.
     if state.dictation.is_active() {
-        return Err("Finalize o ditado para ouvir.".to_owned());
+        return Err(tr().finish_dictation_to_listen.to_owned());
     }
     Ok(())
 }
@@ -595,7 +611,7 @@ pub fn player_load(state: State<'_, AppState>, id: String) -> Result<(), String>
         .iter()
         .map(|track| Ok((track.kind, TrackReader::open(&dir.join(&track.file))?)))
         .collect::<std::io::Result<Vec<_>>>()
-        .map_err(|error| format!("Não foi possível abrir o áudio: {error}"))?;
+        .map_err(|error| fill(tr().audio_not_opened, &[("error", &error)]))?;
     state.player.load(id, Mixer::new(tracks));
     Ok(())
 }
@@ -660,7 +676,7 @@ pub fn get_transcript(
             eprintln!("Could not read the transcript of {id}: {error}");
             // It may have gone back to not transcribed.
             notify_library(&app);
-            Err("Não foi possível ler a transcrição. Transcreva de novo.".to_owned())
+            Err(tr().transcript_not_read.to_owned())
         }
     }
 }
@@ -688,7 +704,7 @@ pub fn retry_model_download(state: State<'_, AppState>) {
 #[tauri::command(async)]
 pub fn start_dictation(state: State<'_, AppState>, microphone_id: String) -> Result<(), String> {
     if !model::is_ready(&state.model_dir, &model::FILES) {
-        return Err("O modelo de transcrição ainda não foi baixado.".to_owned());
+        return Err(tr().model_not_downloaded.to_owned());
     }
     // Otherwise the microphone would hear the playback.
     state.player.close();
@@ -719,7 +735,7 @@ pub fn get_dictation_state(state: State<'_, AppState>) -> DictationState {
 pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
     app.clipboard().write_text(text).map_err(|error| {
         eprintln!("Could not copy: {error}");
-        "Não foi possível copiar o texto.".to_owned()
+        tr().text_not_copied.to_owned()
     })
 }
 

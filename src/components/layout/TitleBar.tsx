@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, PanelLeft, Square, X } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 import { GriskaMark } from "./GriskaMark";
 
 type TitleBarProps = {
@@ -17,7 +18,8 @@ function controlWindow(action: "minimize" | "toggleMaximize" | "close") {
 }
 
 export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) {
-  const toggleLabel = isSidebarExpanded ? "Recolher barra lateral" : "Expandir barra lateral";
+  const { t } = useI18n();
+  const toggleLabel = isSidebarExpanded ? t.window.collapseSidebar : t.window.expandSidebar;
 
   return (
     <div data-tauri-drag-region className="flex h-8.5 shrink-0 items-center pl-3">
@@ -36,7 +38,7 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
       <div className="ml-auto flex h-full">
         <button
           type="button"
-          aria-label="Minimizar"
+          aria-label={t.window.minimize}
           onClick={() => controlWindow("minimize")}
           className={controlClass}
         >
@@ -44,7 +46,7 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
         </button>
         <button
           type="button"
-          aria-label="Maximizar ou restaurar"
+          aria-label={t.window.maximize}
           onClick={() => controlWindow("toggleMaximize")}
           className={controlClass}
         >
@@ -52,7 +54,7 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
         </button>
         <button
           type="button"
-          aria-label="Fechar"
+          aria-label={t.window.close}
           onClick={() => controlWindow("close")}
           className="grid h-full w-11 place-items-center text-window-control -outline-offset-2 hover:bg-danger hover:text-white"
         >

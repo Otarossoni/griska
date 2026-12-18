@@ -33,10 +33,14 @@ pub struct Word {
 const SENTENCE_PAUSE: f64 = 2.0;
 /// Letters before a digit that show a missing space. Fewer may be a name, such as "mp3".
 const LETTERS_BEFORE_NUMBER: usize = 4;
-/// Shorter words that are never part of a name. "a" and "o" are left out: "a4", "o3".
-const SHORT_WORDS: [&str; 24] = [
+/// Shorter words that are never part of a name, in every language that the app has. The language
+/// spoken is not known. "a", "o" and "i" are left out: "a4", "o3", "i7".
+const SHORT_WORDS: [&str; 42] = [
+    // Portuguese.
     "ao", "aos", "as", "às", "até", "com", "da", "das", "de", "do", "dos", "em", "na", "nas", "no",
-    "nos", "os", "ou", "por", "que", "são", "sem", "só", "tem",
+    "nos", "os", "ou", "por", "que", "são", "sem", "só", "tem", // English.
+    "and", "are", "at", "by", "for", "had", "has", "in", "is", "its", "of", "on", "or", "per",
+    "the", "to", "via", "was",
 ];
 
 const ECHO_MIN_WORDS: usize = 3;
@@ -236,6 +240,9 @@ mod tests {
             ("de6", "de 6"),
             ("De10", "De 10"),
             ("até2026.", "até 2026."),
+            ("in2026,", "in 2026,"),
+            ("The5", "The 5"),
+            ("at10", "at 10"),
             // Names.
             ("mp3", "mp3"),
             ("S3", "S3"),

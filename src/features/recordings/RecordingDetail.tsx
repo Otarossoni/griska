@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Waveform } from "@/components/ui/Waveform";
+import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
@@ -33,6 +34,8 @@ export function RecordingDetail({
   onError,
 }: RecordingDetailProps) {
   const [isConfirming, setIsConfirming] = useState(false);
+  const { t } = useI18n();
+  const texts = t.recording;
   const { id, title, state, warnings } = recording;
   /** Asked once each time it is opened. The damage may only be found afterwards. */
   const [isKept, setIsKept] = useState(false);
@@ -78,7 +81,7 @@ export function RecordingDetail({
     }
   }
 
-  const formatLabel = `${recording.format.toUpperCase()} · 48 kHz, 16 bits`;
+  const formatLabel = `${recording.format.toUpperCase()} · 48 kHz, ${texts.details.bits}`;
   const facts = [
     formatDuration(recording.durationSeconds),
     formatBytes(recording.sizeBytes),
@@ -111,7 +114,7 @@ export function RecordingDetail({
           <span className="text-sm text-muted">{facts.join(" · ")}</span>
         </div>
         <div className="flex gap-2 pb-1">
-          <Button onClick={() => void openFolder()}>Abrir pasta</Button>
+          <Button onClick={() => void openFolder()}>{texts.openFolder}</Button>
           {state !== "failed" && (
             <TranscribeButton
               status={transcription.status}
@@ -122,8 +125,8 @@ export function RecordingDetail({
           )}
           <Button
             size="icon"
-            aria-label="Excluir gravação"
-            title={isConverting ? "Aguarde o fim da conversão" : "Excluir gravação"}
+            aria-label={texts.delete}
+            title={isConverting ? t.common.waitForConversion : texts.delete}
             onClick={() => setIsConfirming(true)}
             disabled={isConverting}
             className="text-record-soft"
@@ -132,11 +135,14 @@ export function RecordingDetail({
           </Button>
           <FileInfoDialog
             rows={[
-              ["Local", `recordings/${id}`],
-              ["Formato", formatLabel],
-              ["Canais", recording.tracks.length === 1 ? "1 faixa · mono" : "2 faixas · mono"],
-              ["Tamanho", formatBytes(recording.sizeBytes)],
-              ["Criada em", formatFullDate(recording.recordedAt)],
+              [texts.details.location, `recordings/${id}`],
+              [texts.details.format, formatLabel],
+              [
+                texts.details.channels,
+                recording.tracks.length === 1 ? texts.details.oneTrack : texts.details.twoTracks,
+              ],
+              [texts.details.size, formatBytes(recording.sizeBytes)],
+              [texts.details.created, formatFullDate(recording.recordedAt)],
             ]}
           />
         </div>
@@ -168,19 +174,19 @@ export function RecordingDetail({
       <ConfirmDialog
         isOpen={isConfirming}
         onOpenChange={setIsConfirming}
-        title="Excluir esta gravação?"
-        description="O áudio será apagado deste computador. Não é possível desfazer."
-        cancelLabel="Cancelar"
-        confirmLabel="Excluir"
+        title={texts.confirmDelete.title}
+        description={texts.confirmDelete.description}
+        cancelLabel={t.common.cancel}
+        confirmLabel={t.common.delete}
         onConfirm={() => void remove()}
       />
       <ConfirmDialog
         isOpen={state === "failed" && !isKept}
         onOpenChange={(isOpen) => setIsKept(!isOpen)}
-        title="Esta gravação está corrompida"
-        description="O conteúdo foi corrompido e não é possível recuperá-lo. Deseja excluir esta gravação? A exclusão não pode ser desfeita."
-        cancelLabel="Manter"
-        confirmLabel="Excluir"
+        title={texts.corrupted.title}
+        description={texts.corrupted.description}
+        cancelLabel={texts.corrupted.keep}
+        confirmLabel={t.common.delete}
         onConfirm={() => void remove()}
       />
     </div>

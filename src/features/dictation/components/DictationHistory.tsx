@@ -2,13 +2,14 @@ import { Check, Copy, Pencil, Pin, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { countWords } from "@/lib/count-words";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
 import type { Dictation } from "@/lib/use-dictation";
 import type { DictatedText } from "@/lib/use-dictation-history";
 
-/** How long "Copiado" stays on an entry. */
+/** How long "Copied" stays on an entry. */
 const COPIED_MS = 1_600;
 
 type ActionProps = {
@@ -50,6 +51,8 @@ function Entry({ entry, isOpen, isDictating, onCopy, onEdit, onPin, onDelete }: 
   /** When it was last copied, while that is shown. */
   const [copiedAt, setCopiedAt] = useState<number>();
   const isCopied = copiedAt !== undefined;
+  const { t } = useI18n();
+  const texts = t.dictation.history;
 
   useEffect(() => {
     if (copiedAt === undefined) return;
@@ -75,7 +78,7 @@ function Entry({ entry, isOpen, isDictating, onCopy, onEdit, onPin, onDelete }: 
     >
       <button
         type="button"
-        title="Copiar"
+        title={t.common.copy}
         aria-current={isOpen}
         onClick={() => void copy()}
         className="flex w-full flex-col gap-1.5 rounded-lg px-2.5 pt-2.5 pb-2 text-left"
@@ -85,13 +88,13 @@ function Entry({ entry, isOpen, isDictating, onCopy, onEdit, onPin, onDelete }: 
         </span>
         <span className="flex w-full items-center gap-1.5 text-2xs text-subtle">
           {isPinned && (
-            <Pin size={11} fill="currentColor" aria-label="Fixado" className="text-primary" />
+            <Pin size={11} fill="currentColor" aria-label={texts.pinned} className="text-primary" />
           )}
           {formatRecordedAt(updatedAt)} · {countWords(text)}
           {isCopied && (
             <span role="status" className="ml-auto flex items-center gap-1 text-primary">
               <Check size={12} strokeWidth={2.2} aria-hidden="true" />
-              Copiado
+              {texts.copied}
             </span>
           )}
         </span>
@@ -103,25 +106,25 @@ function Entry({ entry, isOpen, isDictating, onCopy, onEdit, onPin, onDelete }: 
           !isCopied && "translate-x-2 opacity-0",
         )}
       >
-        <Action label="Copiar" onClick={() => void copy()}>
+        <Action label={t.common.copy} onClick={() => void copy()}>
           <Copy size={14} aria-hidden="true" />
         </Action>
         <Action
-          label={isDictating ? "Finalize o ditado para editar este texto" : "Editar"}
+          label={isDictating ? texts.finishToEdit : texts.edit}
           disabled={isDictating}
           onClick={onEdit}
         >
           <Pencil size={14} aria-hidden="true" />
         </Action>
         <Action
-          label={isPinned ? "Desafixar" : "Fixar"}
+          label={isPinned ? texts.unpin : texts.pin}
           onClick={onPin}
           className={isPinned ? "text-primary" : undefined}
         >
           <Pin size={14} fill={isPinned ? "currentColor" : "none"} aria-hidden="true" />
         </Action>
         {/* The next phrase would bring back the text being dictated. */}
-        <Action label="Excluir" disabled={isDictating && isOpen} onClick={onDelete}>
+        <Action label={t.common.delete} disabled={isDictating && isOpen} onClick={onDelete}>
           <Trash2 size={14} aria-hidden="true" />
         </Action>
       </div>
@@ -139,6 +142,8 @@ type DictationHistoryProps = {
 export function DictationHistory({ dictation, onEdit }: DictationHistoryProps) {
   const { entries, openId, copy, open, setPinned, remove, clear } = dictation.history;
   const [isClearing, setIsClearing] = useState(false);
+  const { t } = useI18n();
+  const texts = t.dictation.history;
   const isDictating = dictation.state.status !== "idle";
   const pinned = entries.filter((entry) => entry.isPinned);
   const recent = entries.filter((entry) => !entry.isPinned);
@@ -146,7 +151,7 @@ export function DictationHistory({ dictation, onEdit }: DictationHistoryProps) {
   return (
     <>
       <h2 className="shrink-0 border-b border-line-subtle px-3.5 py-3 text-lg font-semibold">
-        Histórico
+        {texts.title}
       </h2>
       <div className="scroll-area min-h-0 flex-1 p-2">
         <ul className="flex flex-col gap-1.5">
@@ -168,7 +173,7 @@ export function DictationHistory({ dictation, onEdit }: DictationHistoryProps) {
         </ul>
         {entries.length === 0 && (
           <p className="px-3 py-6 text-center text-sm leading-normal text-subtle">
-            Nenhum ditado ainda. Cada texto aparece aqui quando sai da tela.
+            {texts.empty}
           </p>
         )}
       </div>
@@ -180,17 +185,17 @@ export function DictationHistory({ dictation, onEdit }: DictationHistoryProps) {
             disabled={isDictating}
             onClick={() => setIsClearing(true)}
           >
-            Limpar histórico
+            {texts.clear}
           </Button>
         </div>
       )}
       <ConfirmDialog
         isOpen={isClearing}
         onOpenChange={setIsClearing}
-        title="Limpar o histórico?"
-        description="Os ditados recentes serão apagados. Os fixados ficam."
-        cancelLabel="Cancelar"
-        confirmLabel="Limpar"
+        title={texts.confirmTitle}
+        description={texts.confirmDescription}
+        cancelLabel={t.common.cancel}
+        confirmLabel={t.common.clear}
         onConfirm={clear}
       />
     </>

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
+import { useI18n } from "@/i18n/i18n";
 import { describeReadiness } from "@/lib/describe-readiness";
 import type { Recording } from "@/lib/recording";
 import type { AudioSources } from "@/lib/use-audio-sources";
@@ -26,6 +27,7 @@ export function Home({
   onOpenRecording,
 }: HomeProps) {
   const hasRecordings = recordings.length > 0;
+  const { t } = useI18n();
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-5.5 pt-5 pb-7">
@@ -39,11 +41,11 @@ export function Home({
       <section aria-labelledby="recent-recordings" className="mt-3 flex flex-col gap-4">
         <div className="flex items-baseline justify-between">
           <h2 id="recent-recordings" className="text-2xl font-bold tracking-[-0.01em]">
-            Gravações recentes
+            {t.home.recent}
           </h2>
           {hasRecordings && (
             <Button variant="ghost" size="xs" onClick={onShowAllRecordings}>
-              Ver todas
+              {t.home.seeAll}
             </Button>
           )}
         </div>
@@ -57,7 +59,7 @@ export function Home({
           </ul>
         ) : (
           <p className="rounded-xl border border-dashed border-line-strong p-7 text-center text-md text-muted">
-            Nenhuma gravação ainda. A primeira aparecerá aqui.
+            {t.home.empty}
           </p>
         )}
       </section>

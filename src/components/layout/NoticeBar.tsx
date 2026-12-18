@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 
 type NoticeBarProps = {
   message: string | undefined;
@@ -7,6 +8,7 @@ type NoticeBarProps = {
 
 /** Last message for the user. Always mounted, so that screen readers announce changes. */
 export function NoticeBar({ message, onDismiss }: NoticeBarProps) {
+  const { t } = useI18n();
   return (
     <div role="status">
       {message && (
@@ -14,7 +16,7 @@ export function NoticeBar({ message, onDismiss }: NoticeBarProps) {
           <span className="flex-1">{message}</span>
           <button
             type="button"
-            aria-label="Dispensar aviso"
+            aria-label={t.window.dismissNotice}
             onClick={onDismiss}
             className="text-muted hover:text-foreground"
           >

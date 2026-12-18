@@ -19,6 +19,7 @@ use std::{
 use chrono::Local;
 use serde::Serialize;
 
+use crate::i18n::tr;
 use crate::{
     library::{Library, TrackKind},
     recovery,
@@ -158,7 +159,7 @@ impl Recorder {
         let mut active = self.lock_active();
         let _changing = Changing::new(&self.is_changing);
         if self.state() != RecorderState::Idle {
-            return Err("Já existe uma gravação em andamento.".to_owned());
+            return Err(tr().already_recording.to_owned());
         }
 
         let (stop, stopped) = mpsc::channel();
@@ -174,7 +175,7 @@ impl Recorder {
 
         started
             .recv()
-            .unwrap_or_else(|_| Err("Não foi possível iniciar a gravação.".to_owned()))?;
+            .unwrap_or_else(|_| Err(tr().recording_not_started.to_owned()))?;
         *active = Some(Active { stop, thread });
         Ok(())
     }
@@ -286,8 +287,7 @@ impl Shared {
             Ok(Err(error)) => eprintln!("Could not recover {id}: {error}"),
             Err(_) => eprintln!("Could not recover {id}: panicked again"),
         }
-        self.observer
-            .notice("A gravação parou por causa de um erro interno.");
+        self.observer.notice(tr().stopped_internal_error);
         self.set_state(RecorderState::Idle);
         self.observer.finished(&id);
     }
@@ -302,12 +302,12 @@ impl Shared {
             .free_bytes()
             .is_some_and(|free| free < MIN_FREE_TO_START)
         {
-            return Err("É preciso ter pelo menos 1 GB livre no disco para gravar.".to_owned());
+            return Err(tr().low_disk_to_start.to_owned());
         }
 
         let opened = (self.open)(request, events);
         if opened.sources.is_empty() {
-            return Err("Não foi possível abrir nenhum dispositivo de áudio.".to_owned());
+            return Err(tr().no_device_opened.to_owned());
         }
 
         let id = self
@@ -422,8 +422,8 @@ fn write_event(session: &mut Session, event: SourceEvent, start: Instant) -> io:
 
 fn failed_source_message(kind: TrackKind) -> &'static str {
     match kind {
-        TrackKind::Microphone => "Não foi possível gravar o microfone.",
-        TrackKind::System => "Não foi possível gravar o áudio do sistema.",
+        TrackKind::Microphone => tr().microphone_not_recorded,
+        TrackKind::System => tr().system_audio_not_recorded,
     }
 }
 

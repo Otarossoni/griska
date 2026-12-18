@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 
 const BAR_HEIGHTS = [4, 6, 8, 10, 7];
@@ -10,11 +11,12 @@ type LevelMeterProps = {
 
 export function LevelMeter({ isAvailable, level = 1 }: LevelMeterProps) {
   const litBars = isAvailable ? Math.round(level * BAR_HEIGHTS.length) : 0;
+  const { t } = useI18n();
 
   return (
     <span
       role="img"
-      aria-label={isAvailable ? "Disponível" : "Indisponível"}
+      aria-label={isAvailable ? t.common.available : t.common.unavailable}
       className="flex h-2.5 shrink-0 items-end gap-0.5"
     >
       {BAR_HEIGHTS.map((height, index) => (

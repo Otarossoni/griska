@@ -1,19 +1,21 @@
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
+import type { Messages } from "@/i18n/locales/pt-BR";
 import type { TranscriptionStatus } from "@/lib/use-transcription";
 
-function describe(status: TranscriptionStatus): string {
+function describe(status: TranscriptionStatus, texts: Messages["recording"]["transcribe"]): string {
   switch (status.phase) {
     case "none":
-      return "Transcrever";
+      return texts.start;
     case "waiting":
-      return "Aguardando";
+      return texts.waiting;
     case "downloading":
-      return `Baixando modelo ${Math.floor(status.progress * 100)}%`;
+      return texts.downloading(Math.floor(status.progress * 100));
     case "transcribing":
-      return "Transcrevendo";
+      return texts.transcribing;
     case "done":
-      return "Ver Transcrição";
+      return texts.show;
   }
 }
 
@@ -32,6 +34,7 @@ export function TranscribeButton({
   onStart,
   onShow,
 }: TranscribeButtonProps) {
+  const { t } = useI18n();
   const isDone = status.phase === "done";
   const isBusy = !isDone && status.phase !== "none";
 
@@ -39,14 +42,14 @@ export function TranscribeButton({
     <Button
       variant="primary"
       disabled={isBusy || isConverting}
-      title={isConverting ? "Aguarde o fim da conversão" : undefined}
+      title={isConverting ? t.common.waitForConversion : undefined}
       onClick={isDone ? onShow : onStart}
       className="tabular-nums"
     >
       {isBusy && (
         <LoaderCircle size={15} strokeWidth={2.2} aria-hidden="true" className="animate-spin" />
       )}
-      {describe(status)}
+      {describe(status, t.recording.transcribe)}
     </Button>
   );
 }

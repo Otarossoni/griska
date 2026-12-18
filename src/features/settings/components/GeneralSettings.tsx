@@ -1,14 +1,13 @@
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
+import { useI18n } from "@/i18n/i18n";
+import { isLanguage, languageNames, languages } from "@/i18n/languages";
 import type { Theme } from "@/lib/theme";
 import type { CloseAction, Settings } from "@/lib/use-settings";
 import { SettingRow, SettingsCard } from "./SettingsCard";
 
-const themes: SelectOption<Theme>[] = [
-  { value: "dark", label: "Escuro" },
-  { value: "light", label: "Claro" },
-  { value: "system", label: "Seguir o sistema" },
-];
+/** Stands for `null` in the language setting, since an option needs a text value. */
+const FOLLOW_SYSTEM = "system";
 
 type GeneralSettingsProps = {
   /** `undefined` while loading. */
@@ -17,11 +16,21 @@ type GeneralSettingsProps = {
 };
 
 export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
+  const texts = useI18n().t.settings;
   const hasTray = settings?.tray ?? true;
+  const languageOptions: SelectOption<string>[] = [
+    { value: FOLLOW_SYSTEM, label: texts.followSystem },
+    ...languages.map((language) => ({ value: language, label: languageNames[language] })),
+  ];
+  const themes: SelectOption<Theme>[] = [
+    { value: "dark", label: texts.themes.dark },
+    { value: "light", label: texts.themes.light },
+    { value: "system", label: texts.themes.system },
+  ];
   const closeActions: SelectOption<CloseAction>[] = [
-    { value: "tray", label: "Minimizar para a bandeja", disabled: !hasTray },
-    { value: "quit", label: "Encerrar o aplicativo" },
-    { value: "ask", label: "Perguntar sempre", disabled: !hasTray },
+    { value: "tray", label: texts.closeActions.tray, disabled: !hasTray },
+    { value: "quit", label: texts.closeActions.quit },
+    { value: "ask", label: texts.closeActions.ask, disabled: !hasTray },
   ];
 
   function setTray(tray: boolean) {
@@ -31,52 +40,39 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
 
   return (
     <SettingsCard>
-      {/* Language and start-up are not built yet. */}
-      <SettingRow label="Idioma" isComingSoon>
+      <SettingRow label={texts.language} help={texts.languageHelp}>
         <Select
-          label="Idioma"
-          value="pt-BR"
-          options={[{ value: "pt-BR", label: "Português (Brasil)" }]}
-          onChange={() => {}}
-          disabled
+          label={texts.language}
+          value={settings && (settings.language ?? FOLLOW_SYSTEM)}
+          options={languageOptions}
+          onChange={(value) => save({ language: isLanguage(value) ? value : null })}
+          disabled={settings === undefined}
         />
       </SettingRow>
-      <SettingRow
-        label="Tema"
-        help="Escuro ou claro. “Seguir o sistema” acompanha o sistema operacional."
-      >
+      <SettingRow label={texts.theme} help={texts.themeHelp}>
         <Select
-          label="Tema"
+          label={texts.theme}
           value={settings?.theme}
           options={themes}
           onChange={(theme) => save({ theme })}
           disabled={settings === undefined}
         />
       </SettingRow>
-      <SettingRow
-        label="Inicializar junto ao sistema"
-        help="Abre o Griska minimizado ao entrar na sua sessão."
-        isComingSoon
-      >
-        <Switch label="Inicializar junto ao sistema" isOn={false} onChange={() => {}} disabled />
+      {/* Start-up is not built yet. */}
+      <SettingRow label={texts.startup} help={texts.startupHelp} isComingSoon>
+        <Switch label={texts.startup} isOn={false} onChange={() => {}} disabled />
       </SettingRow>
-      <SettingRow
-        label="Minimizar para a bandeja do sistema"
-        help="Mantém o aplicativo acessível pelo ícone na bandeja."
-      >
+      <SettingRow label={texts.tray} help={texts.trayHelp}>
         <Switch
-          label="Minimizar para a bandeja do sistema"
+          label={texts.tray}
           isOn={hasTray}
           onChange={setTray}
           disabled={settings === undefined}
         />
       </SettingRow>
-      <SettingRow
-        label="Ao fechar a janela"
-        help={hasTray ? undefined : "Sem o ícone na bandeja, fechar a janela encerra o Griska."}
-      >
+      <SettingRow label={texts.onClose} help={hasTray ? undefined : texts.onCloseWithoutTray}>
         <Select
-          label="Ao fechar a janela"
+          label={texts.onClose}
           value={settings?.onClose}
           options={closeActions}
           onChange={(onClose) => save({ onClose })}

@@ -1,28 +1,30 @@
 import { ChevronDown, LayoutGrid, List } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { sortLabels, type Library, type LibrarySort } from "../use-library";
+import { librarySorts, type Library, type LibrarySort } from "../use-library";
 import { FilterMenu } from "./FilterMenu";
 
 const views = [
-  { view: "grid", label: "Grade", icon: LayoutGrid },
-  { view: "list", label: "Lista", icon: List },
+  { view: "grid", icon: LayoutGrid },
+  { view: "list", icon: List },
 ] as const;
 
 export function LibraryToolbar({ library }: { library: Library }) {
+  const texts = useI18n().t.recordings;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FilterMenu library={library} />
 
       <label className="relative ml-auto flex items-center gap-2 text-sm text-muted">
-        Ordenar por
+        {texts.sortBy}
         <select
           value={library.sort}
           onChange={(event) => library.setSort(event.target.value as LibrarySort)}
           className="h-8 appearance-none rounded-md border border-line-control pr-7.5 pl-2.5 text-foreground"
         >
-          {Object.entries(sortLabels).map(([sort, label]) => (
+          {librarySorts.map((sort) => (
             <option key={sort} value={sort} className="bg-menu text-foreground">
-              {label}
+              {texts.sorts[sort]}
             </option>
           ))}
         </select>
@@ -35,15 +37,15 @@ export function LibraryToolbar({ library }: { library: Library }) {
 
       <div
         role="group"
-        aria-label="Visualização"
+        aria-label={texts.view}
         className="flex overflow-hidden rounded-md border border-line-control"
       >
-        {views.map(({ view, label, icon: Icon }) => (
+        {views.map(({ view, icon: Icon }) => (
           <button
             key={view}
             type="button"
-            aria-label={label}
-            title={label}
+            aria-label={texts.views[view]}
+            title={texts.views[view]}
             aria-pressed={library.view === view}
             onClick={() => library.setView(view)}
             className={cn(

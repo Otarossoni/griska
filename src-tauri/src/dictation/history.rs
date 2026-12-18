@@ -8,6 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{fill, tr};
 use crate::json_file;
 
 const MAX_PINNED: usize = 10;
@@ -65,9 +66,7 @@ impl History {
         self.change(|texts| {
             let others = texts.iter().filter(|text| text.is_pinned && text.id != id);
             if is_pinned && others.count() >= MAX_PINNED {
-                return Err(format!(
-                    "Você já fixou {MAX_PINNED} ditados. Desafixe um para fixar outro."
-                ));
+                return Err(fill(tr().too_many_pinned, &[("max", &MAX_PINNED)]));
             }
             if is_pinned {
                 if let Some(text) = texts.iter_mut().find(|text| text.id == id) {
@@ -110,7 +109,7 @@ impl History {
             text.is_pinned || recent <= MAX_RECENT
         });
         json_file::write(&self.path, &texts)
-            .map_err(|error| format!("Não foi possível salvar o histórico do ditado: {error}"))?;
+            .map_err(|error| fill(tr().history_not_saved, &[("error", &error)]))?;
         Ok(texts)
     }
 
@@ -123,9 +122,7 @@ impl History {
                 let _ = std::fs::rename(&self.path, self.path.with_extension("damaged.json"));
                 Ok(Texts::new())
             }
-            Err(error) => Err(format!(
-                "Não foi possível ler o histórico do ditado: {error}"
-            )),
+            Err(error) => Err(fill(tr().history_not_read, &[("error", &error)])),
         }
     }
 }

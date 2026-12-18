@@ -1,16 +1,22 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatDayInput, fromDay, parseDayInput, toDay } from "@/lib/day";
 import { isInRange, sortRange, type Range } from "../filter-ranges";
 import { RangeField } from "./RangeField";
 
-const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
-
 type End = "from" | "to";
 
+/** First letter of each weekday, from Sunday, as in `S M T W T F S`. */
+function weekdayInitials(language: string): string[] {
+  // 2026-01-04 was a Sunday.
+  return Array.from({ length: 7 }, (_, index) =>
+    new Date(2026, 0, 4 + index).toLocaleDateString(language, { weekday: "narrow" }),
+  );
+}
+
 const shared = {
-  placeholder: "dd/mm/aaaa",
   format: formatDayInput,
   parse: parseDayInput,
   // A shorter year could be the start of a longer one.
@@ -28,6 +34,9 @@ type DayRangePickerProps = {
 /** Two fields and a calendar, which fills the last focused one. */
 export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
   const [end, setEnd] = useState<End>("from");
+  const { t, language } = useI18n();
+  const texts = t.recordings.filters;
+  const placeholder = t.formats.datePlaceholder;
   const [month, setMonth] = useState(() => {
     const day = range.to ?? range.from;
     const date = day ? fromDay(day) : new Date();
@@ -62,19 +71,21 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
   return (
     <div className="flex w-full flex-col gap-2.5 pt-1">
       <div className="flex items-center gap-2 text-sm text-muted">
-        De
+        {texts.from}
         <RangeField
           {...shared}
-          label="Data inicial"
+          placeholder={placeholder}
+          label={texts.startDate}
           value={range.from}
           className={fieldClass(end === "from")}
           onFocus={() => setEnd("from")}
           onChange={(day) => setTyped("from", day)}
         />
-        até
+        {texts.to}
         <RangeField
           {...shared}
-          label="Data final"
+          placeholder={placeholder}
+          label={texts.endDate}
           value={range.to}
           className={fieldClass(end === "to")}
           onFocus={() => setEnd("to")}
@@ -85,18 +96,18 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
         <div className="flex items-center justify-between pb-1.5">
           <button
             type="button"
-            aria-label="Mês anterior"
+            aria-label={texts.previousMonth}
             onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
             className="grid size-7 place-items-center rounded-sm text-muted hover:bg-surface-hover hover:text-foreground"
           >
             <ChevronLeft size={14} aria-hidden="true" />
           </button>
           <span aria-live="polite" className="text-sm font-semibold">
-            {month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+            {month.toLocaleDateString(language, { month: "long", year: "numeric" })}
           </span>
           <button
             type="button"
-            aria-label="Próximo mês"
+            aria-label={texts.nextMonth}
             disabled={toDay(new Date(year, monthIndex + 1, 1)) > today}
             onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
             className="grid size-7 place-items-center rounded-sm text-muted hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
@@ -105,7 +116,7 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
           </button>
         </div>
         <div className="grid grid-cols-7 gap-y-0.5 text-center text-xs">
-          {WEEKDAYS.map((weekday, index) => (
+          {weekdayInitials(language).map((weekday, index) => (
             <span key={index} aria-hidden="true" className="pb-1 text-2xs text-faint">
               {weekday}
             </span>

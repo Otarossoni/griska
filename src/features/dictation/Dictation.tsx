@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { History } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 import type { AudioSource } from "@/lib/use-audio-sources";
 import type { Dictation as DictationControls } from "@/lib/use-dictation";
 import { DictationEditor } from "./components/DictationEditor";
@@ -23,13 +24,14 @@ type HistoryDrawerProps = {
 function HistoryDrawer({ dictation, onEdit }: HistoryDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const isEditing = useRef(false);
+  const texts = useI18n().t.dictation.history;
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
       <Dialog.Trigger asChild>
         <Button size="sm" className="@min-[960px]:hidden">
           <History size={14} aria-hidden="true" />
-          Histórico
+          {texts.title}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -45,7 +47,7 @@ function HistoryDrawer({ dictation, onEdit }: HistoryDrawerProps) {
           }}
           className="fixed inset-y-3 right-3 z-30 flex w-80 flex-col rounded-xl border border-line-strong bg-menu shadow-menu"
         >
-          <Dialog.Title className="sr-only">Histórico do ditado</Dialog.Title>
+          <Dialog.Title className="sr-only">{texts.label}</Dialog.Title>
           <DictationHistory
             dictation={dictation}
             onEdit={() => {
@@ -61,6 +63,7 @@ function HistoryDrawer({ dictation, onEdit }: HistoryDrawerProps) {
 
 export function Dictation({ dictation, microphone, isRecording }: DictationProps) {
   const area = useRef<HTMLTextAreaElement>(null);
+  const { t } = useI18n();
 
   function focusText() {
     const { current } = area;
@@ -80,7 +83,7 @@ export function Dictation({ dictation, microphone, isRecording }: DictationProps
           />
         </div>
         <aside
-          aria-label="Histórico do ditado"
+          aria-label={t.dictation.history.label}
           className="hidden w-72 shrink-0 flex-col rounded-xl border border-line-strong bg-surface-translucent @min-[960px]:flex"
         >
           <DictationHistory dictation={dictation} onEdit={focusText} />

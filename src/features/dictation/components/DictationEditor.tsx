@@ -1,6 +1,7 @@
 import { Check, Copy, Eraser, LoaderCircle } from "lucide-react";
 import { useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
 import { countWords } from "@/lib/count-words";
 import type { Dictation } from "@/lib/use-dictation";
 
@@ -35,6 +36,8 @@ type DictationEditorProps = {
 export function DictationEditor({ dictation, area, historyButton }: DictationEditorProps) {
   const { state, text, isCopied, setText, clear, copy } = dictation;
   const isEmpty = text.trim() === "";
+  const { t } = useI18n();
+  const texts = t.dictation;
   const isActive = state.status !== "idle";
   const isWriting = state.status === "listening" || state.status === "finishing";
 
@@ -47,9 +50,9 @@ export function DictationEditor({ dictation, area, historyButton }: DictationEdi
     <div className="flex flex-1 flex-col rounded-xl border border-line-strong bg-surface-translucent focus-within:border-line-control-hover">
       <textarea
         ref={area}
-        aria-label="Texto do ditado"
+        aria-label={texts.text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="Clique em “Iniciar ditado” e comece a falar. O texto aparece aqui a cada pausa e pode ser corrigido a qualquer momento."
+        placeholder={texts.placeholder}
         className="scroll-area min-h-60 flex-1 resize-none bg-transparent px-5 py-4.5 text-xl leading-[1.7] outline-none placeholder:text-faint"
       />
       <div className="flex items-center gap-2 border-t border-line-subtle px-3 py-2.5">
@@ -58,17 +61,17 @@ export function DictationEditor({ dictation, area, historyButton }: DictationEdi
             <LoaderCircle size={13} strokeWidth={2.2} aria-hidden="true" className="animate-spin" />
           )}
           {isWriting
-            ? "Transcrevendo"
+            ? texts.transcribing
             : isCopied
-              ? "Texto copiado"
+              ? texts.copied
               : isEmpty
-                ? "Nenhum texto ainda"
+                ? texts.noText
                 : countWords(text)}
         </span>
         {historyButton}
         <Button size="sm" disabled={text === "" || isActive} onClick={clear}>
           <Eraser size={14} aria-hidden="true" />
-          Limpar
+          {t.common.clear}
         </Button>
         <Button variant="primary" size="sm" disabled={isEmpty} onClick={copy}>
           {isCopied ? (
@@ -76,7 +79,7 @@ export function DictationEditor({ dictation, area, historyButton }: DictationEdi
           ) : (
             <Copy size={14} aria-hidden="true" />
           )}
-          Copiar
+          {t.common.copy}
         </Button>
       </div>
     </div>

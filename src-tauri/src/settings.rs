@@ -2,7 +2,7 @@ use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use crate::json_file;
+use crate::{i18n::Language, json_file};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -54,6 +54,8 @@ pub struct Settings {
     pub tray: bool,
     pub on_close: CloseAction,
     pub theme: Theme,
+    /// Of the interface. `None` follows the operating system.
+    pub language: Option<Language>,
 }
 
 impl Default for Settings {
@@ -64,6 +66,7 @@ impl Default for Settings {
             tray: true,
             on_close: CloseAction::default(),
             theme: Theme::default(),
+            language: None,
         }
     }
 }
@@ -106,6 +109,7 @@ mod tests {
             tray: false,
             on_close: CloseAction::Ask,
             theme: Theme::System,
+            language: Some(Language::En),
         };
 
         save(&path, &settings).unwrap();
@@ -137,5 +141,6 @@ mod tests {
         assert!(settings.tray);
         assert_eq!(settings.on_close, CloseAction::Tray);
         assert_eq!(settings.theme, Theme::Dark);
+        assert_eq!(settings.language, None);
     }
 }
