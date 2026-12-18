@@ -25,10 +25,18 @@ Quando ele pedir:
 3. Rode `.github/scripts/check-version.sh vX.Y.Z`.
 4. Se algo mudou, faça o commit `chore: release vX.Y.Z`. Leve a `develop` para a `main`, com push das duas, e espere o CI passar.
 5. Na `main`, crie e envie só essa tag: `git tag -a vX.Y.Z -m "Griska vX.Y.Z"` e `git push origin vX.Y.Z`.
-6. Acompanhe a execução até o fim e entregue o link do rascunho.
+6. Acompanhe a execução até o fim.
+7. Reescreva as notas do rascunho, como explicado abaixo, salve sem publicar e entregue o link.
 
 Quem publica o rascunho é o usuário, depois de testar os instaladores. Versões `0.x` saem marcadas como pre-release.
 
-As notas da versão vêm dos commits `feat:` e `fix:` desde a tag anterior, então a primeira linha desses commits é lida por quem usa o app.
+### Notas da versão
+
+São em inglês e para quem usa o app. O `.github/scripts/release-notes.sh` gera só o ponto de partida: a tabela de downloads e os commits `feat:` e `fix:` desde a tag anterior. No rascunho:
+
+- Mantenha a tabela de downloads no topo.
+- Junte os commits em poucos itens, separados por área (Recording, Transcription, Dictation, Library and player, Appearance). Tire os que só interessam a quem programa.
+- Termine com "Good to know": limites conhecidos e sistemas ainda não testados.
+- Confira no código o que for afirmar. Use a `v0.1.0` como modelo.
 
 Se a execução falhar antes de criar a release, corrija, leve a correção para a `main` e pergunte ao usuário antes de apagar e recriar a tag. Nunca mova a tag de uma versão já publicada: lance outra.
