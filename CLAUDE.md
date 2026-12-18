@@ -37,6 +37,6 @@ São em inglês e para quem usa o app. O `.github/scripts/release-notes.sh` gera
 - Mantenha a tabela de downloads no topo.
 - Junte os commits em poucos itens, separados por área (Recording, Transcription, Dictation, Library and player, Appearance). Tire os que só interessam a quem programa.
 - Termine com "Good to know": limites conhecidos e sistemas ainda não testados.
-- Confira no código o que for afirmar. Use a `v0.1.0` como modelo.
+- Confira no código o que for afirmar. Use `docs/NOTAS-v0.1.0.md` como modelo: é o texto pronto para a primeira versão, a atualizar com o que mudar até lá.
 
 Se a execução falhar antes de criar a release, corrija, leve a correção para a `main` e pergunte ao usuário antes de apagar e recriar a tag. Nunca mova a tag de uma versão já publicada: lance outra.

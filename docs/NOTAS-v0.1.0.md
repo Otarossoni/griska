@@ -1,0 +1,44 @@
+Griska is a desktop app that records meetings and turns speech into text. Everything happens on your computer: your audio and texts are never sent to a server.
+
+## Download
+
+| System | File |
+| --- | --- |
+| **Windows** | `Griska_0.1.0_x64-setup.exe` (or the `.msi`) |
+| **Ubuntu, Debian** | `Griska_0.1.0_amd64.deb` |
+| **Fedora** | `Griska-0.1.0-1.x86_64.rpm` |
+| **Arch Linux** | `Griska_0.1.0_x86_64.tar.gz` and `PKGBUILD`, in the same folder. Then run `makepkg -si`. |
+| **Other Linux** | `Griska_0.1.0_amd64.AppImage` |
+
+When it first opens, Griska downloads the transcription model (about 670 MB). Only this step needs the internet.
+
+## Highlights
+
+### Recording
+- Record your microphone and the computer's sound, on separate tracks
+- Recover recordings that were interrupted
+- Start and stop from the system tray
+
+### Transcription
+- Transcribe recordings on your own computer
+- Queue several recordings
+
+### Dictation
+- Speak and see the text appear at each pause, ready to copy
+- Find your latest dictations in the history, and pin the ones you want to keep
+
+### Library and player
+- Search, filter, sort and delete many recordings at once
+- Mute each track, and change the speed without changing the pitch
+
+### Appearance
+- Dark, light, obsidian and graphite themes, or the theme of your system
+- Seven languages: English, Portuguese, Spanish, French, German, Italian and Russian
+- 12-hour or 24-hour clock
+
+## Good to know
+
+- This is an early version, used mostly on Linux with KDE. On Windows, recording, playback and dictation worked in a first test. GNOME has not been tested.
+- Windows may show a SmartScreen warning, because the installer is not signed.
+- The Linux files are built on Ubuntu 24.04 and may not open on older distributions.
+- Transcribing uses about 2 GB of memory.
