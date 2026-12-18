@@ -1,8 +1,9 @@
-import { ChevronDown, LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { librarySorts, type Library, type LibrarySort } from "../use-library";
+import type { Library } from "../use-library";
 import { FilterMenu } from "./FilterMenu";
+import { SortMenu } from "./SortMenu";
 
 const views = [
   { view: "grid", icon: LayoutGrid },
@@ -15,25 +16,9 @@ export function LibraryToolbar({ library }: { library: Library }) {
     <div className="flex flex-wrap items-center gap-2">
       <FilterMenu library={library} />
 
-      <label className="relative ml-auto flex items-center gap-2 text-sm text-muted">
-        {texts.sortBy}
-        <select
-          value={library.sort}
-          onChange={(event) => library.setSort(event.target.value as LibrarySort)}
-          className="h-8 appearance-none rounded-md border border-line-control pr-7.5 pl-2.5 text-foreground"
-        >
-          {librarySorts.map((sort) => (
-            <option key={sort} value={sort} className="bg-menu text-foreground">
-              {texts.sorts[sort]}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          size={13}
-          aria-hidden="true"
-          className="pointer-events-none absolute right-2.25"
-        />
-      </label>
+      <div className="ml-auto">
+        <SortMenu library={library} />
+      </div>
 
       <div
         role="group"
