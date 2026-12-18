@@ -14,8 +14,11 @@ use crate::i18n::{fill, tr};
 use sha2::{Digest, Sha256};
 
 pub const NAME: &str = "parakeet-tdt-0.6b-v3-int8";
-/// Points to a fixed revision, so that the files never change.
-const ORIGIN: &str = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/743e48668fed59e6a048e6dfb00776385f4b9ee9";
+/// Our own copy comes first. The other belongs to who converted the model, and may disappear.
+const ORIGINS: [&str; 2] = [
+    "https://github.com/Otarossoni/griska-models/releases/download/parakeet-tdt-0.6b-v3-int8",
+    "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/42ca65b7119b95aaf6f38a96b16bae688da79edc",
+];
 pub const FILES: [ModelFile; 4] = [
     ModelFile {
         name: "encoder-model.int8.onnx",
@@ -206,8 +209,25 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
 });
 
 pub fn fetch(name: &str, range: Range<u64>) -> io::Result<Vec<u8>> {
+    from_any(&ORIGINS, |origin| fetch_from(origin, name, range.clone()))
+}
+
+/// The answer of the first origin that works, or the last error.
+fn from_any<T>(origins: &[&str], get: impl Fn(&str) -> io::Result<T>) -> io::Result<T> {
+    let mut result = Err(io::Error::other("no origin"));
+    for origin in origins {
+        result = get(origin);
+        match &result {
+            Ok(_) => break,
+            Err(error) => eprintln!("Could not download from {origin}: {error}"),
+        }
+    }
+    result
+}
+
+fn fetch_from(origin: &str, name: &str, range: Range<u64>) -> io::Result<Vec<u8>> {
     let mut response = AGENT
-        .get(format!("{ORIGIN}/{name}"))
+        .get(format!("{origin}/{name}"))
         .header("Range", format!("bytes={}-{}", range.start, range.end - 1))
         .call()
         .map_err(io::Error::other)?;
@@ -415,10 +435,47 @@ mod tests {
     }
 
     #[test]
+    fn another_origin_replaces_one_that_fails() {
+        let get = |origin: &str| match origin {
+            "gone" => Err(io::Error::other("status 404")),
+            origin => Ok(origin.to_owned()),
+        };
+        assert_eq!(from_any(&["first", "second"], get).unwrap(), "first");
+        assert_eq!(from_any(&["gone", "second"], get).unwrap(), "second");
+        let error = from_any(&["gone", "gone"], get).unwrap_err();
+        assert_eq!(error.to_string(), "status 404");
+    }
+
+    /// Each origin must have every file: `fetch` would hide that one is gone.
+    #[test]
     #[ignore = "uses the network"]
-    fn fetches_from_the_real_origin() {
-        let vocab = &FILES[3];
-        let content = fetch(vocab.name, 0..vocab.size).unwrap();
-        assert_eq!(hex(&Sha256::digest(&content)), vocab.sha256);
+    fn fetches_from_the_real_origins() {
+        for origin in ORIGINS {
+            let vocab = &FILES[3];
+            let content = fetch_from(origin, vocab.name, 0..vocab.size).unwrap();
+            assert_eq!(hex(&Sha256::digest(&content)), vocab.sha256);
+            for file in &FILES {
+                let (name, size) = (file.name, file.size);
+                // The last byte also proves the size.
+                assert_eq!(fetch_from(origin, name, size - 1..size).unwrap().len(), 1);
+                assert!(fetch_from(origin, name, size..size + 1).is_err(), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "downloads 670 MB"]
+    fn downloads_the_real_model() {
+        let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR").to_owned() + "/target").unwrap();
+        ensure(
+            dir.path(),
+            &FILES,
+            &|name, range| fetch_from(ORIGINS[0], name, range),
+            &|_| Ok(u64::MAX),
+            &|_| {},
+            &|| true,
+        )
+        .unwrap();
+        assert!(is_ready(dir.path(), &FILES));
     }
 }
