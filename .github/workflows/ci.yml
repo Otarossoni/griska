@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push replaces the run of the previous one on the same branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Debug info makes the build slower and the cache larger, and nobody debugs here.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  interface:
+    name: Interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  app:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      # An error in one system must not hide the others.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-2025
+          - name: Ubuntu
+            os: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file libasound2-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev \
+            patchelf pkg-config rpm xdg-utils
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Test the backend
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Build the installers
+        run: pnpm tauri build
+        env:
+          # The AppImage tools are AppImages too, and the runner has no FUSE.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+
+  # With the compiler and the libraries of Arch, always the newest.
+  arch:
+    name: Arch Linux
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 60
+    steps:
+      - name: Install the system libraries
+        run: pacman -Syu --noconfirm --needed alsa-lib git librsvg nodejs openssl rust webkit2gtk-4.1
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # Some tests take permissions away from a file, which does not stop root.
+      - name: Leave root
+        run: |
+          useradd --create-home builder
+          mkdir -p "${CARGO_HOME:-$HOME/.cargo}"
+          chown -R builder: "$GITHUB_WORKSPACE" "${CARGO_HOME:-$HOME/.cargo}"
+          echo "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" >> "$GITHUB_ENV"
+      - name: Install the packages
+        run: runuser -u builder -- env HOME=/home/builder pnpm install --frozen-lockfile
+      - name: Test the backend
+        working-directory: src-tauri
+        run: runuser -u builder -- env HOME=/home/builder cargo test --locked
+      - name: Build the app
+        run: runuser -u builder -- env HOME=/home/builder pnpm tauri build --no-bundle
