@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    # Not on tags: those run through release.yml.
-    branches: ["**"]
+    # Only here, to save minutes: develop is tested locally, and tags run through release.yml.
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  # The button in the Actions page, for any branch.
   workflow_dispatch:
   workflow_call:
     inputs:
