@@ -2,7 +2,15 @@ name: CI
 
 on:
   push:
+    # Not on tags: those run through release.yml.
+    branches: ["**"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      installers:
+        description: Build the installers and keep them as artifacts of the run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,11 +80,27 @@ jobs:
       - name: Test the backend
         working-directory: src-tauri
         run: cargo test --locked
-      - name: Build the installers
-        run: pnpm tauri build
+      - name: Build the app
+        run: pnpm tauri build ${{ !inputs.installers && '--no-bundle' || '' }}
         env:
           # The AppImage tools are AppImages too, and the runner has no FUSE.
           APPIMAGE_EXTRACT_AND_RUN: 1
+      - name: Keep the installers
+        if: inputs.installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.name }}
+          # The release keeps them. Here they only go from one job to another.
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/pacman/*.tar.gz
+            src-tauri/target/release/bundle/pacman/PKGBUILD
 
   # With the compiler and the libraries of Arch, always the newest.
   arch:
