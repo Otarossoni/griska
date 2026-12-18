@@ -2,8 +2,13 @@
 //!
 //! To add a language: write its catalog in a new file, like `en.rs`, and add it to `Language`.
 
+mod de;
 mod en;
+mod es;
+mod fr;
+mod it;
 mod pt_br;
+mod ru;
 
 use std::{
     fmt::Display,
@@ -19,10 +24,28 @@ pub enum Language {
     PtBr,
     #[serde(rename = "en")]
     En,
+    #[serde(rename = "de")]
+    De,
+    #[serde(rename = "es")]
+    Es,
+    #[serde(rename = "fr")]
+    Fr,
+    #[serde(rename = "it")]
+    It,
+    #[serde(rename = "ru")]
+    Ru,
 }
 
 impl Language {
-    pub const ALL: [Language; 2] = [Language::PtBr, Language::En];
+    pub const ALL: [Language; 7] = [
+        Language::PtBr,
+        Language::En,
+        Language::De,
+        Language::Es,
+        Language::Fr,
+        Language::It,
+        Language::Ru,
+    ];
     /// For a system whose language the app does not have.
     const FALLBACK: Language = Language::En;
 
@@ -30,6 +53,11 @@ impl Language {
         match self {
             Self::PtBr => &pt_br::CATALOG,
             Self::En => &en::CATALOG,
+            Self::De => &de::CATALOG,
+            Self::Es => &es::CATALOG,
+            Self::Fr => &fr::CATALOG,
+            Self::It => &it::CATALOG,
+            Self::Ru => &ru::CATALOG,
         }
     }
 
@@ -39,6 +67,11 @@ impl Language {
         match primary.as_str() {
             "pt" => Some(Self::PtBr),
             "en" => Some(Self::En),
+            "de" => Some(Self::De),
+            "es" => Some(Self::Es),
+            "fr" => Some(Self::Fr),
+            "it" => Some(Self::It),
+            "ru" => Some(Self::Ru),
             _ => None,
         }
     }
@@ -54,6 +87,26 @@ impl Language {
     pub fn resolve(choice: Option<Language>) -> Self {
         choice.unwrap_or_else(Self::of_system)
     }
+}
+
+/// The country of the system, as in `BR`. `LC_TIME` comes first, as the one of dates on Linux.
+/// `None` when no tag has it.
+pub fn system_region() -> Option<String> {
+    ["LC_ALL", "LC_TIME"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .chain(sys_locale::get_locales())
+        .find_map(|tag| region_of(&tag))
+}
+
+/// `BR` in `pt-BR` and `pt_BR.UTF-8`, `RS` in `sr-Latn-RS`.
+fn region_of(tag: &str) -> Option<String> {
+    tag.split(['.', '@'])
+        .next()?
+        .split(['-', '_'])
+        .skip(1)
+        .find(|part| part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_alphabetic()))
+        .map(str::to_ascii_uppercase)
 }
 
 /// Index in `Language::ALL`. Portuguese until the settings are read, which keeps the tests stable.
@@ -228,8 +281,24 @@ mod tests {
         assert_eq!(Language::from_tag("pt_PT.UTF-8"), Some(Language::PtBr));
         assert_eq!(Language::from_tag("en-US"), Some(Language::En));
         assert_eq!(Language::from_tag("EN"), Some(Language::En));
-        assert_eq!(Language::from_tag("de-DE"), None);
+        assert_eq!(Language::from_tag("de-AT"), Some(Language::De));
+        assert_eq!(Language::from_tag("es_MX.UTF-8"), Some(Language::Es));
+        assert_eq!(Language::from_tag("fr-CA"), Some(Language::Fr));
+        assert_eq!(Language::from_tag("it-IT"), Some(Language::It));
+        assert_eq!(Language::from_tag("ru_RU.UTF-8"), Some(Language::Ru));
+        assert_eq!(Language::from_tag("ja-JP"), None);
         assert_eq!(Language::from_tag(""), None);
+    }
+
+    #[test]
+    fn reads_the_region_of_a_tag() {
+        assert_eq!(region_of("pt-BR").as_deref(), Some("BR"));
+        assert_eq!(region_of("es_MX.UTF-8").as_deref(), Some("MX"));
+        assert_eq!(region_of("de_DE@euro").as_deref(), Some("DE"));
+        assert_eq!(region_of("sr-Latn-RS").as_deref(), Some("RS"));
+        assert_eq!(region_of("es"), None);
+        assert_eq!(region_of("C.UTF-8"), None);
+        assert_eq!(region_of(""), None);
     }
 
     #[test]
@@ -250,6 +319,7 @@ mod tests {
         assert_eq!(en::CATALOG.time(14, 5), "2:05 PM");
         assert_eq!(en::CATALOG.time(0, 30), "12:30 AM");
         assert_eq!(en::CATALOG.time(12, 0), "12:00 PM");
+        assert_eq!(de::CATALOG.time(9, 5), "09:05");
     }
 
     #[test]

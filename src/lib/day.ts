@@ -10,19 +10,24 @@ export const toDay = (date: Date) =>
 /** Midnight in the local time zone. `new Date(day)` would use UTC. */
 export const fromDay = (day: string) => new Date(`${day}T00:00`);
 
-/** Formats a day as `09/12/2026` or, in a language that puts the month first, `12/09/2026`. */
+/**
+ * Formats a day as `09/12/2026` or, in a language that puts the month first, `12/09/2026`. The
+ * separator is the one of the language, as in `09.12.2026`.
+ */
 export function formatDayInput(day: string): string {
   const [year, month, date] = day.split("-");
-  const order = getMessages().formats.dateOrder;
-  return order === "mdy" ? `${month}/${date}/${year}` : `${date}/${month}/${year}`;
+  const { dateOrder, dateSeparator } = getMessages().formats;
+  const fields = dateOrder === "mdy" ? [month, date, year] : [date, month, year];
+  return fields.join(dateSeparator);
 }
 
 /**
  * Reads `9/12/2026`, in the order of `formatDayInput`. Also accepts `9/12/26`, and `9/12` for the
- * current year. Undefined when it is not a day that exists.
+ * current year. The fields may be split by `/`, `.` or `-`, and `9.12.` may end with one.
+ * Undefined when it is not a day that exists.
  */
 export function parseDayInput(text: string, now = new Date()): string | undefined {
-  const match = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?$/.exec(text.trim());
+  const match = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?[/.-]?$/.exec(text.trim());
   if (!match) return undefined;
   const [, first, second, year = String(now.getFullYear())] = match;
   const isMonthFirst = getMessages().formats.dateOrder === "mdy";

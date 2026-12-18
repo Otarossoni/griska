@@ -69,6 +69,7 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::get_language,
+            commands::get_region,
             commands::hide_window,
             commands::quit_app,
             commands::player_load,

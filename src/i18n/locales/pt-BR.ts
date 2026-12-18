@@ -5,6 +5,8 @@ export const ptBR = {
     hour: "2-digit" as "2-digit" | "numeric",
     /** Order of a typed date, as in `09/12/2026`. */
     dateOrder: "dmy" as "dmy" | "mdy",
+    /** Between the fields of a typed date. Any of them is read, this one is written. */
+    dateSeparator: "/" as "/" | ".",
     datePlaceholder: "dd/mm/aaaa",
     /** `9 dez`, or `9 dez 2025` in another year. */
     day: (day: number, month: string, year?: number) =>
@@ -18,6 +20,13 @@ export const ptBR = {
     upTo: (to: string) => `Até ${to}`,
     orMore: (from: string) => `${from} ou mais`,
     words: (count: number) => (count === 1 ? "1 palavra" : `${count} palavras`),
+    units: {
+      /** From bytes up, in steps of 1024. */
+      bytes: ["B", "KB", "MB", "GB", "TB", "PB"],
+      hour: "h",
+      minute: "min",
+      second: "s",
+    },
   },
 
   screens: {

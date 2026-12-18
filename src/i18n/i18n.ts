@@ -1,10 +1,15 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { browserLanguage, isLanguage, type Language } from "./languages";
+import { de } from "./locales/de";
 import { en } from "./locales/en";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { it } from "./locales/it";
 import { ptBR, type Messages } from "./locales/pt-BR";
+import { ru } from "./locales/ru";
 
-const catalogs: Record<Language, Messages> = { "pt-BR": ptBR, en };
+const catalogs: Record<Language, Messages> = { "pt-BR": ptBR, en, de, es, fr, it, ru };
 
 /**
  * A copy of the language in use, read before the first render. Rust says which one it is a moment

@@ -5,6 +5,7 @@ export const en: Messages = {
   formats: {
     hour: "numeric",
     dateOrder: "mdy",
+    dateSeparator: "/",
     datePlaceholder: "mm/dd/yyyy",
     day: (day, month, year) =>
       year === undefined ? `${month} ${day}` : `${month} ${day}, ${year}`,
@@ -16,6 +17,12 @@ export const en: Messages = {
     upTo: (to) => `Up to ${to}`,
     orMore: (from) => `${from} or more`,
     words: (count) => (count === 1 ? "1 word" : `${count} words`),
+    units: {
+      bytes: ["B", "KB", "MB", "GB", "TB", "PB"],
+      hour: "h",
+      minute: "min",
+      second: "s",
+    },
   },
 
   screens: {

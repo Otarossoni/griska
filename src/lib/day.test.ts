@@ -41,3 +41,19 @@ describe("a typed day in English", () => {
     expect(parseDayInput(formatDayInput("2026-03-04"), now)).toBe("2026-03-04");
   });
 });
+
+describe("a typed day in German", () => {
+  it("writes dots and reads any separator", () => {
+    setLanguage("de");
+    expect(formatDayInput("2026-12-09")).toBe("09.12.2026");
+    expect(parseDayInput("9.12.2026", now)).toBe("2026-12-09");
+    expect(parseDayInput("9.12.", now)).toBe("2026-12-09");
+    expect(parseDayInput("9/12/26", now)).toBe("2026-12-09");
+    expect(parseDayInput("9-12", now)).toBe("2026-12-09");
+  });
+
+  it("reads back what it wrote", () => {
+    setLanguage("de");
+    expect(parseDayInput(formatDayInput("2026-03-04"), now)).toBe("2026-03-04");
+  });
+});

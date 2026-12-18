@@ -23,7 +23,7 @@ export function SettingRow({ label, help, isComingSoon = false, children }: Sett
   const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.75">
-      <div className="flex min-w-0 flex-1 basis-65 flex-col gap-0.75">
+      <div className="flex min-w-0 flex-1 basis-45 flex-col gap-0.75">
         <span className="flex items-center gap-2 text-base font-semibold">
           {label}
           {isComingSoon && (

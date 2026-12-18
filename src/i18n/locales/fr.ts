@@ -1,0 +1,368 @@
+import type { Messages } from "./pt-BR";
+
+/** Texts in French. */
+export const fr: Messages = {
+  formats: {
+    hour: "2-digit",
+    dateOrder: "dmy",
+    dateSeparator: "/",
+    datePlaceholder: "jj/mm/aaaa",
+    day: (day, month, year) =>
+      year === undefined ? `${day} ${month}` : `${day} ${month} ${year}`,
+    today: (time) => `Aujourd’hui, ${time}`,
+    yesterday: (time) => `Hier, ${time}`,
+    shortensSameMonth: true,
+    range: (from, to) => `${from} – ${to}`,
+    since: (from) => `Depuis ${from}`,
+    upTo: (to) => `Jusqu’à ${to}`,
+    orMore: (from) => `${from} ou plus`,
+    words: (count) => (count === 1 ? "1 mot" : `${count} mots`),
+    units: {
+      bytes: ["o", "Ko", "Mo", "Go", "To", "Po"],
+      hour: "h",
+      minute: "min",
+      second: "s",
+    },
+  },
+
+  screens: {
+    home: "Accueil",
+    recordings: "Enregistrements",
+    dictation: "Dictée",
+    settings: "Paramètres",
+  },
+
+  common: {
+    cancel: "Annuler",
+    close: "Fermer",
+    delete: "Supprimer",
+    clear: "Effacer",
+    copy: "Copier",
+    saving: "Sauvegarde…",
+    searching: "Recherche…",
+    disconnected: "Déconnecté",
+    available: "Disponible",
+    unavailable: "Indisponible",
+    comingSoon: "Bientôt disponible",
+    waitForConversion: "Attendez la fin de la conversion",
+    stopRecordingToListen: "Arrêtez l’enregistrement pour l’écouter.",
+  },
+
+  audioSources: {
+    microphone: { direction: "Entrée", name: "Micro" },
+    system: { direction: "Sortie", name: "Audio système" },
+  },
+
+  window: {
+    collapseSidebar: "Réduire la barre latérale",
+    expandSidebar: "Développer la barre latérale",
+    minimize: "Réduire",
+    maximize: "Agrandir ou restaurer",
+    close: "Fermer",
+    dismissNotice: "Ignorer l’avis",
+    resizeSidebar: "Redimensionner la barre latérale",
+    closeChoice: {
+      title: "Fermer la fenêtre",
+      description:
+        "Dans la zone de notification, Griska reste prêt à enregistrer. Pour ne plus voir cette question, choisissez quoi faire dans Paramètres › Général.",
+      quit: "Quitter",
+      toTray: "Réduire dans la zone de notification",
+    },
+    closeWhileRecording: {
+      title: "Arrêter l’enregistrement et fermer ?",
+      description: "L’enregistrement sera sauvegardé avant la fermeture de Griska.",
+      cancel: "Continuer l’enregistrement",
+      confirm: "Arrêter et fermer",
+    },
+  },
+
+  topBar: {
+    newRecording: "Nouvel enregistrement",
+    search: "Rechercher des enregistrements",
+    clearSearch: "Effacer la recherche",
+  },
+
+  sidebar: {
+    mainNavigation: "Navigation principale",
+    missingDevice: (label) => `${label} · Un appareil audio est manquant`,
+    dictating: "Dictée en cours",
+    devices: "Appareils",
+    recent: "Récents",
+    noDevice: "Aucun appareil",
+    clickToChange: (name) => `${name} (cliquez pour changer)`,
+    systemDefault: (name) => `Par défaut du système : ${name}`,
+    model: {
+      title: "Transcription",
+      tooltip: (percent, detail) => `Transcription : ${percent} %. ${detail}`,
+      progress: "Téléchargement du modèle de transcription",
+      downloading: "Téléchargement du modèle. Vous pouvez déjà enregistrer.",
+      paused: "En pause pendant l’enregistrement.",
+      offline: "Pas de connexion. Nouvel essai sous peu.",
+    },
+    storage: {
+      title: "Stockage",
+      tooltip: (available, total) => `Stockage : ${available} libres sur ${total}`,
+      unavailable: "Stockage indisponible",
+      usedSuffix: " utilisés",
+      used: "Utilisé",
+      free: "Libre",
+    },
+  },
+
+  recordingBar: {
+    label: "Enregistrement en cours",
+    stop: "Arrêter",
+    clock: "Durée de l’enregistrement",
+  },
+
+  home: {
+    hero: "Enregistrement",
+    readiness: {
+      all: "Tout est prêt pour",
+      some: "Prêt pour",
+      none: "Aucun appareil pour",
+    },
+    action: "enregistrer",
+    recording: "Enregistrement",
+    stopRecording: "Arrêter l’enregistrement",
+    startRecording: "Démarrer l’enregistrement",
+    devices: "Appareils audio",
+    notInRecording: "Absent de cet enregistrement",
+    noDeviceFound: "Aucun appareil trouvé",
+    change: "Changer",
+    changeDevice: (name) => `Changer ${name}`,
+    recent: "Enregistrements récents",
+    seeAll: "Tout voir",
+    empty: "Aucun enregistrement pour l’instant. Le premier apparaîtra ici.",
+  },
+
+  recordings: {
+    badges: {
+      failed: "Erreur",
+      converting: "Conversion",
+      recovered: "Récupéré",
+    },
+    nothingFound: "Aucun résultat",
+    nothingMatches: "Aucun enregistrement ne correspond à la recherche et aux filtres actuels.",
+    resetSearch: "Effacer la recherche et les filtres",
+    count: (shown, total) =>
+      `${shown} sur ${total} ${total === 1 ? "enregistrement" : "enregistrements"}`,
+    empty: {
+      title: "Votre bibliothèque est vide",
+      description:
+        "Les réunions que vous enregistrez apparaissent ici, sauvegardées uniquement sur cet ordinateur.",
+      start: "Démarrer votre premier enregistrement",
+    },
+    select: (title) => `Sélectionner ${title}`,
+    sortBy: "Trier par",
+    sorts: { date: "Date", name: "Nom", duration: "Durée" },
+    view: "Affichage",
+    views: { grid: "Grille", list: "Liste" },
+    selection: {
+      label: "Sélection",
+      cancel: "Annuler la sélection",
+      cancelHint: "Annuler la sélection (Échap)",
+      selected: (count) => `${count} ${count === 1 ? "sélectionné" : "sélectionnés"}`,
+      selectAll: (count) => `Tout sélectionner (${count})`,
+      confirmTitle: (count) =>
+        count === 1
+          ? "Supprimer cet enregistrement ?"
+          : `Supprimer ${count} enregistrements ?`,
+      confirmDescription:
+        "L’audio et la transcription seront supprimés de cet ordinateur. Cette action est irréversible.",
+    },
+    filters: {
+      label: "Filtres",
+      custom: "Personnalisé",
+      remove: (label) => `Retirer le filtre ${label}`,
+      groups: {
+        period: "Date",
+        duration: "Durée",
+        transcription: "Transcription",
+      },
+      options: {
+        today: "Aujourd’hui",
+        week: "7 derniers jours",
+        month: "30 derniers jours",
+        "up-to-1": "Jusqu’à 1 min",
+        "1-to-15": "1 à 15 min",
+        "15-to-45": "15 à 45 min",
+        "over-45": "Plus de 45 min",
+        "not-transcribed": "Non transcrit",
+        queued: "En file d’attente",
+        transcribed: "Transcrit",
+      },
+      from: "Du",
+      to: "au",
+      startDate: "Date de début",
+      endDate: "Date de fin",
+      previousMonth: "Mois précédent",
+      nextMonth: "Mois suivant",
+      minDuration: "Durée minimale",
+      maxDuration: "Durée maximale",
+    },
+  },
+
+  recording: {
+    openFolder: "Ouvrir le dossier",
+    delete: "Supprimer l’enregistrement",
+    rename: "Renommer",
+    renameTitle: (title) => `Renommer ${title}`,
+    name: "Nom de l’enregistrement",
+    fileDetails: "Détails du fichier",
+    details: {
+      location: "Emplacement",
+      format: "Format",
+      channels: "Canaux",
+      oneTrack: "1 piste · mono",
+      twoTracks: "2 pistes · mono",
+      size: "Taille",
+      created: "Créé le",
+      bits: "16 bits",
+    },
+    confirmDelete: {
+      title: "Supprimer cet enregistrement ?",
+      description: "L’audio sera supprimé de cet ordinateur. Cette action est irréversible.",
+    },
+    corrupted: {
+      title: "Cet enregistrement est corrompu",
+      description:
+        "Le contenu est corrompu et ne peut pas être récupéré. Voulez-vous supprimer cet enregistrement ? La suppression est irréversible.",
+      keep: "Conserver",
+    },
+    transcribe: {
+      start: "Transcrire",
+      waiting: "En attente",
+      downloading: (percent) => `Téléchargement du modèle ${percent} %`,
+      transcribing: "Transcription",
+      show: "Voir la transcription",
+    },
+    transcript: {
+      title: "Transcription",
+      empty: "Aucune parole détectée",
+      speakers: { microphone: "Vous", system: "Les autres" },
+    },
+    player: {
+      label: "Lecteur audio",
+      position: "Position de lecture",
+      back: "Reculer de 10 secondes",
+      backHint: "Reculer de 10 s",
+      forward: "Avancer de 10 secondes",
+      forwardHint: "Avancer de 10 s",
+      play: "Lire",
+      pause: "Pause",
+      speed: "Vitesse de lecture",
+      volume: "Volume",
+    },
+    tracks: {
+      title: "Sources audio",
+      separate: "Pistes stockées séparément",
+      single: "Enregistré sur une seule piste",
+      mute: (name) => `Couper ${name.toLowerCase()}`,
+      unmute: (name) => `Réactiver ${name.toLowerCase()}`,
+      volume: (name) => `Volume : ${name}`,
+    },
+  },
+
+  dictation: {
+    label: "Dictée",
+    listening: "Écoute",
+    paused: "Dictée en pause",
+    finishing: "Fin de la transcription…",
+    whileRecording: "Terminez l’enregistrement en cours pour utiliser la dictée.",
+    modelMissing: "Le modèle de transcription n’a pas été téléchargé.",
+    offline: "Pas de connexion. Nouvel essai sous peu.",
+    downloading: (percent) => `Téléchargement du modèle ${percent} %`,
+    noMicrophone: "Aucun micro disponible. Branchez un appareil pour dicter.",
+    continueOrNew: "Commencez-en une nouvelle ou poursuivez ce texte",
+    speak: "Parlez et le texte apparaît ci-dessous",
+    clock: "Durée de la dictée",
+    new: "Nouvelle dictée",
+    start: "Démarrer la dictée",
+    continue: "Poursuivre",
+    pause: "Pause",
+    resume: "Reprendre",
+    finish: "Terminer",
+    downloadModel: "Télécharger le modèle",
+    text: "Texte dicté",
+    placeholder:
+      "Cliquez sur « Démarrer la dictée » et commencez à parler. Le texte apparaît ici à chaque pause et peut être corrigé à tout moment.",
+    transcribing: "Transcription",
+    copied: "Texte copié",
+    noText: "Pas encore de texte",
+    history: {
+      title: "Historique",
+      label: "Historique des dictées",
+      copied: "Copié",
+      pinned: "Épinglé",
+      edit: "Modifier",
+      finishToEdit: "Terminez la dictée pour modifier ce texte",
+      pin: "Épingler",
+      unpin: "Détacher",
+      empty: "Aucune dictée pour l’instant. Chaque texte apparaît ici dès qu’il quitte l’écran.",
+      clear: "Effacer l’historique",
+      confirmTitle: "Effacer l’historique ?",
+      confirmDescription: "Les dictées récentes seront supprimées. Les épinglées sont conservées.",
+    },
+  },
+
+  settings: {
+    categoriesLabel: "Catégories",
+    categories: {
+      general: {
+        title: "Général",
+        description: "Langue, apparence et comportement de la fenêtre.",
+      },
+      audio: {
+        title: "Audio",
+        description: "Appareils qui captent votre voix et le son de votre ordinateur.",
+      },
+      recording: {
+        title: "Enregistrement",
+        description: "Format des nouveaux fichiers et transcription.",
+      },
+      storage: {
+        title: "Stockage",
+        description: "Où les enregistrements sont sauvegardés sur cet ordinateur.",
+      },
+      integrations: {
+        title: "Intégrations",
+        description:
+          "Connectez Griska aux applications installées sur cet ordinateur. Rien n’est envoyé sur internet.",
+      },
+      privacy: {
+        title: "Confidentialité",
+        description: "Comment Griska traite la capture et vos données.",
+      },
+      about: { title: "À propos", description: "Version, licences et mises à jour." },
+    },
+    language: "Langue",
+    languageHelp:
+      "Des textes de l’application. La transcription reconnaît seule la langue parlée.",
+    followSystem: "Suivre le système",
+    theme: "Thème",
+    themeHelp: "Sombre ou clair. « Suivre le système » reprend celui du système d’exploitation.",
+    themes: { dark: "Sombre", light: "Clair", system: "Suivre le système" },
+    startup: "Lancer au démarrage",
+    startupHelp: "Ouvre Griska en arrière-plan à l’ouverture de session.",
+    tray: "Réduire dans la zone de notification",
+    trayHelp: "Garde l’application à portée de main depuis l’icône de notification.",
+    onClose: "À la fermeture de la fenêtre",
+    onCloseWithoutTray: "Sans l’icône de notification, fermer la fenêtre quitte Griska.",
+    closeActions: {
+      tray: "Réduire dans la zone de notification",
+      quit: "Quitter l’application",
+      ask: "Toujours demander",
+    },
+    format: "Format de fichier",
+    formats: {
+      flac: "Sans perte et environ deux fois plus léger que le WAV.",
+      wav: "Non compressé ; fichiers plus lourds, aucune conversion à l’arrêt.",
+    },
+    autoTranscribe: "Transcrire automatiquement",
+    autoTranscribeHelp: "Commence dès que l’enregistrement a fini d’être sauvegardé.",
+    underConstruction: "En construction",
+    underConstructionHelp:
+      "Les options de cette catégorie sont en cours de développement et arriveront dans une prochaine version.",
+  },
+};

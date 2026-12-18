@@ -1,0 +1,84 @@
+use super::Catalog;
+
+pub const CATALOG: Catalog = Catalog {
+    recording_not_found: "Aufnahme nicht gefunden.",
+    recording_corrupted: "Der Inhalt dieser Aufnahme ist beschädigt.",
+    empty_title: "Der Name darf nicht leer sein.",
+    recording_busy: "Warten Sie, bis die Aufnahme gespeichert ist.",
+    deletion_pending: "Einige Dateien der Aufnahme konnten noch nicht gelöscht werden. \
+                       Griska versucht es beim nächsten Start erneut.",
+    recording_not_accessed: "Kein Zugriff auf die Aufnahme: {error}",
+    recording_data_damaged: "Die Daten dieser Aufnahme sind beschädigt.",
+    default_title: "Aufnahme {day}. {month}, {time}",
+    months: [
+        "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
+    ],
+    twelve_hour_clock: false,
+
+    settings_not_saved: "Die Einstellungen konnten nicht gespeichert werden: {error}",
+    audio_not_read: "Das Audio konnte nicht gelesen werden: {error}",
+    folder_not_opened: "Der Ordner konnte nicht geöffnet werden: {error}",
+    stop_recording_to_listen: "Beenden Sie die Aufnahme, um sie anzuhören.",
+    finish_dictation_to_listen: "Beenden Sie das Diktat, um es anzuhören.",
+    audio_not_opened: "Das Audio konnte nicht geöffnet werden: {error}",
+    transcript_not_read: "Das Transkript konnte nicht gelesen werden. Transkribieren Sie erneut.",
+    model_not_downloaded: "Das Transkriptionsmodell wurde noch nicht heruntergeladen.",
+    text_not_copied: "Der Text konnte nicht kopiert werden.",
+
+    track_not_recovered: "Eine der Spuren konnte nicht wiederhergestellt werden.",
+    audio_not_recovered: "Das Audio dieser Aufnahme konnte nicht wiederhergestellt werden.",
+    no_space_to_convert: "Nicht genug Speicherplatz für die Umwandlung. \
+                          Das Audio wurde als WAV behalten.",
+    conversion_failed: "Die Umwandlung in FLAC ist fehlgeschlagen. \
+                        Das Audio wurde als WAV behalten.",
+    microphone_lost: "Das Mikrofon wurde getrennt. Seine Spur läuft stumm weiter.",
+    system_audio_lost: "Die Audioausgabe wurde getrennt. Die Systemspur läuft stumm weiter.",
+    audio_dropped: "Der Computer konnte nicht das gesamte Audio rechtzeitig speichern. \
+                    Einige Stellen sind stumm.",
+    microphone_not_recorded: "Das Mikrofon konnte nicht aufgenommen werden.",
+    system_audio_not_recorded: "Das Systemaudio konnte nicht aufgenommen werden.",
+
+    conversion_not_finished: "Die Umwandlung einer Aufnahme konnte nicht abgeschlossen werden. \
+                              Das Audio wurde behalten. Schließen und öffnen Sie Griska erneut, \
+                              um es noch einmal zu versuchen.",
+    playback_failed: "Die Aufnahme konnte nicht abgespielt werden.",
+    stopped_low_disk: "Die Aufnahme wurde beendet, weil der Datenträger fast voll ist.",
+    stopped_max_duration: "Die Aufnahme wurde nach Erreichen des Limits von 12 Stunden beendet.",
+    stopped_devices_lost: "Die Aufnahme wurde beendet, weil die Geräte getrennt wurden.",
+    stopped_write_failed: "Die Aufnahme wurde beendet, weil das Audio nicht auf dem Datenträger \
+                           gespeichert werden konnte.",
+    stopped_internal_error: "Die Aufnahme wurde wegen eines internen Fehlers beendet.",
+    already_recording: "Es läuft bereits eine Aufnahme.",
+    recording_not_started: "Die Aufnahme konnte nicht gestartet werden.",
+    low_disk_to_start: "Zum Aufnehmen brauchen Sie mindestens 1 GB freien Speicherplatz.",
+    no_device_opened: "Es konnte kein Audiogerät geöffnet werden.",
+
+    model_no_space: "Nicht genug Speicherplatz, um das Transkriptionsmodell herunterzuladen.",
+    model_offline: "Das Transkriptionsmodell konnte nicht heruntergeladen werden. \
+                    Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+    model_damaged: "Das Transkriptionsmodell ist beschädigt. Versuchen Sie es erneut.",
+    transcription_cancelled: "Die Transkription wurde abgebrochen.",
+    transcription_not_prepared: "Die Transkription konnte nicht vorbereitet werden: {error}",
+    recording_not_transcribed: "Die Aufnahme konnte nicht transkribiert werden: {error}",
+    recording_audio_unreadable: "Das Audio dieser Aufnahme kann nicht gelesen werden.",
+    transcription_interrupted: "Eine Transkription wurde mehrmals unterbrochen \
+                                und startet nicht von selbst neu.",
+    transcription_failed: "Die Aufnahme konnte nicht transkribiert werden. \
+                           Versuchen Sie es erneut.",
+
+    dictation_while_recording: "Beenden Sie die laufende Aufnahme, um das Diktat zu nutzen.",
+    microphone_not_opened: "Das Mikrofon konnte nicht geöffnet werden.",
+    dictation_microphone_lost: "Das Mikrofon wurde getrennt. Das Diktat wurde beendet.",
+    dictation_failed: "Das Diktat konnte nicht transkribiert werden. Versuchen Sie es erneut.",
+    too_many_pinned: "Sie haben bereits {max} Diktate angeheftet. \
+                      Lösen Sie eines, um ein anderes anzuheften.",
+    history_not_saved: "Der Diktatverlauf konnte nicht gespeichert werden: {error}",
+    history_not_read: "Der Diktatverlauf konnte nicht gelesen werden: {error}",
+
+    tray_new_recording: "Neue Aufnahme",
+    tray_stop_recording: "Aufnahme beenden",
+    tray_new_dictation: "Neues Diktat",
+    tray_finish_dictation: "Diktat beenden",
+    tray_open: "Griska öffnen",
+    tray_quit: "Beenden",
+};

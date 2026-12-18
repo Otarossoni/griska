@@ -3,16 +3,17 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatDayInput, fromDay, parseDayInput, toDay } from "@/lib/day";
+import { getFirstWeekday } from "@/lib/week";
 import { isInRange, sortRange, type Range } from "../filter-ranges";
 import { RangeField } from "./RangeField";
 
 type End = "from" | "to";
 
-/** First letter of each weekday, from Sunday, as in `S M T W T F S`. */
-function weekdayInitials(language: string): string[] {
+/** First letter of each weekday, as in `S M T W T F S` from Sunday, which is 0. */
+function weekdayInitials(language: string, firstWeekday: number): string[] {
   // 2026-01-04 was a Sunday.
   return Array.from({ length: 7 }, (_, index) =>
-    new Date(2026, 0, 4 + index).toLocaleDateString(language, { weekday: "narrow" }),
+    new Date(2026, 0, 4 + firstWeekday + index).toLocaleDateString(language, { weekday: "narrow" }),
   );
 }
 
@@ -36,6 +37,7 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
   const [end, setEnd] = useState<End>("from");
   const { t, language } = useI18n();
   const texts = t.recordings.filters;
+  const firstWeekday = getFirstWeekday(language);
   const placeholder = t.formats.datePlaceholder;
   const [month, setMonth] = useState(() => {
     const day = range.to ?? range.from;
@@ -116,7 +118,7 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
           </button>
         </div>
         <div className="grid grid-cols-7 gap-y-0.5 text-center text-xs">
-          {weekdayInitials(language).map((weekday, index) => (
+          {weekdayInitials(language, firstWeekday).map((weekday, index) => (
             <span key={index} aria-hidden="true" className="pb-1 text-2xs text-faint">
               {weekday}
             </span>
@@ -133,7 +135,11 @@ export function DayRangePicker({ range, onChange }: DayRangePickerProps) {
                 aria-pressed={isEnd}
                 disabled={day > today}
                 onClick={() => pick(day)}
-                style={index === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined}
+                style={
+                  index === 0
+                    ? { gridColumnStart: ((month.getDay() - firstWeekday + 7) % 7) + 1 }
+                    : undefined
+                }
                 className={cn(
                   "h-7 rounded-sm disabled:pointer-events-none disabled:text-faint disabled:opacity-50",
                   isEnd

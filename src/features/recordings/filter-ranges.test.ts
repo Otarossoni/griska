@@ -41,6 +41,8 @@ describe("formatDurationRange", () => {
     expect(formatDurationRange({ from: 10, to: 40 })).toBe("10 to 40 s");
     expect(formatDurationRange({ to: 3900 })).toBe("Up to 1 h 5 min");
     expect(formatDurationRange({ from: 60 })).toBe("1 min or more");
+    setLanguage("ru");
+    expect(formatDurationRange({ to: 3905 })).toBe("До 1 ч 5 мин 5 с");
   });
 });
 

@@ -543,6 +543,12 @@ pub fn get_language() -> Language {
     i18n::current()
 }
 
+/// The country of the system, which says how the week starts.
+#[tauri::command]
+pub fn get_region() -> Option<String> {
+    i18n::system_region()
+}
+
 #[tauri::command]
 pub fn hide_window(app: AppHandle) {
     tray::hide_window(&app);

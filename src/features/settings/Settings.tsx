@@ -26,8 +26,8 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
   const { title, description } = t.settings.categories[category];
 
   return (
-    <div className="flex max-w-275 flex-wrap items-start gap-7 px-5.5 pt-5 pb-7">
-      <nav aria-label={t.settings.categoriesLabel} className="flex shrink-0 basis-45 flex-col gap-0.5">
+    <div className="flex max-w-275 items-start gap-7 px-5.5 pt-5 pb-7">
+      <nav aria-label={t.settings.categoriesLabel} className="flex w-45 shrink-0 flex-col gap-0.5">
         {categories.map((key) => {
           const isCurrent = key === category;
           return (
@@ -48,7 +48,7 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
           );
         })}
       </nav>
-      <section aria-labelledby="settings-title" className="flex min-w-0 flex-1 basis-130 flex-col gap-3.5">
+      <section aria-labelledby="settings-title" className="flex min-w-0 flex-1 flex-col gap-3.5">
         <div className="flex flex-col gap-1">
           <h2 id="settings-title" className="text-2xl font-bold tracking-[-0.02em]">
             {title}

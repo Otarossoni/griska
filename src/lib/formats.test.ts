@@ -25,4 +25,12 @@ describe("formatBytes", () => {
     expect(formatBytes(bytes)).toBe("149.6 GB");
     expect(formatBytes(512)).toBe("512 B");
   });
+
+  it("uses the units of the language", () => {
+    setLanguage("fr");
+    expect(formatBytes(512)).toBe("512 o");
+    expect(formatBytes(2 * 1024 ** 3)).toBe("2 Go");
+    setLanguage("ru");
+    expect(formatBytes(2 * 1024 ** 3)).toBe("2 ГБ");
+  });
 });

@@ -24,7 +24,7 @@ export function TopBar({
 }: TopBarProps) {
   const { t } = useI18n();
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line-subtle px-5.5">
+    <header className="@container flex h-16 shrink-0 items-center gap-3 border-b border-line-subtle px-5.5">
       <div className="flex min-w-0 flex-1 items-center gap-2 text-xl font-semibold">
         {parent && (
           <>
@@ -48,7 +48,7 @@ export function TopBar({
             {t.topBar.newRecording}
           </Button>
 
-          <label className="flex h-9 w-70 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-faint focus-within:border-primary">
+          <label className="flex h-9 w-70 items-center @max-[640px]:w-52 gap-2 rounded-lg border border-line bg-surface px-3 text-faint focus-within:border-primary">
             <span className="sr-only">{t.topBar.search}</span>
             <input
               value={query}

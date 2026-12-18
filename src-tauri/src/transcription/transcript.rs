@@ -34,13 +34,21 @@ const SENTENCE_PAUSE: f64 = 2.0;
 /// Letters before a digit that show a missing space. Fewer may be a name, such as "mp3".
 const LETTERS_BEFORE_NUMBER: usize = 4;
 /// Shorter words that are never part of a name, in every language that the app has. The language
-/// spoken is not known. "a", "o" and "i" are left out: "a4", "o3", "i7".
-const SHORT_WORDS: [&str; 42] = [
+/// spoken is not known. Longer words are already split by `LETTERS_BEFORE_NUMBER`. "a", "o", "i",
+/// "e" and "y" are left out: "a4", "o3", "i7", "e3", "y2k". So are "am", "ab", "es" and "sin":
+/// "am5", "ab12", "es6", "sin2".
+const SHORT_WORDS: &[&str] = &[
     // Portuguese.
     "ao", "aos", "as", "às", "até", "com", "da", "das", "de", "do", "dos", "em", "na", "nas", "no",
     "nos", "os", "ou", "por", "que", "são", "sem", "só", "tem", // English.
     "and", "are", "at", "by", "for", "had", "has", "in", "is", "its", "of", "on", "or", "per",
-    "the", "to", "via", "was",
+    "the", "to", "via", "was", // Spanish.
+    "al", "con", "del", "el", "en", "hay", "la", "las", "los", "son", "un", "una", // French.
+    "à", "au", "aux", "des", "du", "est", "et", "le", "les", "par", "sur", "une", // Italian.
+    "dal", "di", "è", "fra", "il", "nel", "su", "sul", "tra", // German.
+    "an", "auf", "aus", "bei", "bis", "das", "dem", "den", "der", "die", "ein", "für", "im", "ist",
+    "mit", "um", "und", "von", "vor", "zu", "zum", "zur", // Russian.
+    "в", "во", "для", "до", "за", "и", "из", "к", "на", "от", "по", "с", "со", "у",
 ];
 
 const ECHO_MIN_WORDS: usize = 3;
@@ -243,6 +251,11 @@ mod tests {
             ("in2026,", "in 2026,"),
             ("The5", "The 5"),
             ("at10", "at 10"),
+            ("en2026", "en 2026"),
+            ("à10", "à 10"),
+            ("um10", "um 10"),
+            ("в2026", "в 2026"),
+            ("Для5", "Для 5"),
             // Names.
             ("mp3", "mp3"),
             ("S3", "S3"),
@@ -250,6 +263,9 @@ mod tests {
             ("o3", "o3"),
             ("DE6", "DE6"),
             ("x86", "x86"),
+            ("e3", "e3"),
+            ("am5", "am5"),
+            ("es6", "es6"),
         ] {
             assert_eq!(separate_number(heard), expected);
         }

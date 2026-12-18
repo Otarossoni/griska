@@ -1,0 +1,368 @@
+import type { Messages } from "./pt-BR";
+
+/** Texts in German. */
+export const de: Messages = {
+  formats: {
+    hour: "2-digit",
+    dateOrder: "dmy",
+    dateSeparator: ".",
+    datePlaceholder: "TT.MM.JJJJ",
+    day: (day, month, year) =>
+      year === undefined ? `${day}. ${month}` : `${day}. ${month} ${year}`,
+    today: (time) => `Heute, ${time}`,
+    yesterday: (time) => `Gestern, ${time}`,
+    // `1. – 10. Dez` would need the dot after the day, which a duration does not have.
+    shortensSameMonth: false,
+    range: (from, to) => `${from} – ${to}`,
+    since: (from) => `Seit ${from}`,
+    upTo: (to) => `Bis ${to}`,
+    orMore: (from) => `${from} oder mehr`,
+    words: (count) => (count === 1 ? "1 Wort" : `${count} Wörter`),
+    units: {
+      bytes: ["B", "KB", "MB", "GB", "TB", "PB"],
+      hour: "h",
+      minute: "min",
+      second: "s",
+    },
+  },
+
+  screens: {
+    home: "Start",
+    recordings: "Aufnahmen",
+    dictation: "Diktat",
+    settings: "Einstellungen",
+  },
+
+  common: {
+    cancel: "Abbrechen",
+    close: "Schließen",
+    delete: "Löschen",
+    clear: "Leeren",
+    copy: "Kopieren",
+    saving: "Wird gespeichert…",
+    searching: "Wird gesucht…",
+    disconnected: "Getrennt",
+    available: "Verfügbar",
+    unavailable: "Nicht verfügbar",
+    comingSoon: "Demnächst",
+    waitForConversion: "Warten Sie, bis die Umwandlung abgeschlossen ist",
+    stopRecordingToListen: "Beenden Sie die Aufnahme, um sie anzuhören.",
+  },
+
+  audioSources: {
+    microphone: { direction: "Eingang", name: "Mikrofon" },
+    system: { direction: "Ausgang", name: "Systemaudio" },
+  },
+
+  window: {
+    collapseSidebar: "Seitenleiste einklappen",
+    expandSidebar: "Seitenleiste ausklappen",
+    minimize: "Minimieren",
+    maximize: "Maximieren oder wiederherstellen",
+    close: "Schließen",
+    dismissNotice: "Hinweis schließen",
+    resizeSidebar: "Größe der Seitenleiste ändern",
+    closeChoice: {
+      title: "Fenster schließen",
+      description:
+        "Im Infobereich bleibt Griska aufnahmebereit. Damit diese Frage nicht mehr erscheint, wählen Sie unter Einstellungen › Allgemein, was passieren soll.",
+      quit: "Beenden",
+      toTray: "In den Infobereich minimieren",
+    },
+    closeWhileRecording: {
+      title: "Aufnahme beenden und schließen?",
+      description: "Die Aufnahme wird gespeichert, bevor Griska geschlossen wird.",
+      cancel: "Weiter aufnehmen",
+      confirm: "Beenden und schließen",
+    },
+  },
+
+  topBar: {
+    newRecording: "Neue Aufnahme",
+    search: "Aufnahmen durchsuchen",
+    clearSearch: "Suche leeren",
+  },
+
+  sidebar: {
+    mainNavigation: "Hauptnavigation",
+    missingDevice: (label) => `${label} · Ein Audiogerät fehlt`,
+    dictating: "Diktat läuft",
+    devices: "Geräte",
+    recent: "Zuletzt",
+    noDevice: "Kein Gerät",
+    clickToChange: (name) => `${name} (zum Ändern klicken)`,
+    systemDefault: (name) => `Systemstandard: ${name}`,
+    model: {
+      title: "Transkription",
+      tooltip: (percent, detail) => `Transkription: ${percent} %. ${detail}`,
+      progress: "Download des Transkriptionsmodells",
+      downloading: "Das Modell wird heruntergeladen. Sie können schon aufnehmen.",
+      paused: "Während der Aufnahme pausiert.",
+      offline: "Keine Verbindung. Neuer Versuch in Kürze.",
+    },
+    storage: {
+      title: "Speicher",
+      tooltip: (available, total) => `Speicher: ${available} von ${total} frei`,
+      unavailable: "Speicher nicht verfügbar",
+      usedSuffix: " belegt",
+      used: "Belegt",
+      free: "Frei",
+    },
+  },
+
+  recordingBar: {
+    label: "Aufnahme läuft",
+    stop: "Beenden",
+    clock: "Aufnahmedauer",
+  },
+
+  home: {
+    hero: "Aufnahme",
+    readiness: {
+      all: "Alles bereit zum",
+      some: "Bereit zum",
+      none: "Keine Geräte zum",
+    },
+    action: "Aufnehmen",
+    recording: "Aufnahme läuft",
+    stopRecording: "Aufnahme beenden",
+    startRecording: "Aufnahme starten",
+    devices: "Audiogeräte",
+    notInRecording: "Nicht in dieser Aufnahme",
+    noDeviceFound: "Kein Gerät gefunden",
+    change: "Ändern",
+    changeDevice: (name) => `${name} ändern`,
+    recent: "Letzte Aufnahmen",
+    seeAll: "Alle anzeigen",
+    empty: "Noch keine Aufnahmen. Ihre erste erscheint hier.",
+  },
+
+  recordings: {
+    badges: {
+      failed: "Fehler",
+      converting: "Umwandlung",
+      recovered: "Wiederhergestellt",
+    },
+    nothingFound: "Nichts gefunden",
+    nothingMatches: "Keine Aufnahme passt zur aktuellen Suche und den Filtern.",
+    resetSearch: "Suche und Filter zurücksetzen",
+    count: (shown, total) =>
+      `${shown} von ${total} ${total === 1 ? "Aufnahme" : "Aufnahmen"}`,
+    empty: {
+      title: "Ihre Bibliothek ist leer",
+      description:
+        "Die Besprechungen, die Sie aufnehmen, erscheinen hier und werden nur auf diesem Computer gespeichert.",
+      start: "Erste Aufnahme starten",
+    },
+    select: (title) => `${title} auswählen`,
+    sortBy: "Sortieren nach",
+    sorts: { date: "Datum", name: "Name", duration: "Dauer" },
+    view: "Ansicht",
+    views: { grid: "Raster", list: "Liste" },
+    selection: {
+      label: "Auswahl",
+      cancel: "Auswahl aufheben",
+      cancelHint: "Auswahl aufheben (Esc)",
+      selected: (count) => `${count} ausgewählt`,
+      selectAll: (count) => `Alle auswählen (${count})`,
+      confirmTitle: (count) =>
+        count === 1 ? "Diese Aufnahme löschen?" : `${count} Aufnahmen löschen?`,
+      confirmDescription:
+        "Audio und Transkript werden von diesem Computer gelöscht. Das kann nicht rückgängig gemacht werden.",
+    },
+    filters: {
+      label: "Filter",
+      custom: "Benutzerdefiniert",
+      remove: (label) => `Filter ${label} entfernen`,
+      groups: {
+        period: "Datum",
+        duration: "Dauer",
+        transcription: "Transkription",
+      },
+      options: {
+        today: "Heute",
+        week: "Letzte 7 Tage",
+        month: "Letzte 30 Tage",
+        "up-to-1": "Bis 1 min",
+        "1-to-15": "1 – 15 min",
+        "15-to-45": "15 – 45 min",
+        "over-45": "Über 45 min",
+        "not-transcribed": "Nicht transkribiert",
+        queued: "In der Warteschlange",
+        transcribed: "Transkribiert",
+      },
+      from: "Von",
+      to: "bis",
+      startDate: "Startdatum",
+      endDate: "Enddatum",
+      previousMonth: "Vorheriger Monat",
+      nextMonth: "Nächster Monat",
+      minDuration: "Mindestdauer",
+      maxDuration: "Höchstdauer",
+    },
+  },
+
+  recording: {
+    openFolder: "Ordner öffnen",
+    delete: "Aufnahme löschen",
+    rename: "Umbenennen",
+    renameTitle: (title) => `${title} umbenennen`,
+    name: "Name der Aufnahme",
+    fileDetails: "Dateidetails",
+    details: {
+      location: "Speicherort",
+      format: "Format",
+      channels: "Kanäle",
+      oneTrack: "1 Spur · mono",
+      twoTracks: "2 Spuren · mono",
+      size: "Größe",
+      created: "Erstellt",
+      bits: "16 Bit",
+    },
+    confirmDelete: {
+      title: "Diese Aufnahme löschen?",
+      description:
+        "Das Audio wird von diesem Computer gelöscht. Das kann nicht rückgängig gemacht werden.",
+    },
+    corrupted: {
+      title: "Diese Aufnahme ist beschädigt",
+      description:
+        "Der Inhalt ist beschädigt und kann nicht wiederhergestellt werden. Möchten Sie diese Aufnahme löschen? Das Löschen kann nicht rückgängig gemacht werden.",
+      keep: "Behalten",
+    },
+    transcribe: {
+      start: "Transkribieren",
+      waiting: "Wartet",
+      downloading: (percent) => `Modell wird geladen: ${percent} %`,
+      transcribing: "Wird transkribiert",
+      show: "Transkript anzeigen",
+    },
+    transcript: {
+      title: "Transkript",
+      empty: "Keine Sprache erkannt",
+      speakers: { microphone: "Sie", system: "Andere" },
+    },
+    player: {
+      label: "Audioplayer",
+      position: "Wiedergabeposition",
+      back: "10 Sekunden zurück",
+      backHint: "10 s zurück",
+      forward: "10 Sekunden vor",
+      forwardHint: "10 s vor",
+      play: "Abspielen",
+      pause: "Pause",
+      speed: "Wiedergabegeschwindigkeit",
+      volume: "Lautstärke",
+    },
+    tracks: {
+      title: "Audioquellen",
+      separate: "Spuren getrennt gespeichert",
+      single: "Auf einer einzigen Spur aufgenommen",
+      mute: (name) => `${name} stummschalten`,
+      unmute: (name) => `Stummschaltung von ${name} aufheben`,
+      volume: (name) => `Lautstärke: ${name}`,
+    },
+  },
+
+  dictation: {
+    label: "Diktat",
+    listening: "Hört zu",
+    paused: "Diktat pausiert",
+    finishing: "Transkription wird abgeschlossen…",
+    whileRecording: "Beenden Sie die laufende Aufnahme, um das Diktat zu nutzen.",
+    modelMissing: "Das Transkriptionsmodell wurde nicht heruntergeladen.",
+    offline: "Keine Verbindung. Neuer Versuch in Kürze.",
+    downloading: (percent) => `Modell wird geladen: ${percent} %`,
+    noMicrophone: "Kein Mikrofon verfügbar. Schließen Sie ein Gerät an, um zu diktieren.",
+    continueOrNew: "Ein neues beginnen oder diesen Text fortsetzen",
+    speak: "Sprechen Sie, und der Text erscheint unten",
+    clock: "Diktatdauer",
+    new: "Neues Diktat",
+    start: "Diktat starten",
+    continue: "Fortsetzen",
+    pause: "Pausieren",
+    resume: "Weiter",
+    finish: "Beenden",
+    downloadModel: "Modell herunterladen",
+    text: "Diktierter Text",
+    placeholder:
+      "Klicken Sie auf „Diktat starten“ und beginnen Sie zu sprechen. Der Text erscheint hier bei jeder Pause und kann jederzeit korrigiert werden.",
+    transcribing: "Wird transkribiert",
+    copied: "Text kopiert",
+    noText: "Noch kein Text",
+    history: {
+      title: "Verlauf",
+      label: "Diktatverlauf",
+      copied: "Kopiert",
+      pinned: "Angeheftet",
+      edit: "Bearbeiten",
+      finishToEdit: "Beenden Sie das Diktat, um diesen Text zu bearbeiten",
+      pin: "Anheften",
+      unpin: "Lösen",
+      empty: "Noch keine Diktate. Jeder Text erscheint hier, sobald er den Bildschirm verlässt.",
+      clear: "Verlauf leeren",
+      confirmTitle: "Verlauf leeren?",
+      confirmDescription: "Die letzten Diktate werden gelöscht. Angeheftete bleiben erhalten.",
+    },
+  },
+
+  settings: {
+    categoriesLabel: "Kategorien",
+    categories: {
+      general: {
+        title: "Allgemein",
+        description: "Sprache, Erscheinungsbild und Fensterverhalten.",
+      },
+      audio: {
+        title: "Audio",
+        description: "Geräte, die Ihre Stimme und den Ton Ihres Computers aufnehmen.",
+      },
+      recording: {
+        title: "Aufnahme",
+        description: "Format neuer Dateien und Transkription.",
+      },
+      storage: {
+        title: "Speicher",
+        description: "Wo Aufnahmen auf diesem Computer gespeichert werden.",
+      },
+      integrations: {
+        title: "Integrationen",
+        description:
+          "Verbinden Sie Griska mit Apps auf diesem Computer. Nichts wird über das Internet gesendet.",
+      },
+      privacy: {
+        title: "Datenschutz",
+        description: "Wie Griska mit der Aufnahme und Ihren Daten umgeht.",
+      },
+      about: { title: "Über", description: "Version, Lizenzen und Updates." },
+    },
+    language: "Sprache",
+    languageHelp:
+      "Für die Texte der App. Die Transkription erkennt die gesprochene Sprache von selbst.",
+    followSystem: "Wie das System",
+    theme: "Design",
+    themeHelp: "Dunkel oder hell. „Wie das System“ folgt dem Betriebssystem.",
+    themes: { dark: "Dunkel", light: "Hell", system: "Wie das System" },
+    startup: "Beim Anmelden starten",
+    startupHelp: "Öffnet Griska minimiert, wenn Sie sich anmelden.",
+    tray: "In den Infobereich minimieren",
+    trayHelp: "Hält die App über das Symbol im Infobereich griffbereit.",
+    onClose: "Beim Schließen des Fensters",
+    onCloseWithoutTray: "Ohne Symbol im Infobereich beendet das Schließen des Fensters Griska.",
+    closeActions: {
+      tray: "In den Infobereich minimieren",
+      quit: "App beenden",
+      ask: "Immer fragen",
+    },
+    format: "Dateiformat",
+    formats: {
+      flac: "Verlustfrei und etwa halb so groß wie WAV.",
+      wav: "Unkomprimiert; größere Dateien, keine Umwandlung beim Beenden.",
+    },
+    autoTranscribe: "Automatisch transkribieren",
+    autoTranscribeHelp: "Beginnt, sobald die Aufnahme gespeichert ist.",
+    underConstruction: "In Arbeit",
+    underConstructionHelp:
+      "Die Optionen dieser Kategorie werden noch entwickelt und kommen in einer späteren Version.",
+  },
+};
