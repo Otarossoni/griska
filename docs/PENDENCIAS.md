@@ -7,6 +7,10 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Continuar na bandeja do sistema ao fechar a janela
 - [x] Iniciar e parar a gravação pelo menu da bandeja
 - [x] Iniciar e finalizar o ditado pelo menu da bandeja
+- [x] Inicializar junto ao sistema, escondido na bandeja
+- [ ] **Testar a inicialização junto ao sistema no Windows**
+  - O quê: ligar a opção, reiniciar e conferir que o app abre só na bandeja. Desligar pelo Gerenciador de Tarefas e conferir que a opção aparece desligada.
+  - Por quê: só foi testada no Linux, com o KDE.
 - [ ] **Mostrar no ícone da bandeja que há uma gravação**
   - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
   - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.

@@ -16,6 +16,7 @@ pub const CATALOG: Catalog = Catalog {
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "No se pudo guardar la configuración: {error}",
+    startup_not_changed: "No se pudo cambiar el inicio con el sistema: {error}",
     audio_not_read: "No se pudo leer el audio: {error}",
     folder_not_opened: "No se pudo abrir la carpeta: {error}",
     stop_recording_to_listen: "Detén la grabación para escucharla.",

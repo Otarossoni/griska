@@ -213,6 +213,7 @@ pub struct Catalog {
     // Commands.
     /// `{error}`.
     pub settings_not_saved: &'static str,
+    pub startup_not_changed: &'static str,
     /// `{error}`.
     pub audio_not_read: &'static str,
     /// `{error}`.
@@ -390,6 +391,7 @@ mod tests {
             for template in [
                 catalog.recording_not_accessed,
                 catalog.settings_not_saved,
+                catalog.startup_not_changed,
                 catalog.audio_not_read,
                 catalog.folder_not_opened,
                 catalog.audio_not_opened,

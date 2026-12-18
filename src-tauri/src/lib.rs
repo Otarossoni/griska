@@ -10,6 +10,7 @@ mod recorder;
 mod recovery;
 mod resample;
 mod settings;
+mod startup;
 mod storage;
 mod stretch;
 mod transcription;
@@ -27,13 +28,17 @@ pub fn run() {
 
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            tray::show_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !startup::is_hidden(args) {
+                tray::show_window(app);
+            }
         }))
+        .plugin(startup::plugin())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             commands::setup(app.handle())?;
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
+            startup::open_window(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -68,6 +73,8 @@ pub fn run() {
             commands::delete_recordings,
             commands::get_settings,
             commands::save_settings,
+            startup::get_startup,
+            startup::set_startup,
             commands::get_language,
             commands::get_clock,
             commands::get_region,

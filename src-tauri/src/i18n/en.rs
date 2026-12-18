@@ -16,6 +16,7 @@ pub const CATALOG: Catalog = Catalog {
     usual_clock: Clock::TwelveHour,
 
     settings_not_saved: "Couldn't save the settings: {error}",
+    startup_not_changed: "Couldn't change whether Griska opens at startup: {error}",
     audio_not_read: "Couldn't read the audio: {error}",
     folder_not_opened: "Couldn't open the folder: {error}",
     stop_recording_to_listen: "Stop the recording to listen.",

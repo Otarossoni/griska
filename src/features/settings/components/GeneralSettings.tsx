@@ -5,6 +5,7 @@ import { isLanguage, languageNames, languages } from "@/i18n/languages";
 import type { ClockChoice } from "@/lib/clock";
 import type { Theme } from "@/lib/theme";
 import type { CloseAction, Settings } from "@/lib/use-settings";
+import { useStartup } from "@/lib/use-startup";
 import { SettingRow, SettingsCard } from "./SettingsCard";
 
 /** Stands for `null` in the language setting, since an option needs a text value. */
@@ -14,9 +15,11 @@ type GeneralSettingsProps = {
   /** `undefined` while loading. */
   settings: Settings | undefined;
   save: (change: Partial<Settings>) => void;
+  onError: (message: string) => void;
 };
 
-export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
+export function GeneralSettings({ settings, save, onError }: GeneralSettingsProps) {
+  const { startup, setStartup } = useStartup(onError);
   const texts = useI18n().t.settings;
   const hasTray = settings?.tray ?? true;
   const languageOptions: SelectOption<string>[] = [
@@ -75,9 +78,13 @@ export function GeneralSettings({ settings, save }: GeneralSettingsProps) {
           disabled={settings === undefined}
         />
       </SettingRow>
-      {/* Start-up is not built yet. */}
-      <SettingRow label={texts.startup} help={texts.startupHelp} isComingSoon>
-        <Switch label={texts.startup} isOn={false} onChange={() => {}} disabled />
+      <SettingRow label={texts.startup} help={texts.startupHelp}>
+        <Switch
+          label={texts.startup}
+          isOn={startup ?? false}
+          onChange={setStartup}
+          disabled={startup === undefined || startup === null}
+        />
       </SettingRow>
       <SettingRow label={texts.tray} help={texts.trayHelp}>
         <Switch

@@ -56,7 +56,7 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
           <span className="text-md text-muted">{description}</span>
         </div>
         {category === "general" ? (
-          <GeneralSettings settings={settings} save={save} />
+          <GeneralSettings settings={settings} save={save} onError={onError} />
         ) : category === "recording" ? (
           <RecordingSettings settings={settings} save={save} />
         ) : (
