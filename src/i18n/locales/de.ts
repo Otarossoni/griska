@@ -70,6 +70,12 @@ export const de: Messages = {
       quit: "Beenden",
       toTray: "In den Infobereich minimieren",
     },
+    stopRecording: {
+      title: "Aufnahme beenden?",
+      description: "Sie wird gespeichert, kann aber später nicht fortgesetzt werden.",
+      cancel: "Weiter aufnehmen",
+      confirm: "Aufnahme beenden",
+    },
     closeWhileRecording: {
       title: "Aufnahme beenden und schließen?",
       description: "Die Aufnahme wird gespeichert, bevor Griska geschlossen wird.",
@@ -385,8 +391,18 @@ export const de: Messages = {
       flac: "Verlustfrei und etwa halb so groß wie WAV.",
       wav: "Unkomprimiert; größere Dateien, keine Umwandlung beim Beenden.",
     },
+    titlePattern: "Standardname der Aufnahmen",
+    titleExample: (title) => `Z. B. ${title}`,
+    titleVariables: {
+      label: "Variablen für den Namen",
+      help: "Klicken Sie, um sie in den Namen einzufügen.",
+      date: "Tag, an dem die Aufnahme begann",
+      time: "Uhrzeit, zu der die Aufnahme begann",
+    },
     autoTranscribe: "Automatisch transkribieren",
     autoTranscribeHelp: "Beginnt, sobald die Aufnahme gespeichert ist.",
+    confirmStop: "Vor dem Beenden bestätigen",
+    confirmStopHelp: "Fragt nach, bevor eine Aufnahme beendet wird.",
     underConstruction: "In Arbeit",
     underConstructionHelp:
       "Die Optionen dieser Kategorie werden noch entwickelt und kommen in einer späteren Version.",

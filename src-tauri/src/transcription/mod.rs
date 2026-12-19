@@ -717,7 +717,7 @@ mod tests {
         fn recording_of(&self, seconds: usize, state: RecordingState, sample: i16) -> String {
             let id = self
                 .library
-                .create(Local::now(), AudioFormat::Wav)
+                .create(Local::now(), AudioFormat::Wav, "")
                 .unwrap()
                 .id;
             let dir = self.library.dir(&id).unwrap();

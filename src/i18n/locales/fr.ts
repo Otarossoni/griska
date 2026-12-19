@@ -69,6 +69,12 @@ export const fr: Messages = {
       quit: "Quitter",
       toTray: "Réduire dans la zone de notification",
     },
+    stopRecording: {
+      title: "Arrêter l’enregistrement ?",
+      description: "Il sera sauvegardé, mais ne pourra pas être repris ensuite.",
+      cancel: "Continuer l’enregistrement",
+      confirm: "Arrêter l’enregistrement",
+    },
     closeWhileRecording: {
       title: "Arrêter l’enregistrement et fermer ?",
       description: "L’enregistrement sera sauvegardé avant la fermeture de Griska.",
@@ -385,8 +391,18 @@ export const fr: Messages = {
       flac: "Sans perte et environ deux fois plus léger que le WAV.",
       wav: "Non compressé ; fichiers plus lourds, aucune conversion à l’arrêt.",
     },
+    titlePattern: "Nom par défaut des enregistrements",
+    titleExample: (title) => `Ex. : ${title}`,
+    titleVariables: {
+      label: "Variables du nom",
+      help: "Cliquez pour insérer dans le nom.",
+      date: "Jour où l’enregistrement a commencé",
+      time: "Heure à laquelle l’enregistrement a commencé",
+    },
     autoTranscribe: "Transcrire automatiquement",
     autoTranscribeHelp: "Commence dès que l’enregistrement a fini d’être sauvegardé.",
+    confirmStop: "Confirmer avant d’arrêter",
+    confirmStopHelp: "Demande confirmation avant d’arrêter un enregistrement.",
     underConstruction: "En construction",
     underConstructionHelp:
       "Les options de cette catégorie sont en cours de développement et arriveront dans une prochaine version.",

@@ -165,7 +165,7 @@ mod tests {
     }
 
     fn create(library: &Library, format: AudioFormat, kinds: &[TrackKind]) -> String {
-        let id = library.create(Local::now(), format).unwrap().id;
+        let id = library.create(Local::now(), format, "").unwrap().id;
         library
             .update(&id, |metadata| {
                 metadata.tracks = kinds

@@ -71,6 +71,11 @@ pub struct Settings {
     pub system_id: Option<String>,
     /// Whether recordings include the sound of the computer.
     pub capture_system: bool,
+    /// Title of the next recordings, with `{date}` and `{time}`. Empty follows the default one, in
+    /// the language of the interface.
+    pub title_pattern: String,
+    /// Whether the user must confirm before a recording stops.
+    pub confirm_stop: bool,
 }
 
 impl Default for Settings {
@@ -86,6 +91,8 @@ impl Default for Settings {
             microphone_id: None,
             system_id: None,
             capture_system: true,
+            title_pattern: String::new(),
+            confirm_stop: false,
         }
     }
 }
@@ -133,6 +140,8 @@ mod tests {
             microphone_id: Some("mic".to_owned()),
             system_id: Some("out".to_owned()),
             capture_system: false,
+            title_pattern: "Daily {date}".to_owned(),
+            confirm_stop: true,
         };
 
         save(&path, &settings).unwrap();
@@ -163,6 +172,18 @@ mod tests {
 
         assert!(settings.capture_system);
         assert_eq!((settings.microphone_id, settings.system_id), (None, None));
+    }
+
+    #[test]
+    fn old_settings_keep_the_title_and_stop_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
+
+        let settings = load(&path);
+
+        assert_eq!(settings.title_pattern, "");
+        assert!(!settings.confirm_stop);
     }
 
     #[test]

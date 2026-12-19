@@ -69,6 +69,12 @@ export const es: Messages = {
       quit: "Salir",
       toTray: "Minimizar a la bandeja",
     },
+    stopRecording: {
+      title: "¿Detener la grabación?",
+      description: "Se guardará, pero no podrás reanudarla después.",
+      cancel: "Seguir grabando",
+      confirm: "Detener grabación",
+    },
     closeWhileRecording: {
       title: "¿Detener la grabación y cerrar?",
       description: "La grabación se guardará antes de que Griska se cierre.",
@@ -381,8 +387,18 @@ export const es: Messages = {
       flac: "Sin pérdida y con cerca de la mitad del tamaño de WAV.",
       wav: "Sin compresión; archivos más grandes, sin conversión al detener.",
     },
+    titlePattern: "Nombre predeterminado de las grabaciones",
+    titleExample: (title) => `Ej.: ${title}`,
+    titleVariables: {
+      label: "Variables del nombre",
+      help: "Haz clic para insertar en el nombre.",
+      date: "Día en que empezó la grabación",
+      time: "Hora en que empezó la grabación",
+    },
     autoTranscribe: "Transcribir automáticamente",
     autoTranscribeHelp: "Empieza cuando la grabación termina de guardarse.",
+    confirmStop: "Confirmar antes de detener",
+    confirmStopHelp: "Pregunta antes de detener una grabación.",
     underConstruction: "En construcción",
     underConstructionHelp:
       "Las opciones de esta categoría aún se están creando y llegarán en una versión futura.",

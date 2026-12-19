@@ -205,7 +205,10 @@ pub struct Catalog {
     pub recording_not_accessed: &'static str,
     pub recording_data_damaged: &'static str,
     /// Title of a new recording. `{day}`, `{month}` and `{time}`.
+    /// With the variables that the user can also write in the settings.
     pub default_title: &'static str,
+    /// What `{date}` becomes in a title.
+    pub date: &'static str,
     pub months: [&'static str; 12],
     /// For a system that does not say how it writes the time.
     pub usual_clock: Clock,
@@ -404,8 +407,11 @@ mod tests {
                 assert!(template.contains("{error}"), "{template}");
             }
             assert!(catalog.too_many_pinned.contains("{max}"));
-            for value in ["{day}", "{month}", "{time}"] {
+            for value in ["{date}", "{time}"] {
                 assert!(catalog.default_title.contains(value));
+            }
+            for value in ["{day}", "{month}"] {
+                assert!(catalog.date.contains(value));
             }
         }
     }

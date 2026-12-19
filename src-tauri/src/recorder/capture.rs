@@ -309,7 +309,7 @@ mod tests {
             Box::new(|_| Ok(u64::MAX)),
         );
 
-        recorder.start(request, AudioFormat::Wav).unwrap();
+        recorder.start(request, AudioFormat::Wav, "").unwrap();
         std::thread::sleep(Duration::from_secs(5));
         recorder.stop();
 

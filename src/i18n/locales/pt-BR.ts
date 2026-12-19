@@ -73,6 +73,12 @@ export const ptBR = {
       quit: "Encerrar",
       toTray: "Minimizar para a bandeja",
     },
+    stopRecording: {
+      title: "Parar a gravação?",
+      description: "Ela será salva, mas não dá para retomá-la depois.",
+      cancel: "Continuar gravando",
+      confirm: "Parar gravação",
+    },
     closeWhileRecording: {
       title: "Parar a gravação e fechar?",
       description: "A gravação será salva antes de o Griska fechar.",
@@ -379,8 +385,18 @@ export const ptBR = {
       flac: "Sem perdas e cerca de metade do tamanho de WAV.",
       wav: "Sem compressão; arquivos maiores, sem conversão ao parar.",
     },
+    titlePattern: "Nome padrão das gravações",
+    titleExample: (title: string) => `Ex.: ${title}`,
+    titleVariables: {
+      label: "Variáveis do nome",
+      help: "Clique para inserir no nome.",
+      date: "Dia em que a gravação começou",
+      time: "Hora em que a gravação começou",
+    },
     autoTranscribe: "Transcrever automaticamente",
     autoTranscribeHelp: "Começa quando a gravação termina de ser salva.",
+    confirmStop: "Confirmar antes de parar",
+    confirmStopHelp: "Pergunta antes de parar uma gravação.",
     underConstruction: "Em construção",
     underConstructionHelp:
       "As opções desta categoria ainda estão sendo feitas e chegam numa próxima versão.",

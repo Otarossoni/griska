@@ -9,7 +9,8 @@ pub const CATALOG: Catalog = Catalog {
                        Griska riproverà alla prossima apertura.",
     recording_not_accessed: "Impossibile accedere alla registrazione: {error}",
     recording_data_damaged: "I dati di questa registrazione sono danneggiati.",
-    default_title: "Registrazione {day} {month}, {time}",
+    default_title: "Registrazione {date}, {time}",
+    date: "{day} {month}",
     months: [
         "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic",
     ],

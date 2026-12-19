@@ -13,6 +13,7 @@ import { RecordingBar } from "./RecordingBar";
 import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarResizer } from "./sidebar/SidebarResizer";
 import { SIDEBAR_WIDTH } from "./sidebar/sidebar-width";
+import { StopDialog } from "./StopDialog";
 import { TitleBar } from "./TitleBar";
 import { TopBar } from "./TopBar";
 
@@ -111,6 +112,7 @@ export function AppShell({
           <main key={screen} className="scroll-area min-h-0 flex-1">{children}</main>
         </div>
       </div>
+      <StopDialog question={recorder.stopQuestion} />
       <CloseDialog />
       <CloseChoiceDialog />
     </div>

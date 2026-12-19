@@ -27,7 +27,7 @@ export function App() {
   useTauriEvent("notice", setNotice);
   // A notice on the screen stays in the language it came in. It goes away instead.
   useEffect(() => setNotice(undefined), [language]);
-  const ownRecorder = useRecorder(audioSources, setNotice);
+  const ownRecorder = useRecorder(audioSources, settings?.confirmStop ?? false, setNotice);
   /** A recording is followed on the home, wherever it was started. */
   const recorder = {
     ...ownRecorder,

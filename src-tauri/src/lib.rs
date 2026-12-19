@@ -66,6 +66,7 @@ pub fn run() {
             audio::list_audio_devices,
             storage::get_disk_usage,
             commands::start_recording,
+            commands::preview_title,
             commands::stop_recording,
             commands::stop_and_quit,
             commands::start_device_test,

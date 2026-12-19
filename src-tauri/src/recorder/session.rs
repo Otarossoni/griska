@@ -245,7 +245,7 @@ mod tests {
     ) -> (tempfile::TempDir, Library, String, Session) {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::new(dir.path().join("recordings"));
-        let id = library.create(Local::now(), format).unwrap().id;
+        let id = library.create(Local::now(), format, "").unwrap().id;
         let sources: Vec<_> = kinds.iter().copied().map(source).collect();
         let session = Session::create(library.clone(), &id, &sources).unwrap();
         (dir, library, id, session)

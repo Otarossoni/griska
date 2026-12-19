@@ -154,8 +154,14 @@ impl Recorder {
         self.is_changing.load(Ordering::SeqCst) || self.state() != RecorderState::Idle
     }
 
-    /// Returns once audio is being recorded. Errors are texts for the user.
-    pub fn start(&self, request: Request, format: AudioFormat) -> Result<(), String> {
+    /// Returns once audio is being recorded. The title comes from `title_pattern`, as in
+    /// `library::title_for`. Errors are texts for the user.
+    pub fn start(
+        &self,
+        request: Request,
+        format: AudioFormat,
+        title_pattern: &str,
+    ) -> Result<(), String> {
         let mut active = self.lock_active();
         let _changing = Changing::new(&self.is_changing);
         if self.state() != RecorderState::Idle {
@@ -165,9 +171,10 @@ impl Recorder {
         let (stop, stopped) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let shared = self.shared.clone();
+        let title_pattern = title_pattern.to_owned();
         // Audio streams cannot change threads on every system, so one thread owns them.
         let thread = std::thread::spawn(move || {
-            let run = || shared.run(&request, format, &ready, &stopped);
+            let run = || shared.run(&request, format, &title_pattern, &ready, &stopped);
             if catch_unwind(AssertUnwindSafe(run)).is_err() {
                 shared.clean_up_after_panic();
             }
@@ -220,11 +227,12 @@ impl Shared {
         &self,
         request: &Request,
         format: AudioFormat,
+        title_pattern: &str,
         ready: &mpsc::Sender<Result<(), String>>,
         stopped: &Receiver<()>,
     ) {
         let (sender, events) = mpsc::sync_channel(QUEUE_BLOCKS);
-        let (id, mut session, opened) = match self.prepare(request, format, sender) {
+        let (id, mut session, opened) = match self.prepare(request, format, title_pattern, sender) {
             Ok(prepared) => prepared,
             Err(message) => {
                 let _ = ready.send(Err(message));
@@ -296,6 +304,7 @@ impl Shared {
         &self,
         request: &Request,
         format: AudioFormat,
+        title_pattern: &str,
         events: SyncSender<SourceEvent>,
     ) -> Result<(String, Session, Opened), String> {
         if self
@@ -312,7 +321,7 @@ impl Shared {
 
         let id = self
             .library
-            .create(Local::now(), format)
+            .create(Local::now(), format, title_pattern)
             .map_err(|error| error.to_string())?
             .id;
         let session = self
@@ -527,7 +536,10 @@ mod tests {
     #[test]
     fn records_until_stopped() {
         let setup = setup(BOTH, u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         let RecorderState::Recording { id, sources, .. } = setup.recorder.state() else {
             panic!("not recording");
         };
@@ -568,7 +580,10 @@ mod tests {
             }
             Ok(u64::MAX)
         });
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         let events = setup.events.lock().unwrap().take().unwrap();
         for _ in 0..50 {
             std::thread::sleep(Duration::from_millis(100));
@@ -597,7 +612,10 @@ mod tests {
             assert_ne!(calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed), 1);
             Ok(u64::MAX)
         });
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         let id = setup.library.list()[0].metadata.id.clone();
         std::thread::sleep(Duration::from_millis(200));
         let events = setup.events.lock().unwrap().take().unwrap();
@@ -632,7 +650,10 @@ mod tests {
         assert!(audio.iter().filter(|sample| **sample != 0).count() >= 4_700);
 
         // The recorder is usable again.
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         setup.recorder.stop();
         assert_eq!(setup.library.list().len(), 2);
     }
@@ -640,7 +661,10 @@ mod tests {
     #[test]
     fn dropped_audio_is_explained_once() {
         let setup = setup(BOTH, u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         setup.dropped.fetch_add(3, Ordering::Relaxed);
         wait_until(|| !setup.log.notices.lock().unwrap().is_empty());
         setup.dropped.fetch_add(2, Ordering::Relaxed);
@@ -655,7 +679,10 @@ mod tests {
     #[test]
     fn audio_dropped_right_before_stopping_is_explained() {
         let setup = setup(BOTH, u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         setup.dropped.fetch_add(1, Ordering::Relaxed);
         setup.recorder.stop();
 
@@ -697,7 +724,7 @@ mod tests {
         });
         assert!(!setup.recorder.is_busy());
         std::thread::scope(|scope| {
-            scope.spawn(|| setup.recorder.start(request(), AudioFormat::Wav));
+            scope.spawn(|| setup.recorder.start(request(), AudioFormat::Wav, ""));
             entered.recv().unwrap();
             let is_busy = setup.recorder.is_busy();
             release.send(()).unwrap();
@@ -709,9 +736,12 @@ mod tests {
     #[test]
     fn second_start_fails() {
         let setup = setup(BOTH, u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         assert_eq!(
-            setup.recorder.start(request(), AudioFormat::Wav),
+            setup.recorder.start(request(), AudioFormat::Wav, ""),
             Err("Já existe uma gravação em andamento.".to_owned())
         );
         assert_eq!(setup.library.list().len(), 1);
@@ -724,7 +754,7 @@ mod tests {
         let setup = setup(BOTH, 1024 * 1024 * 1024 - 1);
         let error = setup
             .recorder
-            .start(request(), AudioFormat::Wav)
+            .start(request(), AudioFormat::Wav, "")
             .unwrap_err();
         assert!(error.contains("1 GB"), "{error}");
         assert!(setup.library.list().is_empty());
@@ -733,7 +763,10 @@ mod tests {
     #[test]
     fn failed_start_leaves_nothing() {
         let setup = setup(&[], u64::MAX);
-        assert!(setup.recorder.start(request(), AudioFormat::Wav).is_err());
+        assert!(setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .is_err());
         assert!(setup.library.list().is_empty());
         assert_eq!(setup.recorder.state(), RecorderState::Idle);
     }
@@ -741,7 +774,10 @@ mod tests {
     #[test]
     fn records_what_opens_and_explains_the_rest() {
         let setup = setup(&[TrackKind::Microphone], u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         setup.recorder.stop();
 
         assert_eq!(setup.log.notices.lock().unwrap().len(), 1);
@@ -753,7 +789,10 @@ mod tests {
     #[test]
     fn stops_when_every_source_is_lost() {
         let setup = setup(BOTH, u64::MAX);
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         let events = setup.events.lock().unwrap().take().unwrap();
         for kind in BOTH {
             events.send(SourceEvent::Lost { kind: *kind }).unwrap();
@@ -765,7 +804,10 @@ mod tests {
         );
 
         // The recorder is usable again without an explicit stop.
-        setup.recorder.start(request(), AudioFormat::Wav).unwrap();
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
         setup.recorder.stop();
         assert_eq!(setup.library.list().len(), 2);
     }

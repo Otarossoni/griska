@@ -12,6 +12,8 @@ export function SettingsCard({ children }: { children: ReactNode }) {
 
 type SettingRowProps = {
   label: string;
+  /** A small control next to the label. */
+  labelAction?: ReactNode;
   help?: ReactNode;
   /** The setting is shown but does nothing yet. */
   isComingSoon?: boolean;
@@ -19,13 +21,20 @@ type SettingRowProps = {
   children: ReactNode;
 };
 
-export function SettingRow({ label, help, isComingSoon = false, children }: SettingRowProps) {
+export function SettingRow({
+  label,
+  labelAction,
+  help,
+  isComingSoon = false,
+  children,
+}: SettingRowProps) {
   const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.75">
       <div className="flex min-w-0 flex-1 basis-45 flex-col gap-0.75">
         <span className="flex items-center gap-2 text-base font-semibold">
           {label}
+          {labelAction}
           {isComingSoon && (
             <span className="rounded-xs border border-line-control px-1.5 py-px text-2xs font-medium text-subtle">
               {t.common.comingSoon}

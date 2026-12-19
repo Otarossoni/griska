@@ -9,7 +9,8 @@ pub const CATALOG: Catalog = Catalog {
                        Griska will try again the next time it opens.",
     recording_not_accessed: "Couldn't access the recording: {error}",
     recording_data_damaged: "The data of this recording is damaged.",
-    default_title: "Recording {month} {day}, {time}",
+    default_title: "Recording {date}, {time}",
+    date: "{month} {day}",
     months: [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ],

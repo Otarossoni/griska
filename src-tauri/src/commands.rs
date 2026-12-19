@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
@@ -21,7 +22,10 @@ use crate::{
         history::{DictatedText, History},
         Dictation, DictationObserver, DictationState,
     },
-    library::{Library, RecordingState, RecordingSummary, TrackKind, TranscriptionState},
+    library::{
+        title_date, title_for, title_time, Library, RecordingState, RecordingSummary, TrackKind,
+        TranscriptionState,
+    },
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
@@ -252,6 +256,15 @@ pub fn finish_dictation_from(app: &AppHandle) {
     app.state::<AppState>().dictation.finish();
 }
 
+/// Whether stopping a recording must wait for the user. Asks them if so.
+pub fn confirm_stop(app: &AppHandle) -> bool {
+    let must_ask = settings::load(&app.state::<AppState>().settings_path).confirm_stop;
+    if must_ask {
+        emit(app, "stop-requested", ());
+    }
+    must_ask
+}
+
 /// Does not wait for the files, which may take a while.
 pub fn stop_recording_in_background(app: &AppHandle) {
     let app = app.clone();
@@ -462,8 +475,32 @@ pub fn start_recording(
         microphone_id,
         system_id,
     };
-    let format = settings::load(&state.settings_path).audio_format;
-    state.recorder.start(request, format)
+    let settings = settings::load(&state.settings_path);
+    state
+        .recorder
+        .start(request, settings.audio_format, &settings.title_pattern)
+}
+
+/// How a title pattern looks in a recording that starts now.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TitlePreview {
+    title: String,
+    /// Used when the pattern is empty.
+    default_pattern: &'static str,
+    date: String,
+    time: String,
+}
+
+#[tauri::command]
+pub fn preview_title(pattern: String) -> TitlePreview {
+    let now = Local::now();
+    TitlePreview {
+        title: title_for(&pattern, now),
+        default_pattern: tr().default_title,
+        date: title_date(now),
+        time: title_time(now),
+    }
 }
 
 #[tauri::command(async)]

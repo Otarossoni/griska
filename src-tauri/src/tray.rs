@@ -154,7 +154,12 @@ fn update(
 
 fn start_or_stop(app: &AppHandle) {
     if commands::is_recording(app) {
-        commands::stop_recording_in_background(app);
+        if commands::confirm_stop(app) {
+            // The question is in the window.
+            show_window(app);
+        } else {
+            commands::stop_recording_in_background(app);
+        }
     } else {
         show_window(app);
         commands::request_recording(app);

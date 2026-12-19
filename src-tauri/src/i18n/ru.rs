@@ -9,7 +9,8 @@ pub const CATALOG: Catalog = Catalog {
                        Griska попробует снова при следующем запуске.",
     recording_not_accessed: "Не удалось получить доступ к записи: {error}",
     recording_data_damaged: "Данные этой записи повреждены.",
-    default_title: "Запись {day} {month}, {time}",
+    default_title: "Запись {date}, {time}",
+    date: "{day} {month}",
     // In the genitive, as after a day: "9 мая".
     months: [
         "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",

@@ -216,7 +216,10 @@ mod tests {
     fn recording(tracks: &[(TrackKind, &[i16])]) -> (tempfile::TempDir, Library, String) {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::new(dir.path().join("recordings"));
-        let id = library.create(Local::now(), AudioFormat::Flac).unwrap().id;
+        let id = library
+            .create(Local::now(), AudioFormat::Flac, "")
+            .unwrap()
+            .id;
         let folder = library.dir(&id).unwrap();
         library
             .update(&id, |metadata| {

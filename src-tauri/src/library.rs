@@ -150,10 +150,12 @@ impl Library {
         &self.root
     }
 
+    /// The title comes from `title_pattern`, as in `title_for`.
     pub fn create(
         &self,
         now: DateTime<Local>,
         format: AudioFormat,
+        title_pattern: &str,
     ) -> Result<Metadata, LibraryError> {
         fs::create_dir_all(&self.root)?;
 
@@ -171,6 +173,7 @@ impl Library {
         let metadata = Metadata {
             state: RecordingState::Recording,
             format,
+            title: title_for(title_pattern, now),
             ..blank_metadata(&id, now)
         };
         json_file::write(&self.root.join(&id).join(METADATA_FILE), &metadata)?;
@@ -268,7 +271,7 @@ impl Library {
 
     pub fn rename(&self, id: &str, title: &str) -> Result<(), LibraryError> {
         self.dir(id)?;
-        let title: String = title.trim().chars().take(MAX_TITLE_CHARS).collect();
+        let title = shorten_title(title);
         if title.is_empty() {
             return Err(LibraryError::EmptyTitle);
         }
@@ -366,7 +369,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
     Metadata {
         version: METADATA_VERSION,
         id: id.to_owned(),
-        title: default_title(date),
+        title: title_for("", date),
         recorded_at: date.to_rfc3339(),
         duration_seconds: 0.0,
         format: AudioFormat::default(),
@@ -380,20 +383,39 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
     }
 }
 
-/// In the language and clock of the moment. It does not change with them afterwards.
-fn default_title(date: DateTime<Local>) -> String {
+/// Title of a recording that started at `date`. Takes `{date}` and `{time}`, and anything else stays
+/// as it is. An empty pattern gives the default title.
+pub fn title_for(pattern: &str, date: DateTime<Local>) -> String {
+    let pattern = match pattern.trim() {
+        "" => tr().default_title,
+        pattern => pattern,
+    };
+    let title = fill(
+        pattern,
+        &[("date", &title_date(date)), ("time", &title_time(date))],
+    );
+    shorten_title(&title)
+}
+
+/// In the language of the moment. A title does not change with it afterwards.
+pub fn title_date(date: DateTime<Local>) -> String {
     let texts = tr();
     fill(
-        texts.default_title,
+        texts.date,
         &[
             ("day", &date.day()),
             ("month", &texts.months[date.month0() as usize]),
-            (
-                "time",
-                &format_time(i18n::clock(), date.hour(), date.minute()),
-            ),
         ],
     )
+}
+
+/// In the clock of the moment, as for the date.
+pub fn title_time(date: DateTime<Local>) -> String {
+    format_time(i18n::clock(), date.hour(), date.minute())
+}
+
+fn shorten_title(title: &str) -> String {
+    title.trim().chars().take(MAX_TITLE_CHARS).collect()
 }
 
 fn is_valid_id(id: &str) -> bool {
@@ -444,7 +466,7 @@ mod tests {
     }
 
     fn create_ready(library: &Library, now: DateTime<Local>) -> String {
-        let id = library.create(now, AudioFormat::Flac).unwrap().id;
+        let id = library.create(now, AudioFormat::Flac, "").unwrap().id;
         library
             .update(&id, |metadata| metadata.state = RecordingState::Ready)
             .unwrap();
@@ -454,7 +476,7 @@ mod tests {
     #[test]
     fn creates_folder_and_title() {
         let (_dir, library) = library();
-        let metadata = library.create(at(16, 5), AudioFormat::Flac).unwrap();
+        let metadata = library.create(at(16, 5), AudioFormat::Flac, "").unwrap();
 
         assert_eq!(metadata.id, "2026-12-16T14-30-05");
         assert_eq!(metadata.title, "Gravação 16 dez, 14:30");
@@ -463,10 +485,35 @@ mod tests {
     }
 
     #[test]
+    fn titles_follow_the_pattern() {
+        let title = |pattern: &str| title_for(pattern, at(18, 5));
+
+        assert_eq!(title("Reunião {date} {time}"), "Reunião 18 dez 14:30");
+        assert_eq!(title("{time} {time}"), "14:30 14:30");
+        assert_eq!(title("  Daily  "), "Daily");
+        assert_eq!(title("{dat} {day}"), "{dat} {day}");
+        for empty in ["", "   "] {
+            assert_eq!(title(empty), "Gravação 18 dez, 14:30");
+        }
+        assert_eq!(title(&"ã".repeat(200)), "ã".repeat(120));
+    }
+
+    #[test]
+    fn a_new_recording_uses_the_pattern() {
+        let (_dir, library) = library();
+        let id = library
+            .create(at(16, 5), AudioFormat::Flac, "Daily {date}")
+            .unwrap()
+            .id;
+
+        assert_eq!(library.load(&id).unwrap().title, "Daily 16 dez");
+    }
+
+    #[test]
     fn same_second_gets_a_suffix() {
         let (_dir, library) = library();
-        library.create(at(16, 5), AudioFormat::Flac).unwrap();
-        let second = library.create(at(16, 5), AudioFormat::Flac).unwrap();
+        library.create(at(16, 5), AudioFormat::Flac, "").unwrap();
+        let second = library.create(at(16, 5), AudioFormat::Flac, "").unwrap();
 
         assert_eq!(second.id, "2026-12-16T14-30-05-2");
     }
@@ -596,7 +643,7 @@ mod tests {
     #[test]
     fn discard_removes_a_busy_recording() {
         let (_dir, library) = library();
-        let id = library.create(at(16, 5), AudioFormat::Flac).unwrap().id;
+        let id = library.create(at(16, 5), AudioFormat::Flac, "").unwrap().id;
         library.discard(&id).unwrap();
         assert!(library.list().is_empty());
     }

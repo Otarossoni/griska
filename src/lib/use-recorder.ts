@@ -33,23 +33,34 @@ export type Recorder = {
   /** Not a state: it changes 10 times per second. */
   levels: RefObject<SourceLevels>;
   start: () => void;
+  /** Stops at once or, if the user chose so, asks first. */
   stop: () => void;
+  /** The recording goes on while it is open. */
+  stopQuestion: { isOpen: boolean; confirm: () => void; cancel: () => void };
 };
 
 /** State of the recording, owned by Rust. Failures are texts for the user. */
 export function useRecorder(
   audioSources: AudioSources,
+  mustConfirmStop: boolean,
   onError: (message: string) => void,
 ): Recorder {
   const [state, setState] = useState<RecorderState>({ status: "idle" });
   const [pending, setPending] = useState<"start" | "stop">();
 
+  const [isAskingToStop, setIsAskingToStop] = useState(false);
   const levels = useRef(NO_LEVELS);
 
   useTauriEvent<RecorderState>("recorder-state", (next) => {
-    if (next.status === "idle") levels.current = NO_LEVELS;
+    if (next.status === "idle") {
+      levels.current = NO_LEVELS;
+      // It may have ended by itself, and the question must not come back in the next one.
+      setIsAskingToStop(false);
+    }
     setState(next);
   });
+  // From the tray.
+  useTauriEvent("stop-requested", askToStop);
   useTauriEvent<SourcePeaks>("recorder-levels", (peaks) => {
     levels.current = {
       microphone: addPeak(levels.current.microphone, peaks.microphone ?? 0),
@@ -72,6 +83,12 @@ export function useRecorder(
     }
   }
 
+  function askToStop() {
+    if (state.status === "recording" && !pending) setIsAskingToStop(true);
+  }
+
+  const stopNow = () => void run("stop", () => invoke("stop_recording"));
+
   const devices = requestedDevices(audioSources);
   const hasDevice = devices.microphoneId !== undefined || devices.systemId !== undefined;
 
@@ -84,7 +101,14 @@ export function useRecorder(
     stop: () => {
       const isDoubleClick =
         state.status === "recording" && Date.now() - state.startedAtMs < DOUBLE_CLICK_MS;
-      if (!isDoubleClick) void run("stop", () => invoke("stop_recording"));
+      if (isDoubleClick) return;
+      if (mustConfirmStop) askToStop();
+      else stopNow();
+    },
+    stopQuestion: {
+      isOpen: isAskingToStop,
+      confirm: stopNow,
+      cancel: () => setIsAskingToStop(false),
     },
   };
 }

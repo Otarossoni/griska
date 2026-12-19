@@ -69,6 +69,12 @@ export const en: Messages = {
       quit: "Quit",
       toTray: "Minimize to tray",
     },
+    stopRecording: {
+      title: "Stop the recording?",
+      description: "It will be saved, but it can't be resumed later.",
+      cancel: "Keep recording",
+      confirm: "Stop recording",
+    },
     closeWhileRecording: {
       title: "Stop recording and close?",
       description: "The recording will be saved before Griska closes.",
@@ -369,8 +375,18 @@ export const en: Messages = {
       flac: "Lossless and about half the size of WAV.",
       wav: "Uncompressed; larger files, no conversion when stopping.",
     },
+    titlePattern: "Default recording name",
+    titleExample: (title) => `E.g. ${title}`,
+    titleVariables: {
+      label: "Name variables",
+      help: "Click to insert into the name.",
+      date: "Day the recording started",
+      time: "Time the recording started",
+    },
     autoTranscribe: "Transcribe automatically",
     autoTranscribeHelp: "Starts once the recording has finished saving.",
+    confirmStop: "Confirm before stopping",
+    confirmStopHelp: "Asks before stopping a recording.",
     underConstruction: "Under construction",
     underConstructionHelp:
       "The options for this category are still being built and will arrive in a future version.",

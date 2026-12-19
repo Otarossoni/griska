@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/i18n";
 import type { AudioFormat } from "@/lib/recording";
 import type { Settings } from "@/lib/use-settings";
 import { SettingRow, SettingsCard } from "./SettingsCard";
+import { TitlePatternRow } from "./TitlePatternRow";
 
 const formats: SelectOption<AudioFormat>[] = [
   { value: "flac", label: "FLAC" },
@@ -32,6 +33,10 @@ export function RecordingSettings({ settings, save }: RecordingSettingsProps) {
           onChange={(audioFormat) => save({ audioFormat })}
         />
       </SettingRow>
+      <TitlePatternRow
+        pattern={settings?.titlePattern}
+        onChange={(titlePattern) => save({ titlePattern })}
+      />
       <SettingRow
         label={texts.autoTranscribe}
         help={texts.autoTranscribeHelp}
@@ -40,6 +45,14 @@ export function RecordingSettings({ settings, save }: RecordingSettingsProps) {
           label={texts.autoTranscribe}
           isOn={settings?.transcription === "automatic"}
           onChange={(isOn) => save({ transcription: isOn ? "automatic" : "manual" })}
+          disabled={settings === undefined}
+        />
+      </SettingRow>
+      <SettingRow label={texts.confirmStop} help={texts.confirmStopHelp}>
+        <Switch
+          label={texts.confirmStop}
+          isOn={settings?.confirmStop ?? false}
+          onChange={(confirmStop) => save({ confirmStop })}
           disabled={settings === undefined}
         />
       </SettingRow>

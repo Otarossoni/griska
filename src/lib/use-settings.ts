@@ -29,6 +29,10 @@ export type Settings = {
   systemId: string | null;
   /** Whether recordings include the sound of the computer. */
   captureSystem: boolean;
+  /** Title of the next recordings, with `{date}` and `{time}`. Empty follows the default one. */
+  titlePattern: string;
+  /** Whether the user must confirm before a recording stops. */
+  confirmStop: boolean;
 };
 
 /** Settings are saved as soon as they change. */
@@ -64,6 +68,8 @@ export function useSettings(onError: (message: string) => void) {
         microphoneId: null,
         systemId: null,
         captureSystem: true,
+        titlePattern: "",
+        confirmStop: false,
       });
   }, []);
 
