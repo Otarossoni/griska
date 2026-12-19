@@ -8,6 +8,7 @@ mod export;
 mod i18n;
 mod json_file;
 mod library;
+mod pill;
 mod player;
 mod recorder;
 mod recovery;
@@ -41,15 +42,19 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            pill::setup(app.handle());
             commands::setup(app.handle())?;
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
             startup::open_window(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let app = window.app_handle();
-                match commands::close_action(app) {
+            if window.label() != "main" {
+                return;
+            }
+            let app = window.app_handle();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => match commands::close_action(app) {
                     CloseAction::Tray => {
                         api.prevent_close();
                         tray::hide_window(app);
@@ -63,7 +68,13 @@ pub fn run() {
                             api.prevent_close();
                         }
                     }
-                }
+                },
+                WindowEvent::Focused(true) => pill::set_main_minimized(app, false),
+                // It may have been minimized by the system.
+                WindowEvent::Focused(false) => pill::refresh(app),
+                // The pill is a window too, and would keep the app running.
+                WindowEvent::Destroyed => app.exit(0),
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -91,6 +102,10 @@ pub fn run() {
             commands::get_clock,
             commands::get_region,
             commands::hide_window,
+            pill::is_pill_supported,
+            pill::set_pill_area,
+            pill::show_window,
+            pill::minimize_window,
             commands::quit_app,
             commands::player_load,
             commands::player_play,

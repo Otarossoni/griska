@@ -12,6 +12,16 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar a inicialização junto ao sistema no Windows**
   - O quê: ligar a opção, reiniciar e conferir que o app abre só na bandeja. Desligar pelo Gerenciador de Tarefas e conferir que a opção aparece desligada.
   - Por quê: só foi testada no Linux, com o KDE.
+- [x] Mostrar a gravação ou o ditado em uma pílula no canto da tela, com a janela fora de vista
+- [ ] **Incluir a `gtk-layer-shell` nos pacotes do Linux**
+  - O quê: declarar a biblioteca como dependência nos pacotes e levá-la no AppImage, com a licença dela.
+  - Por quê: no Wayland, a pílula depende dela. Sem a biblioteca, o app abre, mas a opção fica desligada.
+- [ ] **Testar a pílula no Windows**
+  - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões e trocar a posição. Conferir que os cliques ao redor chegam ao programa de trás.
+  - Por quê: só foi testada no Linux, com o KDE.
+- [ ] **Arrastar a pílula para mudar a posição**
+  - O quê: ao soltar, encaixar na mais próxima das oito posições.
+  - Por quê: hoje, é preciso abrir as Configurações.
 - [ ] **Mostrar no ícone da bandeja que há uma gravação**
   - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
   - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.
@@ -37,7 +47,6 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Pausar e retomar
 - [x] Dar nome à gravação enquanto ela acontece
 - [x] Descartar a gravação em andamento
-- [ ] Cortar trechos do áudio
 - [x] **Exportar gravações**
   - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT.
   - Por quê: substitui a escolha da pasta onde as gravações são salvas. Trocar de pasta exigiria mover a biblioteca inteira, com risco de falhar no meio ou de ela sumir com um disco desconectado.

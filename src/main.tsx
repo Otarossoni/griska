@@ -1,7 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { Pill } from "./features/pill/Pill";
 import { syncLanguage } from "./i18n/i18n";
 import { syncClock } from "./lib/clock";
 import { applyTheme, storedTheme } from "./lib/theme";
@@ -23,8 +25,11 @@ if (isTauri()) {
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
 
+/** Both windows load this page. */
+const isPill = isTauri() && getCurrentWindow().label === "pill";
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {isPill ? <Pill /> : <App />}
   </StrictMode>,
 );

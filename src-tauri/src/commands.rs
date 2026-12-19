@@ -31,12 +31,13 @@ use crate::{
         title_date, title_for, title_time, Library, RecordingState, RecordingSummary, TrackKind,
         TranscriptionState,
     },
+    pill,
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
     },
     recovery,
-    settings::{self, CloseAction, Settings, TranscriptionMode},
+    settings::{self, CloseAction, PillPosition, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
     transcription::{
         engine::{wait_unloaded, Engine, Parakeet},
@@ -229,6 +230,12 @@ pub fn wants_tray(app: &AppHandle) -> bool {
     settings::load(&app.state::<AppState>().settings_path).tray
 }
 
+/// Where the pill is wanted. `None` when it is off.
+pub fn pill_position(app: &AppHandle) -> Option<PillPosition> {
+    let settings = settings::load(&app.state::<AppState>().settings_path);
+    settings.pill.then_some(settings.pill_position)
+}
+
 /// Whether closing must wait for the user. Asks them if so.
 pub fn confirm_close(app: &AppHandle) -> bool {
     let is_recording = is_recording(app);
@@ -402,6 +409,7 @@ impl DictationObserver for DictationEvents {
     fn state_changed(&self, state: &DictationState) {
         emit(&self.0, "dictation-state", state);
         tray::refresh(&self.0);
+        pill::refresh(&self.0);
     }
 
     fn level(&self, peak: f32) {
@@ -443,6 +451,7 @@ impl RecorderObserver for Events {
     fn state_changed(&self, state: &RecorderState) {
         emit(&self.app, "recorder-state", state);
         tray::refresh(&self.app);
+        pill::refresh(&self.app);
     }
 
     fn levels(&self, levels: &Levels) {
@@ -454,10 +463,15 @@ impl RecorderObserver for Events {
     }
 
     fn finished(&self, id: &str) {
-        let is_converting = self
-            .library
-            .load(id)
-            .is_ok_and(|metadata| metadata.state == RecordingState::Converting);
+        let metadata = self.library.load(id).ok();
+        let is_in = |state| metadata.as_ref().is_some_and(|it| it.state == state);
+        let is_converting = is_in(RecordingState::Converting);
+        // Not when it was discarded.
+        if let Some(metadata) = &metadata {
+            if is_converting || is_in(RecordingState::Ready) {
+                emit(&self.app, "recording-saved", metadata.duration_seconds);
+            }
+        }
         if is_converting {
             let conversions = self
                 .conversions
@@ -672,9 +686,11 @@ pub fn save_settings(
     settings::save(&state.settings_path, &settings)
         .map_err(|error| fill(tr().settings_not_saved, &[("error", &error)]))?;
     apply_texts(&settings);
+    emit(&app, "settings-changed", &settings);
     let current = app.clone();
     let _ = app.run_on_main_thread(move || tray::set_visible(&current, settings.tray));
     tray::refresh(&app);
+    pill::refresh(&app);
     Ok(())
 }
 

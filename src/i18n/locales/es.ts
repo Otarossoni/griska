@@ -131,6 +131,12 @@ export const es: Messages = {
     clock: "Tiempo de grabación",
   },
 
+  pill: {
+    open: "Abrir Griska",
+    noMicrophone: "Sin micro",
+    saved: "Grabación guardada",
+  },
+
   home: {
     hero: "Grabación",
     readiness: {
@@ -370,6 +376,22 @@ export const es: Messages = {
       tray: "Minimizar a la bandeja",
       quit: "Salir de la aplicación",
       ask: "Preguntar siempre",
+    },
+    pill: "Píldora en pantalla",
+    pillHelp:
+      "Muestra la grabación o el dictado en curso mientras la ventana está minimizada o en la bandeja.",
+    pillUnsupported:
+      "Este entorno gráfico no permite fijar la píldora en la pantalla, o falta la biblioteca gtk-layer-shell.",
+    pillPosition: "Posición de la píldora",
+    pillPositions: {
+      right: "Lateral derecho, vertical",
+      left: "Lateral izquierdo, vertical",
+      "bottom-right": "Abajo a la derecha",
+      bottom: "Abajo en el centro",
+      "bottom-left": "Abajo a la izquierda",
+      "top-right": "Arriba a la derecha",
+      top: "Arriba en el centro",
+      "top-left": "Arriba a la izquierda",
     },
     microphone: "Micrófono predeterminado",
     output: "Dispositivo de salida predeterminado",

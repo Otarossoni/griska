@@ -4,7 +4,8 @@ import { useI18n } from "@/i18n/i18n";
 import { isLanguage, languageNames, languages } from "@/i18n/languages";
 import type { ClockChoice } from "@/lib/clock";
 import type { Theme } from "@/lib/theme";
-import type { CloseAction, Settings } from "@/lib/use-settings";
+import { usePillSupport } from "@/lib/use-pill-support";
+import type { CloseAction, PillPosition, Settings } from "@/lib/use-settings";
 import { useStartup } from "@/lib/use-startup";
 import { SettingRow, SettingsCard } from "./SettingsCard";
 
@@ -21,6 +22,7 @@ type GeneralSettingsProps = {
 export function GeneralSettings({ settings, save, onError }: GeneralSettingsProps) {
   const { startup, setStartup } = useStartup(onError);
   const texts = useI18n().t.settings;
+  const isPillSupported = usePillSupport();
   const hasTray = settings?.tray ?? true;
   const languageOptions: SelectOption<string>[] = [
     { value: FOLLOW_SYSTEM, label: texts.followSystem },
@@ -43,6 +45,19 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
     { value: "quit", label: texts.closeActions.quit },
     { value: "ask", label: texts.closeActions.ask, disabled: !hasTray },
   ];
+
+  const pillPositions = (
+    [
+      "right",
+      "left",
+      "bottom-right",
+      "bottom",
+      "bottom-left",
+      "top-right",
+      "top",
+      "top-left",
+    ] as const
+  ).map((value): SelectOption<PillPosition> => ({ value, label: texts.pillPositions[value] }));
 
   function setTray(tray: boolean) {
     // Without the icon, a hidden window could not be brought back.
@@ -103,6 +118,27 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
           disabled={!hasTray || settings === undefined}
         />
       </SettingRow>
+      <SettingRow
+        label={texts.pill}
+        help={isPillSupported === false ? texts.pillUnsupported : texts.pillHelp}
+      >
+        <Switch
+          label={texts.pill}
+          isOn={isPillSupported === true && (settings?.pill ?? false)}
+          onChange={(pill) => save({ pill })}
+          disabled={!isPillSupported || settings === undefined}
+        />
+      </SettingRow>
+      {isPillSupported && settings?.pill && (
+        <SettingRow label={texts.pillPosition}>
+          <Select
+            label={texts.pillPosition}
+            value={settings.pillPosition}
+            options={pillPositions}
+            onChange={(pillPosition) => save({ pillPosition })}
+          />
+        </SettingRow>
+      )}
     </SettingsCard>
   );
 }

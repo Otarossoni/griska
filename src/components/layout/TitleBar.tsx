@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, PanelLeft, Square, X } from "lucide-react";
 import { useI18n } from "@/i18n/i18n";
@@ -13,8 +13,13 @@ const controlClass =
   "grid h-full w-11 place-items-center text-window-control -outline-offset-2 hover:bg-foreground/7";
 
 /** Does nothing in the browser, where there is no app window to control. */
-function controlWindow(action: "minimize" | "toggleMaximize" | "close") {
+function controlWindow(action: "toggleMaximize" | "close") {
   if (isTauri()) void getCurrentWindow()[action]();
+}
+
+/** Through Rust, which then shows the pill. */
+function minimize() {
+  if (isTauri()) void invoke("minimize_window");
 }
 
 export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) {
@@ -39,7 +44,7 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
         <button
           type="button"
           aria-label={t.window.minimize}
-          onClick={() => controlWindow("minimize")}
+          onClick={minimize}
           className={controlClass}
         >
           <Minus size={13} strokeWidth={1.6} aria-hidden="true" />

@@ -131,6 +131,12 @@ export const en: Messages = {
     clock: "Recording time",
   },
 
+  pill: {
+    open: "Open Griska",
+    noMicrophone: "No mic",
+    saved: "Recording saved",
+  },
+
   home: {
     hero: "Recording",
     readiness: {
@@ -360,6 +366,22 @@ export const en: Messages = {
       tray: "Minimize to tray",
       quit: "Quit the app",
       ask: "Always ask",
+    },
+    pill: "On-screen pill",
+    pillHelp:
+      "Shows the recording or dictation in progress while the window is minimized or in the tray.",
+    pillUnsupported:
+      "This desktop can't keep the pill on the screen, or the gtk-layer-shell library is missing.",
+    pillPosition: "Pill position",
+    pillPositions: {
+      right: "Right side, vertical",
+      left: "Left side, vertical",
+      "bottom-right": "Bottom right",
+      bottom: "Bottom center",
+      "bottom-left": "Bottom left",
+      "top-right": "Top right",
+      top: "Top center",
+      "top-left": "Top left",
     },
     microphone: "Default microphone",
     output: "Default output device",

@@ -132,6 +132,12 @@ export const de: Messages = {
     clock: "Aufnahmedauer",
   },
 
+  pill: {
+    open: "Griska öffnen",
+    noMicrophone: "Kein Mikro",
+    saved: "Aufnahme gespeichert",
+  },
+
   home: {
     hero: "Aufnahme",
     readiness: {
@@ -373,6 +379,22 @@ export const de: Messages = {
       tray: "In den Infobereich minimieren",
       quit: "App beenden",
       ask: "Immer fragen",
+    },
+    pill: "Pille auf dem Bildschirm",
+    pillHelp:
+      "Zeigt die laufende Aufnahme oder das Diktat, während das Fenster minimiert oder im Infobereich ist.",
+    pillUnsupported:
+      "Diese Desktopumgebung kann die Pille nicht auf dem Bildschirm halten, oder die Bibliothek gtk-layer-shell fehlt.",
+    pillPosition: "Position der Pille",
+    pillPositions: {
+      right: "Rechter Rand, vertikal",
+      left: "Linker Rand, vertikal",
+      "bottom-right": "Unten rechts",
+      bottom: "Unten mittig",
+      "bottom-left": "Unten links",
+      "top-right": "Oben rechts",
+      top: "Oben mittig",
+      "top-left": "Oben links",
     },
     microphone: "Standardmikrofon",
     output: "Standardausgabegerät",

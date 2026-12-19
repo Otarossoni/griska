@@ -8,7 +8,7 @@ use tauri::{
     AppHandle, Manager, Wry,
 };
 
-use crate::{commands, i18n::tr};
+use crate::{commands, i18n::tr, pill};
 
 const TRAY_ID: &str = "griska";
 const RECORD_ID: &str = "record";
@@ -210,6 +210,7 @@ pub fn show_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        pill::set_main_minimized(app, false);
     }
 }
 
@@ -219,6 +220,7 @@ pub fn hide_window(app: &AppHandle) {
     commands::stop_device_test_in_background(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
+        pill::refresh(app);
     }
 }
 

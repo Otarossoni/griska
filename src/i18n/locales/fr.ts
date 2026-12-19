@@ -131,6 +131,12 @@ export const fr: Messages = {
     clock: "Durée de l’enregistrement",
   },
 
+  pill: {
+    open: "Ouvrir Griska",
+    noMicrophone: "Sans micro",
+    saved: "Enregistrement sauvegardé",
+  },
+
   home: {
     hero: "Enregistrement",
     readiness: {
@@ -373,6 +379,22 @@ export const fr: Messages = {
       tray: "Réduire dans la zone de notification",
       quit: "Quitter l’application",
       ask: "Toujours demander",
+    },
+    pill: "Pastille à l’écran",
+    pillHelp:
+      "Affiche l’enregistrement ou la dictée en cours quand la fenêtre est réduite ou dans la zone de notification.",
+    pillUnsupported:
+      "Cet environnement de bureau ne permet pas de garder la pastille à l’écran, ou la bibliothèque gtk-layer-shell est absente.",
+    pillPosition: "Position de la pastille",
+    pillPositions: {
+      right: "Bord droit, verticale",
+      left: "Bord gauche, verticale",
+      "bottom-right": "En bas à droite",
+      bottom: "En bas au centre",
+      "bottom-left": "En bas à gauche",
+      "top-right": "En haut à droite",
+      top: "En haut au centre",
+      "top-left": "En haut à gauche",
     },
     microphone: "Micro par défaut",
     output: "Appareil de sortie par défaut",

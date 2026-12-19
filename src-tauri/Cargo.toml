@@ -40,7 +40,9 @@ ureq = "3"
 # The versions used by Tauri.
 gio = "0.18"
 glib = "0.18"
+gtk = "0.18"
 libc = "0.2"
+libloading = "0.7"
 # The version used by Tauri. With `ksni`, a click on the icon reaches the app instead of opening the
 # menu, and no system library is needed.
 tray-icon = { version = "0.25", default-features = false, features = ["ksni"] }

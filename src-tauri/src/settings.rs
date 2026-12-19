@@ -51,6 +51,40 @@ pub enum Theme {
     System,
 }
 
+/// Where the pill is on the screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PillPosition {
+    TopLeft,
+    Top,
+    TopRight,
+    BottomLeft,
+    Bottom,
+    #[default]
+    BottomRight,
+    /// In the middle of the side, touching it.
+    Left,
+    Right,
+}
+
+impl PillPosition {
+    pub fn is_top(self) -> bool {
+        matches!(self, Self::TopLeft | Self::Top | Self::TopRight)
+    }
+
+    pub fn is_bottom(self) -> bool {
+        matches!(self, Self::BottomLeft | Self::Bottom | Self::BottomRight)
+    }
+
+    pub fn is_left(self) -> bool {
+        matches!(self, Self::TopLeft | Self::Left | Self::BottomLeft)
+    }
+
+    pub fn is_right(self) -> bool {
+        matches!(self, Self::TopRight | Self::Right | Self::BottomRight)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -76,6 +110,9 @@ pub struct Settings {
     pub title_pattern: String,
     /// Whether the user must confirm before a recording stops.
     pub confirm_stop: bool,
+    /// Shows what is in progress in a corner of the screen while the window is out of sight.
+    pub pill: bool,
+    pub pill_position: PillPosition,
 }
 
 impl Default for Settings {
@@ -93,6 +130,8 @@ impl Default for Settings {
             capture_system: true,
             title_pattern: String::new(),
             confirm_stop: false,
+            pill: true,
+            pill_position: PillPosition::default(),
         }
     }
 }
@@ -142,6 +181,8 @@ mod tests {
             capture_system: false,
             title_pattern: "Daily {date}".to_owned(),
             confirm_stop: true,
+            pill: false,
+            pill_position: PillPosition::Right,
         };
 
         save(&path, &settings).unwrap();
@@ -195,6 +236,8 @@ mod tests {
         let settings = load(&path);
 
         assert!(settings.tray);
+        assert!(settings.pill);
+        assert_eq!(settings.pill_position, PillPosition::BottomRight);
         assert_eq!(settings.on_close, CloseAction::Tray);
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, None);

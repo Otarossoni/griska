@@ -137,6 +137,12 @@ export const ptBR = {
     clock: "Tempo de gravação",
   },
 
+  pill: {
+    open: "Abrir o Griska",
+    noMicrophone: "Sem mic",
+    saved: "Gravação salva",
+  },
+
   home: {
     hero: "Gravação",
     /** Each one comes before `action`, in larger letters below. */
@@ -371,6 +377,22 @@ export const ptBR = {
       tray: "Minimizar para a bandeja",
       quit: "Encerrar o aplicativo",
       ask: "Perguntar sempre",
+    },
+    pill: "Pílula na tela",
+    pillHelp:
+      "Mostra a gravação ou o ditado em andamento enquanto a janela está minimizada ou na bandeja.",
+    pillUnsupported:
+      "Este ambiente gráfico não permite fixar a pílula na tela, ou falta a biblioteca gtk-layer-shell.",
+    pillPosition: "Posição da pílula",
+    pillPositions: {
+      right: "Na lateral direita, vertical",
+      left: "Na lateral esquerda, vertical",
+      "bottom-right": "Embaixo, à direita",
+      bottom: "Embaixo, no centro",
+      "bottom-left": "Embaixo, à esquerda",
+      "top-right": "Em cima, à direita",
+      top: "Em cima, no centro",
+      "top-left": "Em cima, à esquerda",
     },
     microphone: "Microfone padrão",
     output: "Dispositivo de saída padrão",

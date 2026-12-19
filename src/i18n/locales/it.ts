@@ -131,6 +131,12 @@ export const it: Messages = {
     clock: "Durata della registrazione",
   },
 
+  pill: {
+    open: "Apri Griska",
+    noMicrophone: "Senza mic",
+    saved: "Registrazione salvata",
+  },
+
   home: {
     hero: "Registrazione",
     readiness: {
@@ -372,6 +378,22 @@ export const it: Messages = {
       tray: "Riduci nell’area di notifica",
       quit: "Esci dall’app",
       ask: "Chiedi sempre",
+    },
+    pill: "Pillola sullo schermo",
+    pillHelp:
+      "Mostra la registrazione o la dettatura in corso quando la finestra è ridotta a icona o nell’area di notifica.",
+    pillUnsupported:
+      "Questo ambiente desktop non permette di fissare la pillola sullo schermo, oppure manca la libreria gtk-layer-shell.",
+    pillPosition: "Posizione della pillola",
+    pillPositions: {
+      right: "Lato destro, verticale",
+      left: "Lato sinistro, verticale",
+      "bottom-right": "In basso a destra",
+      bottom: "In basso al centro",
+      "bottom-left": "In basso a sinistra",
+      "top-right": "In alto a destra",
+      top: "In alto al centro",
+      "top-left": "In alto a sinistra",
     },
     microphone: "Microfono predefinito",
     output: "Dispositivo di uscita predefinito",
