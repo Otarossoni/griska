@@ -397,6 +397,16 @@ export const ptBR = {
     autoTranscribeHelp: "Começa quando a gravação termina de ser salva.",
     confirmStop: "Confirmar antes de parar",
     confirmStopHelp: "Pergunta antes de parar uma gravação.",
+    recordingsFolder: {
+      label: "Pasta das gravações",
+      help: "Para ouvir ou copiar os arquivos originais.",
+      open: "Abrir pasta",
+      warning: {
+        title: "Cuidado ao mexer nesta pasta",
+        description:
+          "Copiar os arquivos é seguro. Mover, renomear, editar ou apagar algo nela pode corromper suas gravações. Para renomear ou excluir, use o Griska.",
+      },
+    },
     underConstruction: "Em construção",
     underConstructionHelp:
       "As opções desta categoria ainda estão sendo feitas e chegam numa próxima versão.",

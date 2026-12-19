@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
 import { Waveform } from "@/components/ui/Waveform";
 import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
@@ -34,6 +35,7 @@ export function RecordingDetail({
   onError,
 }: RecordingDetailProps) {
   const [isConfirming, setIsConfirming] = useState(false);
+  const [isFolderWarning, setIsFolderWarning] = useState(false);
   const { t } = useI18n();
   const texts = t.recording;
   const { id, title, state, warnings } = recording;
@@ -114,7 +116,7 @@ export function RecordingDetail({
           <span className="text-sm text-muted">{facts.join(" · ")}</span>
         </div>
         <div className="flex gap-2 pb-1">
-          <Button onClick={() => void openFolder()}>{texts.openFolder}</Button>
+          <Button onClick={() => setIsFolderWarning(true)}>{texts.openFolder}</Button>
           {state !== "failed" && (
             <TranscribeButton
               status={transcription.status}
@@ -171,6 +173,11 @@ export function RecordingDetail({
         />
       )}
       {transcription.lines && <TranscriptView ref={transcriptRef} lines={transcription.lines} />}
+      <FolderWarningDialog
+        isOpen={isFolderWarning}
+        onOpenChange={setIsFolderWarning}
+        onConfirm={() => void openFolder()}
+      />
       <ConfirmDialog
         isOpen={isConfirming}
         onOpenChange={setIsConfirming}

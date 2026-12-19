@@ -6,6 +6,7 @@ import type { Settings as SavedSettings } from "@/lib/use-settings";
 import { AudioSettings } from "./components/AudioSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
+import { StorageSettings } from "./components/StorageSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
 
 /** Their texts are in `categories` of the settings in the catalogs. */
@@ -86,6 +87,8 @@ export function Settings({
           />
         ) : category === "recording" ? (
           <RecordingSettings settings={settings} save={save} />
+        ) : category === "storage" ? (
+          <StorageSettings onError={onError} />
         ) : (
           <UnderConstruction />
         )}

@@ -403,6 +403,16 @@ export const de: Messages = {
     autoTranscribeHelp: "Beginnt, sobald die Aufnahme gespeichert ist.",
     confirmStop: "Vor dem Beenden bestätigen",
     confirmStopHelp: "Fragt nach, bevor eine Aufnahme beendet wird.",
+    recordingsFolder: {
+      label: "Ordner der Aufnahmen",
+      help: "Zum Anhören oder Kopieren der Originaldateien.",
+      open: "Ordner öffnen",
+      warning: {
+        title: "Vorsicht mit diesem Ordner",
+        description:
+          "Das Kopieren der Dateien ist sicher. Wenn Sie darin etwas verschieben, umbenennen, bearbeiten oder löschen, können Ihre Aufnahmen beschädigt werden. Verwenden Sie zum Umbenennen oder Löschen Griska.",
+      },
+    },
     underConstruction: "In Arbeit",
     underConstructionHelp:
       "Die Optionen dieser Kategorie werden noch entwickelt und kommen in einer späteren Version.",

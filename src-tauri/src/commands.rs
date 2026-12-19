@@ -687,6 +687,20 @@ pub fn get_waveforms(
 #[tauri::command(async)]
 pub fn open_recording_folder(state: State<'_, AppState>, id: &str) -> Result<(), String> {
     let dir = state.library.dir(id).map_err(|error| error.to_string())?;
+    open_folder(&dir)
+}
+
+/// Shows the folder with all the recordings in the file manager of the system.
+#[tauri::command(async)]
+pub fn open_recordings_folder(state: State<'_, AppState>) -> Result<(), String> {
+    let root = state.library.root();
+    // Missing until the first recording.
+    std::fs::create_dir_all(root)
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
+    open_folder(root)
+}
+
+fn open_folder(dir: &Path) -> Result<(), String> {
     let program = if cfg!(target_os = "windows") {
         "explorer"
     } else {

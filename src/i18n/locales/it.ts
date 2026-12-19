@@ -402,6 +402,16 @@ export const it: Messages = {
     autoTranscribeHelp: "Inizia quando la registrazione ha finito di essere salvata.",
     confirmStop: "Conferma prima di interrompere",
     confirmStopHelp: "Chiede conferma prima di interrompere una registrazione.",
+    recordingsFolder: {
+      label: "Cartella delle registrazioni",
+      help: "Per ascoltare o copiare i file originali.",
+      open: "Apri cartella",
+      warning: {
+        title: "Attenzione a questa cartella",
+        description:
+          "Copiare i file è sicuro. Spostare, rinominare, modificare o eliminare qualcosa al suo interno può danneggiare le registrazioni. Per rinominare o eliminare, usa Griska.",
+      },
+    },
     underConstruction: "In costruzione",
     underConstructionHelp:
       "Le opzioni di questa categoria sono ancora in sviluppo e arriveranno in una versione futura.",

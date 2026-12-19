@@ -403,6 +403,16 @@ export const fr: Messages = {
     autoTranscribeHelp: "Commence dès que l’enregistrement a fini d’être sauvegardé.",
     confirmStop: "Confirmer avant d’arrêter",
     confirmStopHelp: "Demande confirmation avant d’arrêter un enregistrement.",
+    recordingsFolder: {
+      label: "Dossier des enregistrements",
+      help: "Pour écouter ou copier les fichiers originaux.",
+      open: "Ouvrir le dossier",
+      warning: {
+        title: "Attention à ce dossier",
+        description:
+          "Copier les fichiers est sans risque. Déplacer, renommer, modifier ou supprimer un élément de ce dossier peut endommager vos enregistrements. Pour renommer ou supprimer, utilisez Griska.",
+      },
+    },
     underConstruction: "En construction",
     underConstructionHelp:
       "Les options de cette catégorie sont en cours de développement et arriveront dans une prochaine version.",

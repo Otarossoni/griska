@@ -399,6 +399,16 @@ export const es: Messages = {
     autoTranscribeHelp: "Empieza cuando la grabación termina de guardarse.",
     confirmStop: "Confirmar antes de detener",
     confirmStopHelp: "Pregunta antes de detener una grabación.",
+    recordingsFolder: {
+      label: "Carpeta de las grabaciones",
+      help: "Para escuchar o copiar los archivos originales.",
+      open: "Abrir carpeta",
+      warning: {
+        title: "Ten cuidado con esta carpeta",
+        description:
+          "Copiar los archivos es seguro. Mover, renombrar, editar o eliminar algo en ella puede dañar tus grabaciones. Para cambiar nombres o eliminar, usa Griska.",
+      },
+    },
     underConstruction: "En construcción",
     underConstructionHelp:
       "Las opciones de esta categoría aún se están creando y llegarán en una versión futura.",

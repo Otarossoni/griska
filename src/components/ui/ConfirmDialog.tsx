@@ -1,4 +1,5 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import type { ComponentProps } from "react";
 import { Button } from "./Button";
 
 type ConfirmDialogProps = {
@@ -8,10 +9,11 @@ type ConfirmDialogProps = {
   description: string;
   cancelLabel: string;
   confirmLabel: string;
+  confirmVariant?: ComponentProps<typeof Button>["variant"];
   onConfirm: () => void;
 };
 
-/** Asks before something that cannot be undone. The safe option starts focused. */
+/** Asks before something risky or that cannot be undone. The safe option starts focused. */
 export function ConfirmDialog({
   isOpen,
   onOpenChange,
@@ -19,6 +21,7 @@ export function ConfirmDialog({
   description,
   cancelLabel,
   confirmLabel,
+  confirmVariant = "danger",
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -35,7 +38,7 @@ export function ConfirmDialog({
               <Button>{cancelLabel}</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild onClick={onConfirm}>
-              <Button variant="danger">{confirmLabel}</Button>
+              <Button variant={confirmVariant}>{confirmLabel}</Button>
             </AlertDialog.Action>
           </div>
         </AlertDialog.Content>

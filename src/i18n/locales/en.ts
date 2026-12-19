@@ -387,6 +387,16 @@ export const en: Messages = {
     autoTranscribeHelp: "Starts once the recording has finished saving.",
     confirmStop: "Confirm before stopping",
     confirmStopHelp: "Asks before stopping a recording.",
+    recordingsFolder: {
+      label: "Recordings folder",
+      help: "To listen to or copy the original files.",
+      open: "Open folder",
+      warning: {
+        title: "Be careful with this folder",
+        description:
+          "Copying the files is safe. Moving, renaming, editing or deleting anything in it can corrupt your recordings. To rename or delete, use Griska.",
+      },
+    },
     underConstruction: "Under construction",
     underConstructionHelp:
       "The options for this category are still being built and will arrive in a future version.",

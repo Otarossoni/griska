@@ -32,7 +32,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - Por quê: a captura do som do computador tem código próprio do Windows.
 - [ ] Pausar e retomar
 - [ ] Cortar trechos do áudio
-- [ ] Escolher a pasta onde as gravações são salvas
+- [ ] **Exportar gravações**
+  - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição.
+  - Por quê: substitui a escolha da pasta onde as gravações são salvas. Trocar de pasta exigiria mover a biblioteca inteira, com risco de falhar no meio ou de ela sumir com um disco desconectado.
+- [x] **Abrir a pasta das gravações em Configurações**
+  - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
+  - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.
 - [ ] Atalhos globais de teclado para iniciar e parar
 
 ## Instalação
