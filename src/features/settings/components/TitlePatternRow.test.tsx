@@ -37,8 +37,15 @@ const type = (input: HTMLInputElement, value: string) =>
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
-const press = (input: HTMLInputElement, key: string) =>
-  act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+const press = (target: Element, key: string, modifiers: KeyboardEventInit = {}) =>
+  act(async () => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }),
+    );
+  });
+
+const undo = (target: Element) => press(target, "z", { ctrlKey: true });
+const redo = (target: Element) => press(target, "Z", { ctrlKey: true, shiftKey: true });
 
 const leave = (input: HTMLInputElement) => act(async () => input.blur());
 
@@ -97,6 +104,47 @@ describe("TitlePatternRow", () => {
       expect(input.value).toBe(DEFAULT);
       await act(async () => root.unmount());
     }
+  });
+
+  it("undoes and redoes with the keyboard, even after saving", async () => {
+    const { input, onChange } = await mount("Daily");
+    await type(input, "Weekly");
+    await press(input, "Enter");
+    await undo(input);
+    expect(input.value).toBe("Daily");
+    await undo(input);
+    expect(input.value).toBe("Daily");
+    await redo(input);
+    expect(input.value).toBe("Weekly");
+    await undo(input);
+    await leave(input);
+    expect(onChange.mock.calls).toEqual([["Weekly"], ["Daily"]]);
+  });
+
+  it("undoes quick typing at once, and gives back what Escape discarded", async () => {
+    const { input } = await mount("Daily");
+    await type(input, "Daily 1");
+    await type(input, "Daily 12");
+    await press(input, "Escape");
+    expect(input.value).toBe("Daily");
+    await undo(input);
+    expect(input.value).toBe("Daily 12");
+    await undo(input);
+    expect(input.value).toBe("Daily");
+  });
+
+  it("undoes a variable from the list or from the field", async () => {
+    const { input, container, onChange } = await mount("Daily ");
+    await act(async () => container.querySelector("button")!.click());
+    const option = [...document.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("{date}"),
+    )!;
+    await act(async () => option.click());
+    await undo(option);
+    expect(onChange.mock.calls.at(-1)).toEqual(["Daily"]);
+    await act(async () => option.click());
+    await undo(input);
+    expect(input.value).toBe("Daily");
   });
 
   it("inserts variables where the cursor was", async () => {

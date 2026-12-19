@@ -2,6 +2,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Info } from "lucide-react";
 import { useRef, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
+import { useTextHistory } from "@/lib/use-text-history";
 import { useTitlePreview } from "@/lib/use-title-preview";
 import { SettingRow } from "./SettingsCard";
 
@@ -26,6 +27,8 @@ export function TitlePatternRow({ pattern, onChange }: TitlePatternRowProps) {
   /** Where a variable goes, since the field loses the focus to the list. At the end by default. */
   const selection = useRef<[start: number, end: number]>(undefined);
 
+  const history = useTextHistory();
+
   const isLoading = pattern === undefined || preview === undefined;
   const value = isLoading ? "" : (draft ?? (pattern || preview.defaultPattern));
 
@@ -43,6 +46,7 @@ export function TitlePatternRow({ pattern, onChange }: TitlePatternRowProps) {
     if (next.length > MAX_LENGTH) return;
     const cursor = start + variable.length;
     selection.current = [cursor, cursor];
+    history.record(value);
     commit(next);
   }
 
@@ -65,6 +69,12 @@ export function TitlePatternRow({ pattern, onChange }: TitlePatternRowProps) {
               sideOffset={6}
               collisionPadding={12}
               aria-label={texts.titleVariables.label}
+              onKeyDown={(event) => {
+                const next = history.onKey(event, value);
+                if (next === undefined) return;
+                selection.current = undefined;
+                commit(next);
+              }}
               className="z-40 flex w-96 flex-col rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu outline-none"
             >
               <span className="px-2.5 py-2 text-sm text-muted">{texts.titleVariables.help}</span>
@@ -97,11 +107,19 @@ export function TitlePatternRow({ pattern, onChange }: TitlePatternRowProps) {
         maxLength={MAX_LENGTH}
         disabled={isLoading}
         spellCheck={false}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          history.record(value, true);
+          setDraft(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") commit(value);
-          if (event.key === "Escape") setDraft(undefined);
+          if (event.key === "Escape" && draft !== undefined) {
+            history.record(value);
+            setDraft(undefined);
+          }
+          const next = history.onKey(event, value);
+          if (next !== undefined) setDraft(next);
         }}
         onBlur={({ target }) => {
           selection.current = [
