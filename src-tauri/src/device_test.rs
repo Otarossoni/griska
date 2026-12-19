@@ -114,9 +114,14 @@ impl DeviceTest {
                 shared.observer.running_changed(false);
             }
         });
-        started
+        let result = started
             .recv()
-            .unwrap_or_else(|_| Err(tr().no_device_opened.to_owned()))?;
+            .unwrap_or_else(|_| Err(tr().no_device_opened.to_owned()));
+        if let Err(message) = result {
+            // Nothing stays open after an error.
+            let _ = thread.join();
+            return Err(message);
+        }
         Ok(Active { stop, thread })
     }
 
@@ -219,6 +224,8 @@ mod tests {
 
     impl Drop for Open {
         fn drop(&mut self) {
+            // Slow, as a real device, so that nobody gets away with not waiting for it.
+            std::thread::sleep(Duration::from_millis(20));
             self.0.fetch_sub(1, Ordering::SeqCst);
         }
     }
