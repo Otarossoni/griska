@@ -45,6 +45,10 @@ struct Pill {
 struct State {
     /// Wayland does not say that a window is minimized, so the app remembers that it asked.
     is_main_minimized: bool,
+    /// The system minimized it, or it is in another desktop. Only known on Wayland, and while
+    /// `is_watching`.
+    is_main_suspended: bool,
+    is_watching: bool,
     was_busy: bool,
     lingers_until: Option<Instant>,
     is_creating: bool,
@@ -131,6 +135,9 @@ fn update(app: &AppHandle) {
         });
     }
 
+    #[cfg(target_os = "linux")]
+    watch_main(app, is_busy);
+
     let is_lingering = with_state(app, |state| {
         state.lingers_until.is_some_and(|end| Instant::now() < end)
     });
@@ -157,8 +164,68 @@ fn is_main_out_of_sight(app: &AppHandle) -> bool {
     app.get_webview_window("main").is_some_and(|window| {
         !window.is_visible().unwrap_or(true)
             || window.is_minimized().unwrap_or(false)
-            || with_state(app, |state| state.is_main_minimized)
+            || with_state(app, |state| {
+                state.is_main_minimized || state.is_main_suspended
+            })
     })
+}
+
+/// Notices when the system minimizes the main window, which Wayland does not say: the window stops
+/// being asked for pictures.
+#[cfg(target_os = "linux")]
+fn watch_main(app: &AppHandle, is_busy: bool) {
+    const INTERVAL: Duration = Duration::from_millis(200);
+    /// The answer takes one picture of the screen, so this is far from a slow one.
+    const LONGEST_ANSWER: Duration = Duration::from_millis(600);
+
+    let is_wanted = is_busy && app.state::<Pill>().placement == Placement::Layer;
+    let must_start = with_state(app, |state| {
+        let must_start = is_wanted && !state.is_watching;
+        state.is_watching = is_wanted;
+        must_start
+    });
+    if !is_wanted {
+        frames::forget();
+        with_state(app, |state| state.is_main_suspended = false);
+    }
+    if !must_start {
+        return;
+    }
+    let app = app.clone();
+    gtk::glib::timeout_add_local(INTERVAL, move || {
+        use gtk::glib::ControlFlow;
+
+        if !with_state(&app, |state| state.is_watching) {
+            return ControlFlow::Break;
+        }
+        let Some(window) = app.get_webview_window("main") else {
+            return ControlFlow::Break;
+        };
+        // Hiding it destroys what was asked.
+        if !window.is_visible().unwrap_or(false) {
+            frames::forget();
+            set_main_suspended(&app, false);
+        } else if let Some(waited) = frames::waiting() {
+            if waited > LONGEST_ANSWER {
+                set_main_suspended(&app, true);
+            }
+        } else if !window.is_focused().unwrap_or(true) {
+            if let Ok(window) = window.gtk_window() {
+                frames::ask(&app, &window);
+            }
+        }
+        ControlFlow::Continue
+    });
+}
+
+#[cfg(target_os = "linux")]
+fn set_main_suspended(app: &AppHandle, is_suspended: bool) {
+    let was_suspended = with_state(app, |state| {
+        std::mem::replace(&mut state.is_main_suspended, is_suspended)
+    });
+    if was_suspended != is_suspended {
+        refresh(app);
+    }
 }
 
 /// Only when first needed, because it takes memory. Not on the main thread: on Windows, it would
@@ -338,7 +405,14 @@ pub fn minimize_window(app: AppHandle) {
 /// Must be called with `false` when the main window is back in sight.
 pub fn set_main_minimized(app: &AppHandle, is_minimized: bool) {
     with_state(app, |state| state.is_main_minimized = is_minimized);
-    refresh(app);
+    let current = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        // What was asked before may never be answered, if the window was hidden to come back.
+        #[cfg(target_os = "linux")]
+        frames::forget();
+        with_state(&current, |state| state.is_main_suspended = false);
+        update(&current);
+    });
 }
 
 /// The few functions used from gtk-layer-shell. Loaded while running, so that the app still opens
@@ -434,6 +508,130 @@ mod layer_shell {
         for (edge, is_anchored) in anchors {
             // SAFETY: the window is alive.
             unsafe { (shell.set_anchor)(pointer(window), edge, is_anchored.into()) };
+        }
+    }
+}
+
+/// Asks the compositor when it is time to draw the window again. It only answers for a window in
+/// sight. GTK asks too, but keeps the answer to itself.
+#[cfg(target_os = "linux")]
+mod frames {
+    use std::{
+        cell::Cell,
+        ffi::c_void,
+        ptr::{null, null_mut},
+        sync::OnceLock,
+        time::{Duration, Instant},
+    };
+
+    use gtk::prelude::*;
+    use libloading::Library;
+    use tauri::AppHandle;
+
+    // Positions of the requests in the `wl_surface` interface.
+    const FRAME: u32 = 3;
+    const COMMIT: u32 = 6;
+
+    type Proxy = *mut c_void;
+    type Done = unsafe extern "C" fn(*mut c_void, Proxy, u32);
+
+    struct Wayland {
+        surface_of: unsafe extern "C" fn(*mut c_void) -> Proxy,
+        version: unsafe extern "C" fn(Proxy) -> u32,
+        request: unsafe extern "C" fn(Proxy, u32, *const c_void, u32, u32, ...) -> Proxy,
+        listen: unsafe extern "C" fn(Proxy, *const Done, *mut c_void) -> i32,
+        destroy: unsafe extern "C" fn(Proxy),
+        /// Address of `wl_callback_interface`.
+        callback_interface: usize,
+        /// Keep the functions above in memory.
+        _libraries: [Library; 2],
+    }
+
+    /// The answer that is missing, and since when. Everything here runs on the main thread.
+    #[derive(Clone, Copy)]
+    struct Question {
+        callback: Proxy,
+        asked_at: Instant,
+    }
+
+    thread_local! {
+        static QUESTION: Cell<Option<Question>> = const { Cell::new(None) };
+    }
+
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+    static LISTENER: Done = done;
+
+    fn load() -> Option<&'static Wayland> {
+        static LOADED: OnceLock<Option<Wayland>> = OnceLock::new();
+        LOADED
+            .get_or_init(|| {
+                // SAFETY: GTK already uses both libraries, and the types are those of their
+                // stable headers.
+                unsafe {
+                    let gdk = Library::new("libgdk-3.so.0").ok()?;
+                    let client = Library::new("libwayland-client.so.0").ok()?;
+                    Some(Wayland {
+                        surface_of: *gdk.get(b"gdk_wayland_window_get_wl_surface\0").ok()?,
+                        version: *client.get(b"wl_proxy_get_version\0").ok()?,
+                        request: *client.get(b"wl_proxy_marshal_flags\0").ok()?,
+                        listen: *client.get(b"wl_proxy_add_listener\0").ok()?,
+                        destroy: *client.get(b"wl_proxy_destroy\0").ok()?,
+                        callback_interface: *client
+                            .get::<*const c_void>(b"wl_callback_interface\0")
+                            .ok()? as usize,
+                        _libraries: [gdk, client],
+                    })
+                }
+            })
+            .as_ref()
+    }
+
+    /// How long the answer has been missing. `None` when nothing was asked.
+    pub fn waiting() -> Option<Duration> {
+        QUESTION.get().map(|question| question.asked_at.elapsed())
+    }
+
+    /// Must not be called while waiting.
+    pub fn ask(app: &AppHandle, window: &gtk::ApplicationWindow) {
+        let (Some(wayland), Some(window)) = (load(), window.window()) else {
+            return;
+        };
+        APP.get_or_init(|| app.clone());
+        // SAFETY: the window is alive and is of Wayland, and the arguments are those of the two
+        // requests. Nothing else is drawing it, because that happens on this same thread.
+        unsafe {
+            let surface = (wayland.surface_of)(window.as_ptr().cast());
+            if surface.is_null() {
+                return;
+            }
+            let version = (wayland.version)(surface);
+            let interface = wayland.callback_interface as *const c_void;
+            let no_id: *mut c_void = null_mut();
+            let callback = (wayland.request)(surface, FRAME, interface, version, 0, no_id);
+            if callback.is_null() {
+                return;
+            }
+            (wayland.listen)(callback, &LISTENER, null_mut());
+            (wayland.request)(surface, COMMIT, null(), version, 0);
+            QUESTION.set(Some(Question {
+                callback,
+                asked_at: Instant::now(),
+            }));
+        }
+    }
+
+    /// Gives up on the answer.
+    pub fn forget() {
+        if let (Some(question), Some(wayland)) = (QUESTION.take(), load()) {
+            // SAFETY: it is only destroyed here or in `done`, and both take it first.
+            unsafe { (wayland.destroy)(question.callback) };
+        }
+    }
+
+    unsafe extern "C" fn done(_: *mut c_void, _: Proxy, _: u32) {
+        forget();
+        if let Some(app) = APP.get() {
+            super::set_main_suspended(app, false);
         }
     }
 }
