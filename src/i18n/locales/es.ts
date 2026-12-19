@@ -42,6 +42,8 @@ export const es: Messages = {
     disconnected: "Desconectado",
     available: "Disponible",
     unavailable: "No disponible",
+    off: "Desactivado",
+    offInSettings: "Desactivado en los ajustes",
     comingSoon: "Próximamente",
     waitForConversion: "Espera a que termine la conversión",
     stopRecordingToListen: "Detén la grabación para escucharla.",
@@ -90,6 +92,7 @@ export const es: Messages = {
     noDevice: "Sin dispositivo",
     clickToChange: (name) => `${name} (haz clic para cambiar)`,
     systemDefault: (name) => `Predeterminado del sistema: ${name}`,
+    appDefault: (name) => `Predeterminado: ${name}`,
     model: {
       title: "Transcripción",
       tooltip: (percent, detail) => `Transcripción: ${percent} %. ${detail}`,
@@ -357,6 +360,19 @@ export const es: Messages = {
       tray: "Minimizar a la bandeja",
       quit: "Salir de la aplicación",
       ask: "Preguntar siempre",
+    },
+    microphone: "Micrófono predeterminado",
+    output: "Dispositivo de salida predeterminado",
+    outputHelp: "El sonido de este dispositivo se captura como audio del sistema.",
+    captureSystem: "Capturar el audio del sistema",
+    captureSystemHelp: "Graba lo que dicen los demás participantes, además de tu micrófono.",
+    deviceTest: {
+      title: "Prueba de los dispositivos",
+      help:
+        "Di algo y reproduce un sonido en el equipo para comprobar los niveles. No se graba nada.",
+      locked: "Disponible cuando termine la grabación o el dictado.",
+      start: "Iniciar prueba",
+      stop: "Detener prueba",
     },
     format: "Formato de archivo",
     formats: {

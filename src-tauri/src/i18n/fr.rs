@@ -51,6 +51,7 @@ pub const CATALOG: Catalog = Catalog {
     recording_not_started: "Impossible de démarrer l’enregistrement.",
     low_disk_to_start: "Il faut au moins 1 Go d’espace libre sur le disque pour enregistrer.",
     no_device_opened: "Impossible d’ouvrir un appareil audio.",
+    devices_in_use: "Les appareils sont utilisés par un enregistrement ou une dictée.",
 
     model_no_space: "Espace disque insuffisant pour télécharger le modèle de transcription.",
     model_offline: "Impossible de télécharger le modèle de transcription. \

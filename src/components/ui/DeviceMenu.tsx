@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSource } from "@/lib/use-audio-sources";
 
-const SYSTEM_DEFAULT = "system-default";
+const DEFAULT = "default";
 
 type DeviceMenuItemProps = {
   value: string;
@@ -67,20 +67,24 @@ export function DeviceMenu({
           className="z-40 flex max-h-(--radix-dropdown-menu-content-available-height) w-96 flex-col rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu"
         >
           <DropdownMenu.RadioGroup
-            value={source.isFollowingDefault ? SYSTEM_DEFAULT : source.selected?.id}
+            value={source.isFollowingDefault ? DEFAULT : source.selected?.id}
             onValueChange={(value) =>
-              value === SYSTEM_DEFAULT ? source.followDefault() : source.select(value)
+              value === DEFAULT ? source.followDefault() : source.select(value)
             }
             className="flex min-h-0 flex-col gap-1.25"
           >
-            {source.systemDefault && (
+            {source.defaultDevice && (
               <DeviceMenuItem
-                value={SYSTEM_DEFAULT}
-                label={t.sidebar.systemDefault(source.systemDefault.name)}
+                value={DEFAULT}
+                label={
+                  source.isSystemDefault
+                    ? t.sidebar.systemDefault(source.defaultDevice.name)
+                    : t.sidebar.appDefault(source.defaultDevice.name)
+                }
                 className="bg-surface-active text-foreground data-highlighted:bg-line-control"
               />
             )}
-            {/* Only the devices scroll, so the system default stays in view. */}
+            {/* Only the devices scroll, so the default stays in view. */}
             <div className="min-h-0 overflow-y-auto">
               {source.devices.map((device) => (
                 <DeviceMenuItem

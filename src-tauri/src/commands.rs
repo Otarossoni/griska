@@ -16,6 +16,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use crate::i18n::{self, fill, tr, Clock, Language};
 use crate::{
     convert::convert_or_warn,
+    device_test::{DeviceTest, DeviceTestObserver},
     dictation::{
         history::{DictatedText, History},
         Dictation, DictationObserver, DictationState,
@@ -50,6 +51,7 @@ pub struct AppState {
     transcriber: Arc<Transcriber>,
     dictation: Arc<Dictation>,
     dictation_history: History,
+    device_test: Arc<DeviceTest>,
     settings_path: PathBuf,
     model_dir: PathBuf,
 }
@@ -78,10 +80,24 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 .is_some_and(|state| state.recorder.is_busy() || state.dictation.is_active())
         }),
     ));
+    let test_app = app.clone();
+    let device_test = Arc::new(DeviceTest::new(
+        Arc::new(DeviceTestEvents(app.clone())),
+        Box::new(open_sources),
+        Box::new(move || {
+            test_app
+                .try_state::<AppState>()
+                .is_some_and(|state| state.recorder.is_busy() || state.dictation.is_active())
+        }),
+    ));
+    let dictation_test = device_test.clone();
     let dictation_transcriber = transcriber.clone();
     let dictation = Arc::new(Dictation::new(
         Arc::new(DictationEvents(app.clone())),
-        Box::new(open_sources),
+        Box::new(move |request, events| {
+            dictation_test.stop();
+            open_sources(request, events)
+        }),
         Box::new(move || {
             // A transcription gives its model up for the dictation, but not at once.
             wait_unloaded(UNLOAD_TIMEOUT);
@@ -157,10 +173,12 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let player = Arc::new(Player::new(PlayerEvents(app.clone())));
     let recording_player = player.clone();
     let recording_dictation = dictation.clone();
+    let recording_test = device_test.clone();
     let open = move |request: &Request, events| {
         // Otherwise the playback would end up in the system track.
         recording_player.close();
         recording_dictation.interrupt();
+        recording_test.stop();
         open_sources(request, events)
     };
     app.manage(AppState {
@@ -175,6 +193,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         transcriber,
         dictation,
         dictation_history: History::new(storage_dir(app)?.join("dictations.json")),
+        device_test,
         settings_path,
         model_dir,
     });
@@ -242,6 +261,12 @@ pub fn stop_recording_in_background(app: &AppHandle) {
 /// For when the window is hidden: the playback would go on with no way to stop it in sight.
 pub fn pause_player(app: &AppHandle) {
     app.state::<AppState>().player.pause();
+}
+
+/// For when the window is hidden: the microphone must not stay open out of sight.
+pub fn stop_device_test_in_background(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || app.state::<AppState>().device_test.stop());
 }
 
 struct Events {
@@ -318,6 +343,18 @@ fn prepare_model(
 }
 
 struct TranscriptionEvents(AppHandle);
+
+struct DeviceTestEvents(AppHandle);
+
+impl DeviceTestObserver for DeviceTestEvents {
+    fn running_changed(&self, is_running: bool) {
+        emit(&self.0, "device-test-state", is_running);
+    }
+
+    fn levels(&self, levels: &Levels) {
+        emit(&self.0, "device-test-levels", levels);
+    }
+}
 
 struct DictationEvents(AppHandle);
 
@@ -432,6 +469,24 @@ pub fn start_recording(
 #[tauri::command(async)]
 pub fn stop_recording(state: State<'_, AppState>) {
     state.recorder.stop();
+}
+
+/// Measures the devices without saving anything. Replaces the test in progress.
+#[tauri::command(async)]
+pub fn start_device_test(
+    state: State<'_, AppState>,
+    microphone_id: Option<String>,
+    system_id: Option<String>,
+) -> Result<(), String> {
+    state.device_test.start(Request {
+        microphone_id,
+        system_id,
+    })
+}
+
+#[tauri::command(async)]
+pub fn stop_device_test(state: State<'_, AppState>) {
+    state.device_test.stop();
 }
 
 #[tauri::command(async)]

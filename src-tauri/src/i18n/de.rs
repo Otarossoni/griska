@@ -53,6 +53,7 @@ pub const CATALOG: Catalog = Catalog {
     recording_not_started: "Die Aufnahme konnte nicht gestartet werden.",
     low_disk_to_start: "Zum Aufnehmen brauchen Sie mindestens 1 GB freien Speicherplatz.",
     no_device_opened: "Es konnte kein Audiogerät geöffnet werden.",
+    devices_in_use: "Die Geräte werden gerade von einer Aufnahme oder einem Diktat verwendet.",
 
     model_no_space: "Nicht genug Speicherplatz, um das Transkriptionsmodell herunterzuladen.",
     model_offline: "Das Transkriptionsmodell konnte nicht heruntergeladen werden. \

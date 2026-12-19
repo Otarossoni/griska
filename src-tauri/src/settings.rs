@@ -65,6 +65,12 @@ pub struct Settings {
     pub language: Option<Language>,
     /// Of the times on the screen and in the titles of new recordings.
     pub clock: Clock,
+    /// `None` follows the default of the system, as for the output.
+    pub microphone_id: Option<String>,
+    /// Output whose sound is recorded.
+    pub system_id: Option<String>,
+    /// Whether recordings include the sound of the computer.
+    pub capture_system: bool,
 }
 
 impl Default for Settings {
@@ -77,6 +83,9 @@ impl Default for Settings {
             theme: Theme::default(),
             language: None,
             clock: Clock::default(),
+            microphone_id: None,
+            system_id: None,
+            capture_system: true,
         }
     }
 }
@@ -121,6 +130,9 @@ mod tests {
             theme: Theme::Obsidian,
             language: Some(Language::En),
             clock: Clock::TwelveHour,
+            microphone_id: Some("mic".to_owned()),
+            system_id: Some("out".to_owned()),
+            capture_system: false,
         };
 
         save(&path, &settings).unwrap();
@@ -139,6 +151,18 @@ mod tests {
 
         assert_eq!(settings.audio_format, AudioFormat::Wav);
         assert_eq!(settings.transcription, TranscriptionMode::Manual);
+    }
+
+    #[test]
+    fn old_settings_capture_the_system_from_the_default_devices() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
+
+        let settings = load(&path);
+
+        assert!(settings.capture_system);
+        assert_eq!((settings.microphone_id, settings.system_id), (None, None));
     }
 
     #[test]

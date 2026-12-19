@@ -192,6 +192,7 @@ pub fn show_window(app: &AppHandle) {
 /// The app goes on from the icon.
 pub fn hide_window(app: &AppHandle) {
     commands::pause_player(app);
+    commands::stop_device_test_in_background(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
     }

@@ -13,6 +13,7 @@ import { useAudioSources } from "@/lib/use-audio-sources";
 import { useDictation } from "@/lib/use-dictation";
 import { useRecorder } from "@/lib/use-recorder";
 import { useRecordings } from "@/lib/use-recordings";
+import { useSettings } from "@/lib/use-settings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 export function App() {
@@ -20,8 +21,9 @@ export function App() {
   const { language } = useI18n();
   useClock();
   const [screen, setScreen] = useState<Screen>("home");
-  const audioSources = useAudioSources();
   const [notice, setNotice] = useState<string>();
+  const { settings, save } = useSettings(setNotice);
+  const { inUse: audioSources, defaults: defaultSources } = useAudioSources(settings, save);
   useTauriEvent("notice", setNotice);
   // A notice on the screen stays in the language it came in. It goes away instead.
   useEffect(() => setNotice(undefined), [language]);
@@ -106,7 +108,14 @@ export function App() {
           isRecording={isRecording}
         />
       ) : (
-        <Settings onError={setNotice} />
+        <Settings
+          settings={settings}
+          save={save}
+          defaultSources={defaultSources}
+          isRecording={isRecording}
+          isDictating={isDictating}
+          onError={setNotice}
+        />
       )}
     </AppShell>
   );

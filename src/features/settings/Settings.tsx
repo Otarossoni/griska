@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { useSettings } from "@/lib/use-settings";
+import type { AudioSources } from "@/lib/use-audio-sources";
+import type { Settings as SavedSettings } from "@/lib/use-settings";
+import { AudioSettings } from "./components/AudioSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
@@ -19,8 +21,24 @@ const categories = [
 
 type Category = (typeof categories)[number];
 
-export function Settings({ onError }: { onError: (message: string) => void }) {
-  const { settings, save } = useSettings(onError);
+type SettingsProps = {
+  /** `undefined` while loading. */
+  settings: SavedSettings | undefined;
+  save: (change: Partial<SavedSettings>) => void;
+  defaultSources: AudioSources;
+  isRecording: boolean;
+  isDictating: boolean;
+  onError: (message: string) => void;
+};
+
+export function Settings({
+  settings,
+  save,
+  defaultSources,
+  isRecording,
+  isDictating,
+  onError,
+}: SettingsProps) {
   const [category, setCategory] = useState<Category>("general");
   const { t } = useI18n();
   const { title, description } = t.settings.categories[category];
@@ -57,6 +75,15 @@ export function Settings({ onError }: { onError: (message: string) => void }) {
         </div>
         {category === "general" ? (
           <GeneralSettings settings={settings} save={save} onError={onError} />
+        ) : category === "audio" ? (
+          <AudioSettings
+            settings={settings}
+            save={save}
+            defaultSources={defaultSources}
+            isRecording={isRecording}
+            isDictating={isDictating}
+            onError={onError}
+          />
         ) : category === "recording" ? (
           <RecordingSettings settings={settings} save={save} />
         ) : (

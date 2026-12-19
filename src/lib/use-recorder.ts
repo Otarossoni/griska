@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { DOUBLE_CLICK_MS } from "./double-click";
 import { addPeak } from "./loudness";
-import type { AudioSources } from "./use-audio-sources";
+import { requestedDevices, type AudioSources } from "./use-audio-sources";
 import { useTauriEvent } from "./use-tauri-event";
 
 /** Mirrors `SourceStatus` in src-tauri/src/recorder/session.rs. */
@@ -38,7 +38,7 @@ export type Recorder = {
 
 /** State of the recording, owned by Rust. Failures are texts for the user. */
 export function useRecorder(
-  { microphone, system }: AudioSources,
+  audioSources: AudioSources,
   onError: (message: string) => void,
 ): Recorder {
   const [state, setState] = useState<RecorderState>({ status: "idle" });
@@ -72,20 +72,15 @@ export function useRecorder(
     }
   }
 
-  const hasDevice = microphone.selected !== undefined || system.selected !== undefined;
+  const devices = requestedDevices(audioSources);
+  const hasDevice = devices.microphoneId !== undefined || devices.systemId !== undefined;
 
   return {
     state,
     canStart: state.status === "idle" && !pending && hasDevice,
     isStopping: pending === "stop",
     levels,
-    start: () =>
-      void run("start", () =>
-        invoke("start_recording", {
-          microphoneId: microphone.selected?.id,
-          systemId: system.selected?.id,
-        }),
-      ),
+    start: () => void run("start", () => invoke("start_recording", devices)),
     stop: () => {
       const isDoubleClick =
         state.status === "recording" && Date.now() - state.startedAtMs < DOUBLE_CLICK_MS;

@@ -44,7 +44,8 @@ type SidebarProps = {
   onOpenRecording: (id: string) => void;
 };
 
-const isMissing = ({ isLoading, selected }: AudioSource) => !isLoading && selected === undefined;
+const isMissing = ({ isLoading, isOff, selected }: AudioSource) =>
+  !isLoading && !isOff && selected === undefined;
 
 export function Sidebar({
   isExpanded,

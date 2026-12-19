@@ -42,6 +42,8 @@ export const en: Messages = {
     disconnected: "Disconnected",
     available: "Available",
     unavailable: "Unavailable",
+    off: "Off",
+    offInSettings: "Turned off in settings",
     comingSoon: "Coming soon",
     waitForConversion: "Wait for the conversion to finish",
     stopRecordingToListen: "Stop the recording to listen.",
@@ -90,6 +92,7 @@ export const en: Messages = {
     noDevice: "No device",
     clickToChange: (name) => `${name} (click to change)`,
     systemDefault: (name) => `System default: ${name}`,
+    appDefault: (name) => `Default: ${name}`,
     model: {
       title: "Transcription",
       tooltip: (percent, detail) => `Transcription: ${percent}%. ${detail}`,
@@ -344,6 +347,19 @@ export const en: Messages = {
       tray: "Minimize to tray",
       quit: "Quit the app",
       ask: "Always ask",
+    },
+    microphone: "Default microphone",
+    output: "Default output device",
+    outputHelp: "The sound of this device is captured as system audio.",
+    captureSystem: "Capture system audio",
+    captureSystemHelp: "Records what the other participants say, along with your microphone.",
+    deviceTest: {
+      title: "Device test",
+      help:
+        "Say something and play a sound on your computer to check the levels. Nothing is recorded.",
+      locked: "Available once the recording or dictation ends.",
+      start: "Start test",
+      stop: "Stop test",
     },
     format: "File format",
     formats: {

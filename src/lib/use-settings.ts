@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { syncLanguage } from "@/i18n/i18n";
 import type { Language } from "@/i18n/languages";
 import { type ClockChoice, syncClock } from "./clock";
@@ -23,16 +23,37 @@ export type Settings = {
   language: Language | null;
   /** Of the times on the screen and in the titles of new recordings. */
   clock: ClockChoice;
+  /** `null` follows the default of the system, as for the output. */
+  microphoneId: string | null;
+  /** Output whose sound is recorded. */
+  systemId: string | null;
+  /** Whether recordings include the sound of the computer. */
+  captureSystem: boolean;
 };
 
 /** Settings are saved as soon as they change. */
 export function useSettings(onError: (message: string) => void) {
   const [settings, setSettings] = useState<Settings>();
+  /** Never behind, even when two changes come before a render. */
+  const latest = useRef<Settings>(undefined);
+  /** What is in the file. */
+  const saved = useRef<Settings>(undefined);
+  /** One save at a time, so that an older one never ends up in the file. */
+  const queue = useRef(Promise.resolve());
+
+  function show(next: Settings) {
+    latest.current = next;
+    setSettings(next);
+  }
 
   useEffect(() => {
-    if (isTauri()) void invoke<Settings>("get_settings").then(setSettings);
+    function load(loaded: Settings) {
+      saved.current = loaded;
+      show(loaded);
+    }
+    if (isTauri()) void invoke<Settings>("get_settings").then(load);
     else
-      setSettings({
+      load({
         audioFormat: "flac",
         transcription: "manual",
         tray: true,
@@ -40,23 +61,26 @@ export function useSettings(onError: (message: string) => void) {
         theme: storedTheme(),
         language: null,
         clock: "system",
+        microphoneId: null,
+        systemId: null,
+        captureSystem: true,
       });
   }, []);
 
-  async function save(change: Partial<Settings>) {
-    if (!settings) return;
-    const previous = settings;
-    const next = { ...settings, ...change };
-    setSettings(next);
-    applyTheme(next.theme);
+  /** Saves every change made until now. If it fails, the screen goes back to what is saved. */
+  async function saveLatest() {
+    const next = latest.current;
+    const previous = saved.current;
+    if (!next || !previous || next === previous) return;
     try {
       if (isTauri()) await invoke("save_settings", { settings: next });
     } catch (error) {
-      setSettings(previous);
+      show(previous);
       applyTheme(previous.theme);
       onError(String(error));
       return;
     }
+    saved.current = next;
     // After saving, because Rust only then knows the language and the clock.
     if (next.language !== previous.language) await syncLanguage(next.language);
     // The language matters too, for a system that does not say its clock.
@@ -64,5 +88,14 @@ export function useSettings(onError: (message: string) => void) {
       await syncClock(next.clock);
   }
 
-  return { settings, save: (change: Partial<Settings>) => void save(change) };
+  function save(change: Partial<Settings>) {
+    if (!latest.current) return;
+    const next = { ...latest.current, ...change };
+    show(next);
+    applyTheme(next.theme);
+    // A failure in one save must not keep the next ones from running.
+    queue.current = queue.current.then(saveLatest).catch(console.error);
+  }
+
+  return { settings, save };
 }

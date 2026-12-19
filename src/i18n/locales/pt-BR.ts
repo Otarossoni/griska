@@ -45,6 +45,9 @@ export const ptBR = {
     disconnected: "Desconectado",
     available: "Disponível",
     unavailable: "Indisponível",
+    /** A source left out of the recordings, in short and in full. */
+    off: "Desligado",
+    offInSettings: "Desligado nas configurações",
     comingSoon: "Em breve",
     waitForConversion: "Aguarde o fim da conversão",
     stopRecordingToListen: "Pare a gravação para ouvir.",
@@ -93,6 +96,8 @@ export const ptBR = {
     noDevice: "Nenhum dispositivo",
     clickToChange: (name: string) => `${name} (clique para alterar)`,
     systemDefault: (name: string) => `Padrão do sistema: ${name}`,
+    /** The one chosen in the settings. */
+    appDefault: (name: string) => `Padrão: ${name}`,
     model: {
       title: "Transcrição",
       tooltip: (percent: number, detail: string) => `Transcrição: ${percent}%. ${detail}`,
@@ -353,6 +358,18 @@ export const ptBR = {
       tray: "Minimizar para a bandeja",
       quit: "Encerrar o aplicativo",
       ask: "Perguntar sempre",
+    },
+    microphone: "Microfone padrão",
+    output: "Dispositivo de saída padrão",
+    outputHelp: "O som deste dispositivo é capturado como áudio do sistema.",
+    captureSystem: "Capturar áudio do sistema",
+    captureSystemHelp: "Grava o que os outros participantes falam, além do seu microfone.",
+    deviceTest: {
+      title: "Teste dos dispositivos",
+      help: "Fale algo e reproduza um som no computador para conferir os níveis. Nada é gravado.",
+      locked: "Disponível quando a gravação ou o ditado terminar.",
+      start: "Iniciar teste",
+      stop: "Parar teste",
     },
     format: "Formato do arquivo",
     formats: {

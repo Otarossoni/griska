@@ -51,6 +51,8 @@ export const ru: Messages = {
     disconnected: "Отключено",
     available: "Доступно",
     unavailable: "Недоступно",
+    off: "Выключено",
+    offInSettings: "Выключено в настройках",
     comingSoon: "Скоро",
     waitForConversion: "Дождитесь окончания конвертации",
     stopRecordingToListen: "Остановите запись, чтобы прослушать её.",
@@ -99,6 +101,7 @@ export const ru: Messages = {
     noDevice: "Нет устройства",
     clickToChange: (name) => `${name} (нажмите, чтобы сменить)`,
     systemDefault: (name) => `По умолчанию в системе: ${name}`,
+    appDefault: (name) => `По умолчанию: ${name}`,
     model: {
       title: "Расшифровка",
       tooltip: (percent, detail) => `Расшифровка: ${percent} %. ${detail}`,
@@ -367,6 +370,19 @@ export const ru: Messages = {
       tray: "Свернуть в трей",
       quit: "Выйти из приложения",
       ask: "Всегда спрашивать",
+    },
+    microphone: "Микрофон по умолчанию",
+    output: "Устройство вывода по умолчанию",
+    outputHelp: "Звук этого устройства записывается как системный.",
+    captureSystem: "Записывать системный звук",
+    captureSystemHelp: "Записывает не только ваш микрофон, но и речь других участников.",
+    deviceTest: {
+      title: "Проверка устройств",
+      help:
+        "Скажите что-нибудь и включите звук на компьютере, чтобы проверить уровни. Ничего не записывается.",
+      locked: "Доступно после окончания записи или диктовки.",
+      start: "Начать проверку",
+      stop: "Остановить проверку",
     },
     format: "Формат файла",
     formats: {

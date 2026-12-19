@@ -1,6 +1,7 @@
 mod audio;
 mod commands;
 mod convert;
+mod device_test;
 mod dictation;
 mod i18n;
 mod json_file;
@@ -67,6 +68,8 @@ pub fn run() {
             commands::start_recording,
             commands::stop_recording,
             commands::stop_and_quit,
+            commands::start_device_test,
+            commands::stop_device_test,
             commands::get_recorder_state,
             commands::list_recordings,
             commands::rename_recording,

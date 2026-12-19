@@ -16,3 +16,10 @@ export function toLoudness(peak: number): number {
 export function addPeak(levels: number[], peak: number): number[] {
   return [...levels, toLoudness(peak)].slice(-LEVEL_COUNT);
 }
+
+/** A peak in decibels, from the loudest at 0 down to silence. */
+export function formatDecibels(peak: number): string {
+  const decibels = Math.min(0, Math.round(20 * Math.log10(Math.max(peak, 1e-6))));
+  if (decibels <= SILENCE_DB) return "−∞ dB";
+  return decibels === 0 ? "0 dB" : `−${-decibels} dB`;
+}

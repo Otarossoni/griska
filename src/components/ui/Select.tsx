@@ -1,5 +1,10 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/cn";
+
+/** Looks of the closed field. The width is up to who uses it. */
+export const selectTriggerClass =
+  "flex h-8.5 items-center justify-between gap-3 rounded-md border border-line-control bg-surface pr-2.5 pl-3 text-md transition-colors duration-120 hover:border-line-control-hover disabled:pointer-events-none disabled:opacity-50";
 
 export type SelectOption<T extends string> = {
   value: T;
@@ -32,7 +37,7 @@ export function Select<T extends string>({
       <DropdownMenu.Trigger
         disabled={disabled}
         aria-label={`${label}: ${selected?.label ?? ""}`}
-        className="flex h-8.5 min-w-60 items-center justify-between gap-3 rounded-md border border-line-control bg-surface pr-2.5 pl-3 text-md transition-colors duration-120 hover:border-line-control-hover disabled:pointer-events-none disabled:opacity-50"
+        className={cn(selectTriggerClass, "min-w-60")}
       >
         <span className="truncate">{selected?.label}</span>
         <ChevronDown size={13} strokeWidth={2} className="shrink-0 text-muted" aria-hidden="true" />

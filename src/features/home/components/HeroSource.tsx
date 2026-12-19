@@ -45,7 +45,9 @@ export function HeroSource({ kind, source, state, levels, isLocked }: HeroSource
   const recorded = isRecording ? state.sources.find((item) => item.kind === kind) : undefined;
   const deviceName = isRecording
     ? (recorded?.deviceName ?? t.home.notInRecording)
-    : (source.selected?.name ?? (source.isLoading ? t.common.searching : t.home.noDeviceFound));
+    : source.isOff
+      ? t.common.off
+      : (source.selected?.name ?? (source.isLoading ? t.common.searching : t.home.noDeviceFound));
 
   return (
     <li className="flex min-h-0 max-h-24 flex-1 flex-col gap-1.5">
@@ -54,13 +56,16 @@ export function HeroSource({ kind, source, state, levels, isLocked }: HeroSource
           <DeviceIcon kind={kind} />
         </span>
         <span className="shrink-0 font-semibold text-foreground">{name}</span>
-        <span title={deviceName} className="truncate">
+        <span
+          title={!isRecording && source.isOff ? t.common.offInSettings : deviceName}
+          className="truncate"
+        >
           {deviceName}
         </span>
         {recorded?.isLost && (
           <span className="ml-auto shrink-0 text-warning">{t.common.disconnected}</span>
         )}
-        {!isRecording && (
+        {!isRecording && !source.isOff && (
           <DeviceMenu source={source} isLocked={isLocked}>
             <Button
               size="xs"

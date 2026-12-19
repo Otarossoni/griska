@@ -51,6 +51,7 @@ pub const CATALOG: Catalog = Catalog {
     recording_not_started: "No se pudo iniciar la grabación.",
     low_disk_to_start: "Necesitas al menos 1 GB libre en el disco para grabar.",
     no_device_opened: "No se pudo abrir ningún dispositivo de audio.",
+    devices_in_use: "Los dispositivos están en uso por una grabación o un dictado.",
 
     model_no_space: "No hay espacio suficiente en el disco \
                      para descargar el modelo de transcripción.",

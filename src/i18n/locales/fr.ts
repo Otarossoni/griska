@@ -42,6 +42,8 @@ export const fr: Messages = {
     disconnected: "Déconnecté",
     available: "Disponible",
     unavailable: "Indisponible",
+    off: "Désactivé",
+    offInSettings: "Désactivé dans les paramètres",
     comingSoon: "Bientôt disponible",
     waitForConversion: "Attendez la fin de la conversion",
     stopRecordingToListen: "Arrêtez l’enregistrement pour l’écouter.",
@@ -90,6 +92,7 @@ export const fr: Messages = {
     noDevice: "Aucun appareil",
     clickToChange: (name) => `${name} (cliquez pour changer)`,
     systemDefault: (name) => `Par défaut du système : ${name}`,
+    appDefault: (name) => `Par défaut : ${name}`,
     model: {
       title: "Transcription",
       tooltip: (percent, detail) => `Transcription : ${percent} %. ${detail}`,
@@ -360,6 +363,19 @@ export const fr: Messages = {
       tray: "Réduire dans la zone de notification",
       quit: "Quitter l’application",
       ask: "Toujours demander",
+    },
+    microphone: "Micro par défaut",
+    output: "Appareil de sortie par défaut",
+    outputHelp: "Le son de cet appareil est capturé comme audio système.",
+    captureSystem: "Capturer l’audio système",
+    captureSystemHelp: "Enregistre ce que disent les autres participants, en plus de votre micro.",
+    deviceTest: {
+      title: "Test des appareils",
+      help:
+        "Parlez et lancez un son sur l’ordinateur pour vérifier les niveaux. Rien n’est enregistré.",
+      locked: "Disponible à la fin de l’enregistrement ou de la dictée.",
+      start: "Lancer le test",
+      stop: "Arrêter le test",
     },
     format: "Format de fichier",
     formats: {

@@ -249,6 +249,7 @@ pub struct Catalog {
     pub recording_not_started: &'static str,
     pub low_disk_to_start: &'static str,
     pub no_device_opened: &'static str,
+    pub devices_in_use: &'static str,
 
     // Transcription.
     pub model_no_space: &'static str,

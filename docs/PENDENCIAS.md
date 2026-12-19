@@ -26,6 +26,10 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar a gravação em um computador com Windows**
   - O quê: gravar, ouvir, desconectar um dispositivo e fechar o app durante uma gravação.
   - Por quê: o suporte foi programado, mas só o Linux foi testado.
+- [x] Escolher os dispositivos e testá-los em Configurações
+- [ ] **Testar as configurações de áudio no Windows**
+  - O quê: escolher dispositivos, reabrir o app e conferir que a escolha continua. Iniciar o teste e conferir as duas barras.
+  - Por quê: a captura do som do computador tem código próprio do Windows.
 - [ ] Pausar e retomar
 - [ ] Cortar trechos do áudio
 - [ ] Escolher a pasta onde as gravações são salvas

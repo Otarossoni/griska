@@ -43,6 +43,8 @@ export const de: Messages = {
     disconnected: "Getrennt",
     available: "Verfügbar",
     unavailable: "Nicht verfügbar",
+    off: "Aus",
+    offInSettings: "In den Einstellungen deaktiviert",
     comingSoon: "Demnächst",
     waitForConversion: "Warten Sie, bis die Umwandlung abgeschlossen ist",
     stopRecordingToListen: "Beenden Sie die Aufnahme, um sie anzuhören.",
@@ -91,6 +93,7 @@ export const de: Messages = {
     noDevice: "Kein Gerät",
     clickToChange: (name) => `${name} (zum Ändern klicken)`,
     systemDefault: (name) => `Systemstandard: ${name}`,
+    appDefault: (name) => `Standard: ${name}`,
     model: {
       title: "Transkription",
       tooltip: (percent, detail) => `Transkription: ${percent} %. ${detail}`,
@@ -360,6 +363,19 @@ export const de: Messages = {
       tray: "In den Infobereich minimieren",
       quit: "App beenden",
       ask: "Immer fragen",
+    },
+    microphone: "Standardmikrofon",
+    output: "Standardausgabegerät",
+    outputHelp: "Der Ton dieses Geräts wird als Systemaudio aufgenommen.",
+    captureSystem: "Systemaudio aufnehmen",
+    captureSystemHelp: "Nimmt neben Ihrem Mikrofon auch auf, was die anderen Teilnehmer sagen.",
+    deviceTest: {
+      title: "Gerätetest",
+      help:
+        "Sagen Sie etwas und spielen Sie einen Ton auf dem Computer ab, um die Pegel zu prüfen. Nichts wird aufgenommen.",
+      locked: "Verfügbar, sobald die Aufnahme oder das Diktat beendet ist.",
+      start: "Test starten",
+      stop: "Test beenden",
     },
     format: "Dateiformat",
     formats: {

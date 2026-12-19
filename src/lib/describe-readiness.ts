@@ -7,7 +7,8 @@ const isUsable = (source: AudioSource) => source.isLoading || source.selected !=
 /** What can be recorded with the devices available now. Completed by `home.action`, "record". */
 export function describeReadiness({ microphone, system }: AudioSources): { headline: string } {
   const hasMicrophone = isUsable(microphone);
-  const hasSystem = isUsable(system);
+  // Left out on purpose, so nothing is missing without it.
+  const hasSystem = system.isOff ? hasMicrophone : isUsable(system);
 
   const { readiness } = getMessages().home;
   if (hasMicrophone && hasSystem) return { headline: readiness.all };
