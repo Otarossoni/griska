@@ -93,6 +93,12 @@ jobs:
         run: |
           sed -i "s/^depends=(/&'gtk-layer-shell' /" src-tauri/target/release/bundle/pacman/PKGBUILD
           grep "^depends=('gtk-layer-shell' " src-tauri/target/release/bundle/pacman/PKGBUILD
+      # The same as src-tauri/linux/com.otarossoni.griska.desktop, which the other packages install.
+      - name: Add the hidden .desktop file of the global shortcuts to the Arch package
+        if: inputs.installers && runner.os == 'Linux'
+        run: |
+          sed -i '/^  cp -a /a\  cd "$pkgdir/usr/share/applications"\n  { cat Griska.desktop; echo NoDisplay=true; } > com.otarossoni.griska.desktop' src-tauri/target/release/bundle/pacman/PKGBUILD
+          grep "com.otarossoni.griska.desktop" src-tauri/target/release/bundle/pacman/PKGBUILD
       - name: Keep the installers
         if: inputs.installers
         uses: actions/upload-artifact@v7

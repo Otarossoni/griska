@@ -202,7 +202,8 @@ fn update(
     let _ = quit.set_text(texts.tray_quit);
 }
 
-fn start_or_stop(app: &AppHandle) {
+/// Must run on the main thread. Also for the shortcuts, as `start_or_finish_dictation`.
+pub fn start_or_stop(app: &AppHandle) {
     if commands::is_recording(app) {
         if commands::confirm_stop(app) {
             // The question is in the window.
@@ -225,7 +226,7 @@ fn pause_or_resume(app: &AppHandle) {
     }
 }
 
-fn start_or_finish_dictation(app: &AppHandle) {
+pub fn start_or_finish_dictation(app: &AppHandle) {
     if commands::is_dictating(app) {
         commands::finish_dictation_from(app);
     } else {

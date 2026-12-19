@@ -49,8 +49,13 @@ export type Settings = {
   confirmStop: boolean;
   pillMode: PillMode;
   pillPosition: PillPosition;
-  /** Shows the result in the window when the pill ends a recording or a dictation. */
+  /** Shows the result in the window when the pill, the tray or a shortcut ends a recording. */
   opensRecording: boolean;
+  /** Whether keys start and stop a recording or a dictation from any program. */
+  shortcuts: boolean;
+  /** As in `Meta+Alt+R`. `null` for no keys. On Wayland, the desktop has the last word. */
+  recordShortcut: string | null;
+  dictateShortcut: string | null;
 };
 
 /** Settings are saved as soon as they change. */
@@ -91,6 +96,9 @@ export function useSettings(onError: (message: string) => void) {
         pillMode: "busy",
         pillPosition: "bottom-right",
         opensRecording: true,
+        shortcuts: false,
+        recordShortcut: "Meta+Alt+G",
+        dictateShortcut: "Meta+Alt+D",
       });
   }, []);
 

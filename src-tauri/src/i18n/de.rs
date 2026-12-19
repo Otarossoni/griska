@@ -97,6 +97,17 @@ pub const CATALOG: Catalog = Catalog {
     speaker_system: "Andere",
     no_speech: "Keine Sprache erkannt",
 
+    recording_while_dictating: "Beenden Sie das aktuelle Diktat, um aufzunehmen.",
+    shortcuts_not_available: "Globale Tastenkürzel sind auf diesem System nicht verfügbar.",
+    shortcut_in_use: "{shortcut} wird bereits von einem anderen Programm verwendet.",
+    shortcut_taken: "{shortcut} wird bereits von {program} verwendet: {action}.",
+    shortcut_repeated: "Diese Kombination ist bereits das andere Tastenkürzel von Griska.",
+    shortcut_not_allowed: "Verwenden Sie Strg, Alt oder Meta mit einem Buchstaben oder eine Funktionstaste.",
+    shortcut_refused: "Das System hat das Tastenkürzel nicht angenommen. Versuchen Sie eine andere Kombination.",
+    shortcut_not_changed: "Das Tastenkürzel konnte nicht geändert werden: {error}",
+    shortcut_record: "Aufnahme starten oder beenden",
+    shortcut_dictate: "Diktat starten oder beenden",
+
     tray_new_recording: "Neue Aufnahme",
     tray_stop_recording: "Aufnahme beenden",
     tray_pause_recording: "Aufnahme pausieren",

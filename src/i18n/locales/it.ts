@@ -391,7 +391,25 @@ export const it: Messages = {
     },
     opensRecording: "Apri la registrazione al termine",
     opensRecordingHelp:
-      "Quando la si ferma dalla pillola o dall’area di notifica, con la finestra nascosta.",
+      "Quando la si ferma dalla pillola, dall’area di notifica o con una scorciatoia, con la finestra nascosta.",
+    shortcuts: {
+      label: "Scorciatoie globali",
+      help: "Registrano e dettano da qualsiasi programma.",
+      promptHelp: "Il sistema chiede di confermare ogni modifica.",
+      systemHelp: "I tasti si scelgono nelle impostazioni del sistema.",
+      unsupported:
+        "Questo sistema non offre scorciatoie globali alle app. Nelle sue impostazioni, crea scorciatoie per i comandi qui sotto, che funzionano con Griska aperto.",
+      waiting: "Conferma nella finestra del sistema…",
+      record: "Avvia o ferma la registrazione",
+      dictate: "Avvia o termina la dettatura",
+      none: "Nessuna",
+      press: "Premi i tasti…",
+      pressHelp:
+        "Usa Ctrl, Alt o Meta con una lettera, oppure un tasto funzione. Esc annulla.",
+      repeated: "Questa combinazione è già l’altra scorciatoia di Griska.",
+      remove: "Rimuovi scorciatoia",
+      openSystem: "Apri nel sistema",
+    },
     pillUnsupported:
       "Questo ambiente desktop non permette di fissare la pillola sullo schermo, oppure manca la libreria gtk-layer-shell.",
     pillPosition: "Posizione della pillola",

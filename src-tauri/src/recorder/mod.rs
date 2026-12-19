@@ -183,6 +183,11 @@ impl Recorder {
         self.is_changing.load(Ordering::SeqCst) || self.state() != RecorderState::Idle
     }
 
+    /// Whether starting or stopping. Never waits.
+    pub fn is_changing(&self) -> bool {
+        self.is_changing.load(Ordering::SeqCst)
+    }
+
     /// Returns once audio is being recorded. The title comes from `title_pattern`, as in
     /// `library::title_for`. Errors are texts for the user.
     pub fn start(

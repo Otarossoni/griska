@@ -281,6 +281,18 @@ pub fn is_dictation_finishing(app: &AppHandle) -> bool {
     app.state::<AppState>().dictation.state() == DictationState::Finishing
 }
 
+/// Something is starting or stopping, and cannot take another request yet.
+pub fn is_changing(app: &AppHandle) -> bool {
+    let AppState {
+        recorder,
+        dictation,
+        ..
+    } = &*app.state::<AppState>();
+    recorder.is_changing()
+        || is_dictation_finishing(app)
+        || (dictation.is_active() && !is_dictating(app))
+}
+
 /// The interface starts it, because it knows the chosen devices. It only changes the screen if
 /// the window is out of sight.
 pub fn request_recording(app: &AppHandle) {

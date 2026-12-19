@@ -389,7 +389,24 @@ export const es: Messages = {
     },
     opensRecording: "Abrir la grabación al terminar",
     opensRecordingHelp:
-      "Al detenerla desde la píldora o la bandeja, con la ventana oculta.",
+      "Al detenerla desde la píldora, la bandeja o un atajo, con la ventana oculta.",
+    shortcuts: {
+      label: "Atajos globales",
+      help: "Graban y dictan desde cualquier programa.",
+      promptHelp: "El sistema te pide confirmar cada cambio.",
+      systemHelp: "Las teclas se eligen en la configuración del sistema.",
+      unsupported:
+        "Este sistema no ofrece atajos globales para aplicaciones. En su configuración, crea atajos para los comandos de abajo, que funcionan con Griska abierto.",
+      waiting: "Confirma en la ventana del sistema…",
+      record: "Iniciar o detener la grabación",
+      dictate: "Iniciar o finalizar el dictado",
+      none: "Ninguno",
+      press: "Pulsa las teclas…",
+      pressHelp: "Usa Ctrl, Alt o Meta con una letra, o una tecla de función. Esc cancela.",
+      repeated: "Esta combinación ya es el otro atajo de Griska.",
+      remove: "Quitar atajo",
+      openSystem: "Abrir en el sistema",
+    },
     pillUnsupported:
       "Este entorno gráfico no permite fijar la píldora en la pantalla, o falta la biblioteca gtk-layer-shell.",
     pillPosition: "Posición de la píldora",

@@ -44,10 +44,16 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["libgtk-layer-shell0"]
+        "depends": ["libgtk-layer-shell0"],
+        "files": {
+          "/usr/share/applications/com.otarossoni.griska.desktop": "linux/com.otarossoni.griska.desktop"
+        }
       },
       "rpm": {
-        "depends": ["libgtk-layer-shell.so.0()(64bit)"]
+        "depends": ["libgtk-layer-shell.so.0()(64bit)"],
+        "files": {
+          "/usr/share/applications/com.otarossoni.griska.desktop": "linux/com.otarossoni.griska.desktop"
+        }
       }
     },
     "windows": {

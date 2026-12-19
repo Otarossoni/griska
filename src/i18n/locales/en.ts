@@ -379,7 +379,24 @@ export const en: Messages = {
     },
     opensRecording: "Open the recording when it ends",
     opensRecordingHelp:
-      "When stopped from the pill or the tray, with the window out of sight.",
+      "When stopped from the pill, the tray or a shortcut, with the window out of sight.",
+    shortcuts: {
+      label: "Global shortcuts",
+      help: "Record and dictate from any program.",
+      promptHelp: "The system asks you to confirm each change.",
+      systemHelp: "The keys are chosen in the system settings.",
+      unsupported:
+        "This system has no global shortcuts for apps. In its settings, create shortcuts for the commands below, which work while Griska is open.",
+      waiting: "Confirm in the system window…",
+      record: "Start or stop recording",
+      dictate: "Start or finish dictation",
+      none: "None",
+      press: "Press the keys…",
+      pressHelp: "Use Ctrl, Alt or Meta with a letter, or a function key. Esc cancels.",
+      repeated: "This combination is already Griska's other shortcut.",
+      remove: "Remove shortcut",
+      openSystem: "Open in the system",
+    },
     pillUnsupported:
       "This desktop can't keep the pill on the screen, or the gtk-layer-shell library is missing.",
     pillPosition: "Pill position",

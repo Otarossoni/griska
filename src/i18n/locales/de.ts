@@ -392,7 +392,25 @@ export const de: Messages = {
     },
     opensRecording: "Aufnahme beim Beenden öffnen",
     opensRecordingHelp:
-      "Wenn sie über die Pille oder den Infobereich beendet wird und das Fenster nicht zu sehen ist.",
+      "Wenn sie über die Pille, den Infobereich oder ein Tastenkürzel beendet wird und das Fenster nicht zu sehen ist.",
+    shortcuts: {
+      label: "Globale Tastenkürzel",
+      help: "Aus jedem Programm aufnehmen und diktieren.",
+      promptHelp: "Das System bittet Sie, jede Änderung zu bestätigen.",
+      systemHelp: "Die Tasten werden in den Systemeinstellungen gewählt.",
+      unsupported:
+        "Dieses System bietet keine globalen Tastenkürzel für Apps. Legen Sie in den Systemeinstellungen Kürzel für die folgenden Befehle an. Sie funktionieren, solange Griska geöffnet ist.",
+      waiting: "Im Systemfenster bestätigen…",
+      record: "Aufnahme starten oder beenden",
+      dictate: "Diktat starten oder beenden",
+      none: "Keines",
+      press: "Tasten drücken…",
+      pressHelp:
+        "Verwenden Sie Strg, Alt oder Meta mit einem Buchstaben oder eine Funktionstaste. Esc bricht ab.",
+      repeated: "Diese Kombination ist bereits das andere Tastenkürzel von Griska.",
+      remove: "Tastenkürzel entfernen",
+      openSystem: "Im System öffnen",
+    },
     pillUnsupported:
       "Diese Desktopumgebung kann die Pille nicht auf dem Bildschirm halten, oder die Bibliothek gtk-layer-shell fehlt.",
     pillPosition: "Position der Pille",

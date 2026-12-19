@@ -14,6 +14,7 @@ mod recorder;
 mod recovery;
 mod resample;
 mod settings;
+mod shortcuts;
 mod startup;
 mod storage;
 mod stretch;
@@ -34,7 +35,7 @@ pub fn run() {
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
-            if !startup::is_hidden(args) {
+            if !shortcuts::run_args(app, &args) && !startup::is_hidden(args) {
                 tray::show_window(app);
             }
         }))
@@ -47,6 +48,7 @@ pub fn run() {
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
             startup::open_window(app.handle());
             pill::refresh(app.handle());
+            shortcuts::setup(app.handle())?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -99,6 +101,12 @@ pub fn run() {
             commands::save_settings,
             startup::get_startup,
             startup::set_startup,
+            shortcuts::get_shortcuts,
+            shortcuts::turn_shortcuts_on,
+            shortcuts::turn_shortcuts_off,
+            shortcuts::change_shortcut,
+            shortcuts::capture_shortcut,
+            shortcuts::configure_shortcuts,
             commands::get_language,
             commands::get_clock,
             commands::get_region,

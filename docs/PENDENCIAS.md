@@ -21,6 +21,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar a pílula no Windows**
   - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões, trocar a posição e, no modo "Sempre", gravar e ditar com a janela fechada. Conferir que os cliques ao redor chegam ao programa de trás, também no primeiro segundo depois que ela aparece.
   - Por quê: só foi testada no Linux, com o KDE.
+- [ ] **Testar os atalhos globais no Windows e no GNOME**
+  - O quê: ligar a opção, trocar as teclas, gravar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
+  - Por quê: só foram testados no KDE com Wayland, e em parte no X11. No GNOME, as teclas são pedidas de outra forma.
+- [ ] **Escolher um atalho que já é de outro programa**
+  - O quê: ao pressionar a combinação no campo, avisar quem a usa. Uma saída a testar é bloquear os atalhos do sistema só durante a escolha.
+  - Por quê: hoje, no KDE, o outro programa reage à tecla e o campo continua esperando.
 - [ ] **Arrastar a pílula para mudar a posição**
   - O quê: ao soltar, encaixar na mais próxima das oito posições.
   - Por quê: hoje, é preciso abrir as Configurações.
@@ -59,7 +65,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] **Abrir a pasta das gravações em Configurações**
   - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
   - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.
-- [ ] Atalhos globais de teclado para iniciar e parar
+- [x] Atalhos globais de teclado para iniciar e parar
 - [ ] **Ligar e desligar o microfone ou o som do computador durante a gravação**
   - O quê: um botão para cada fonte. Desligada, a faixa dela segue em silêncio.
   - Por quê: hoje, para não gravar uma conversa paralela, é preciso pausar tudo e perder o que os outros dizem.
@@ -128,9 +134,7 @@ Do protótipo, ainda não feitas.
 - [ ] **Corrigir nomes que o modelo não conhece**
   - O quê: uma lista de correções feita pela pessoa, como "Grisca" para "Griska".
   - Por quê: nomes próprios quase sempre saem errados.
-- [ ] **Atalho global para iniciar e finalizar**
-  - O quê: ditar a partir de qualquer programa, sem abrir o Griska antes.
-  - Por quê: o texto vai para outro programa, e trocar de janela atrapalha.
+- [x] Atalho global para iniciar e finalizar
 - [ ] Exportar o ditado em TXT ou Markdown
 - [ ] Testar o ditado em Windows
 

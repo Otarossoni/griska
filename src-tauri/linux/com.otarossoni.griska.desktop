@@ -1,0 +1,7 @@
+# Hidden. It gives the app a name with dots, which GNOME requires to register global shortcuts.
+[Desktop Entry]
+Type=Application
+Name=Griska
+Exec=griska
+Icon=griska
+NoDisplay=true

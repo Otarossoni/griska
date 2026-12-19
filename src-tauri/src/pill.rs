@@ -14,7 +14,7 @@ use crate::{
     tray,
 };
 
-const LABEL: &str = "pill";
+pub const LABEL: &str = "pill";
 
 /// Of the window, with room for the pill lying or standing. The rest is transparent.
 const WIDTH: f64 = 480.0;
@@ -479,7 +479,7 @@ pub fn open_dictation_from_pill(app: AppHandle) {
     commands::open_dictation(&app);
 }
 
-/// Must be called before the pill or the tray stops a recording. A window in sight stays as it is,
+/// Must be called before the pill, the tray or a shortcut stops a recording. A window in sight stays as it is,
 /// because the user may be reading something there.
 pub fn expect_recording(app: &AppHandle) {
     let opens_recording = commands::load_settings(app).opens_recording && is_main_out_of_sight(app);

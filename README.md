@@ -15,6 +15,9 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 - 🔴 **Grava** o microfone e o som do computador
 - 📝 **Transcreve** as gravações
 - 🎤 **Ditado**: você fala e o texto aparece na tela, pronto para copiar
+- ⌨️ **Atalhos globais**: grave e dite de qualquer programa, com as teclas que você escolher
+
+Onde o sistema não oferece atalhos globais para aplicativos, crie nele atalhos para `griska --record` e `griska --dictate`. Cada comando inicia ou termina, com o Griska aberto.
 
 ## 🛠️ Tecnologias
 
@@ -34,6 +37,8 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 - [Dependências do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema
 - No Linux, também os arquivos de desenvolvimento do ALSA: `libasound2-dev` no Debian e no Ubuntu, `alsa-lib-devel` no Fedora, `alsa-lib` no Arch
 - No Linux com Wayland, a `gtk-layer-shell`, para a pílula na tela: `libgtk-layer-shell0` no Debian e no Ubuntu, `gtk-layer-shell` no Fedora e no Arch. Sem ela, o app funciona, mas a pílula fica desligada. Os pacotes do Griska já a instalam
+
+- No Linux com Wayland, para testar os atalhos globais em desenvolvimento, copie `src-tauri/linux/com.otarossoni.griska.desktop` para `~/.local/share/applications`. Os pacotes do Griska já o instalam
 
 ### Clonar e executar
 

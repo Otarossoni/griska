@@ -93,6 +93,17 @@ pub const CATALOG: Catalog = Catalog {
     speaker_system: "Otros",
     no_speech: "No se detectó voz",
 
+    recording_while_dictating: "Finaliza el dictado actual para grabar.",
+    shortcuts_not_available: "Los atajos globales no están disponibles en este sistema.",
+    shortcut_in_use: "{shortcut} ya está en uso por otro programa.",
+    shortcut_taken: "{shortcut} ya está en uso por {program}: {action}.",
+    shortcut_repeated: "Esta combinación ya es el otro atajo de Griska.",
+    shortcut_not_allowed: "Usa Ctrl, Alt o Meta con una letra, o una tecla de función.",
+    shortcut_refused: "El sistema no aceptó el atajo. Prueba otra combinación.",
+    shortcut_not_changed: "No se pudo cambiar el atajo: {error}",
+    shortcut_record: "Iniciar o detener la grabación",
+    shortcut_dictate: "Iniciar o finalizar el dictado",
+
     tray_new_recording: "Nueva grabación",
     tray_stop_recording: "Detener grabación",
     tray_pause_recording: "Pausar grabación",

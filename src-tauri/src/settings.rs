@@ -124,8 +124,13 @@ pub struct Settings {
     pub confirm_stop: bool,
     pub pill_mode: PillMode,
     pub pill_position: PillPosition,
-    /// Shows a recording in the window when the pill or the tray ends it out of sight.
+    /// Shows a recording in the window when the pill, the tray or a shortcut ends it out of sight.
     pub opens_recording: bool,
+    /// Whether keys start and stop a recording or a dictation from any program.
+    pub shortcuts: bool,
+    /// As in `Meta+Alt+R`. `None` for no keys. On Wayland, the desktop has the last word.
+    pub record_shortcut: Option<String>,
+    pub dictate_shortcut: Option<String>,
 }
 
 impl Default for Settings {
@@ -146,8 +151,21 @@ impl Default for Settings {
             pill_mode: PillMode::default(),
             pill_position: PillPosition::default(),
             opens_recording: true,
+            shortcuts: false,
+            record_shortcut: Some(default_shortcut('G')),
+            dictate_shortcut: Some(default_shortcut('D')),
         }
     }
+}
+
+/// Free in KDE, where `Meta+Alt+R` records the screen. On Windows, the Windows key with Alt belongs to the Game Bar and to the system.
+fn default_shortcut(letter: char) -> String {
+    let modifiers = if cfg!(windows) {
+        "Ctrl+Alt+Shift"
+    } else {
+        "Meta+Alt"
+    };
+    format!("{modifiers}+{letter}")
 }
 
 /// A missing or invalid file means the default settings.
@@ -198,6 +216,9 @@ mod tests {
             pill_mode: PillMode::Always,
             pill_position: PillPosition::Right,
             opens_recording: false,
+            shortcuts: true,
+            record_shortcut: Some("Ctrl+Alt+F9".to_owned()),
+            dictate_shortcut: None,
         };
 
         save(&path, &settings).unwrap();
@@ -254,6 +275,8 @@ mod tests {
         assert_eq!(settings.pill_mode, PillMode::Busy);
         assert_eq!(settings.pill_position, PillPosition::BottomRight);
         assert!(settings.opens_recording);
+        assert!(!settings.shortcuts);
+        assert!(settings.record_shortcut.is_some() && settings.dictate_shortcut.is_some());
         assert_eq!(settings.on_close, CloseAction::Tray);
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, None);

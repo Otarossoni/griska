@@ -8,6 +8,7 @@ import { usePillSupport } from "@/lib/use-pill-support";
 import type { CloseAction, PillMode, PillPosition, Settings } from "@/lib/use-settings";
 import { useStartup } from "@/lib/use-startup";
 import { SettingRow, SettingsCard } from "./SettingsCard";
+import { ShortcutSettings } from "./ShortcutSettings";
 
 /** Stands for `null` in the language setting, since an option needs a text value. */
 const FOLLOW_SYSTEM = "system";
@@ -153,6 +154,7 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
           />
         </SettingRow>
       )}
+      <ShortcutSettings settings={settings} save={save} onError={onError} />
     </SettingsCard>
   );
 }

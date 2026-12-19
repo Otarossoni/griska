@@ -392,7 +392,25 @@ export const fr: Messages = {
     },
     opensRecording: "Ouvrir l’enregistrement à la fin",
     opensRecordingHelp:
-      "À l’arrêt depuis la pastille ou la zone de notification, si la fenêtre est masquée.",
+      "À l’arrêt depuis la pastille, la zone de notification ou un raccourci, si la fenêtre est masquée.",
+    shortcuts: {
+      label: "Raccourcis globaux",
+      help: "Enregistrer et dicter depuis n’importe quel programme.",
+      promptHelp: "Le système vous demande de confirmer chaque modification.",
+      systemHelp: "Les touches se choisissent dans les paramètres du système.",
+      unsupported:
+        "Ce système n’offre pas de raccourcis globaux aux applications. Dans ses paramètres, créez des raccourcis pour les commandes ci-dessous, qui fonctionnent quand Griska est ouvert.",
+      waiting: "Confirmez dans la fenêtre du système…",
+      record: "Démarrer ou arrêter l’enregistrement",
+      dictate: "Démarrer ou terminer la dictée",
+      none: "Aucun",
+      press: "Appuyez sur les touches…",
+      pressHelp:
+        "Utilisez Ctrl, Alt ou Meta avec une lettre, ou une touche de fonction. Échap annule.",
+      repeated: "Cette combinaison est déjà l’autre raccourci de Griska.",
+      remove: "Supprimer le raccourci",
+      openSystem: "Ouvrir dans le système",
+    },
     pillUnsupported:
       "Cet environnement de bureau ne permet pas de garder la pastille à l’écran, ou la bibliothèque gtk-layer-shell est absente.",
     pillPosition: "Position de la pastille",

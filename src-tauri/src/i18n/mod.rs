@@ -306,6 +306,21 @@ pub struct Catalog {
     pub no_speech: &'static str,
 
     // Tray menu.
+    pub recording_while_dictating: &'static str,
+    pub shortcuts_not_available: &'static str,
+    /// `{shortcut}`.
+    pub shortcut_in_use: &'static str,
+    /// `{shortcut}`, `{program}` and `{action}`.
+    pub shortcut_taken: &'static str,
+    pub shortcut_repeated: &'static str,
+    pub shortcut_not_allowed: &'static str,
+    pub shortcut_refused: &'static str,
+    /// `{error}`.
+    pub shortcut_not_changed: &'static str,
+    /// How the system lists the shortcut.
+    pub shortcut_record: &'static str,
+    pub shortcut_dictate: &'static str,
+
     pub tray_new_recording: &'static str,
     pub tray_stop_recording: &'static str,
     pub tray_pause_recording: &'static str,
@@ -426,6 +441,7 @@ mod tests {
                 catalog.recording_not_accessed,
                 catalog.settings_not_saved,
                 catalog.startup_not_changed,
+                catalog.shortcut_not_changed,
                 catalog.audio_not_read,
                 catalog.folder_not_opened,
                 catalog.link_not_opened,
@@ -439,6 +455,10 @@ mod tests {
                 assert!(template.contains("{error}"), "{template}");
             }
             assert!(catalog.too_many_pinned.contains("{max}"));
+            assert!(catalog.shortcut_in_use.contains("{shortcut}"));
+            for value in ["{shortcut}", "{program}", "{action}"] {
+                assert!(catalog.shortcut_taken.contains(value), "{value}");
+            }
             assert!(catalog.copy_missing.contains("{titles}"));
             for value in ["{count}", "{total}", "{folder}"] {
                 assert!(catalog.export_done.contains(value));

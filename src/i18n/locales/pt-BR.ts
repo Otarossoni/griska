@@ -390,7 +390,24 @@ export const ptBR = {
     },
     opensRecording: "Abrir a gravação ao terminar",
     opensRecordingHelp:
-      "Ao parar pela pílula ou pela bandeja, com a janela fora de vista.",
+      "Ao parar pela pílula, pela bandeja ou por um atalho, com a janela fora de vista.",
+    shortcuts: {
+      label: "Atalhos globais",
+      help: "Gravam e ditam de qualquer programa.",
+      promptHelp: "O sistema pede para você confirmar cada mudança.",
+      systemHelp: "As teclas são escolhidas nas configurações do sistema.",
+      unsupported:
+        "Este sistema não oferece atalhos globais para aplicativos. Nas configurações dele, crie atalhos para os comandos abaixo, que funcionam com o Griska aberto.",
+      waiting: "Confirme na janela do sistema…",
+      record: "Iniciar ou parar a gravação",
+      dictate: "Iniciar ou finalizar o ditado",
+      none: "Nenhum",
+      press: "Pressione as teclas…",
+      pressHelp: "Use Ctrl, Alt ou Meta com uma letra, ou uma tecla de função. Esc cancela.",
+      repeated: "Esta combinação já é o outro atalho do Griska.",
+      remove: "Remover atalho",
+      openSystem: "Abrir no sistema",
+    },
     pillUnsupported:
       "Este ambiente gráfico não permite fixar a pílula na tela, ou falta a biblioteca gtk-layer-shell.",
     pillPosition: "Posição da pílula",

@@ -92,6 +92,17 @@ pub const CATALOG: Catalog = Catalog {
     speaker_system: "Собеседники",
     no_speech: "Речь не обнаружена",
 
+    recording_while_dictating: "Завершите текущую диктовку, чтобы начать запись.",
+    shortcuts_not_available: "Глобальные сочетания клавиш недоступны в этой системе.",
+    shortcut_in_use: "{shortcut} уже используется другой программой.",
+    shortcut_taken: "{shortcut} уже используется в {program}: {action}.",
+    shortcut_repeated: "Это сочетание уже назначено другому действию Griska.",
+    shortcut_not_allowed: "Используйте Ctrl, Alt или Meta с буквой либо функциональную клавишу.",
+    shortcut_refused: "Система не приняла сочетание. Попробуйте другое.",
+    shortcut_not_changed: "Не удалось изменить сочетание клавиш: {error}",
+    shortcut_record: "Начать или остановить запись",
+    shortcut_dictate: "Начать или завершить диктовку",
+
     tray_new_recording: "Новая запись",
     tray_stop_recording: "Остановить запись",
     tray_pause_recording: "Приостановить запись",
