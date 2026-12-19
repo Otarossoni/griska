@@ -246,6 +246,7 @@ export const es: Messages = {
     transcript: {
       title: "Transcripción",
       empty: "No se detectó voz",
+      playFrom: (time) => `Reproducir desde ${time}`,
       speakers: { microphone: "Tú", system: "Otros" },
     },
     player: {

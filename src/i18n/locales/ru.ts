@@ -256,6 +256,7 @@ export const ru: Messages = {
     transcript: {
       title: "Расшифровка",
       empty: "Речь не обнаружена",
+      playFrom: (time) => `Воспроизвести с ${time}`,
       speakers: { microphone: "Вы", system: "Собеседники" },
     },
     player: {

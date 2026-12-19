@@ -249,6 +249,7 @@ export const de: Messages = {
     transcript: {
       title: "Transkript",
       empty: "Keine Sprache erkannt",
+      playFrom: (time) => `Abspielen ab ${time}`,
       speakers: { microphone: "Sie", system: "Andere" },
     },
     player: {

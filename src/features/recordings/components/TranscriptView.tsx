@@ -1,18 +1,40 @@
-import type { Ref } from "react";
+import type { MouseEvent, Ref } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/format-duration";
+import type { RecordingPlayer } from "@/lib/use-player";
 import type { TranscriptLine } from "@/lib/use-transcription";
 
 const speakerColors = { microphone: "text-primary", system: "text-system" };
 
+/** A jump lands on a sample, which may be slightly before the start of the line. */
+const TOLERANCE_SECONDS = 0.05;
+
 type TranscriptViewProps = {
   lines: TranscriptLine[];
+  player: Pick<RecordingPlayer, "isPlaying" | "positionSeconds" | "playFrom">;
+  /** Whether the audio cannot be played. */
+  isLocked: boolean;
   ref: Ref<HTMLElement>;
 };
 
-export function TranscriptView({ lines, ref }: TranscriptViewProps) {
+/** What was said. Clicking on a line plays the recording from there. */
+export function TranscriptView({ lines, player, isLocked, ref }: TranscriptViewProps) {
   const texts = useI18n().t.recording.transcript;
+  const { isPlaying, positionSeconds, playFrom } = player;
+  // They are in order.
+  const current =
+    isPlaying || positionSeconds > 0
+      ? lines.filter(({ start }) => start <= positionSeconds + TOLERANCE_SECONDS).length - 1
+      : -1;
+
+  function handleClick(event: MouseEvent, start: number) {
+    const isButton = event.target instanceof Element && event.target.closest("button") !== null;
+    // The end of a selection is a click too, and the user only wants to copy the text.
+    const isSelecting = window.getSelection()?.isCollapsed === false;
+    if (isButton || !isSelecting) playFrom(start);
+  }
+
   return (
     <section
       ref={ref}
@@ -29,10 +51,26 @@ export function TranscriptView({ lines, ref }: TranscriptViewProps) {
         </p>
       )}
       {lines.map(({ kind, start, text }, index) => (
-        <div key={index} className="flex gap-4 border-t border-line-subtle py-3">
-          <span className="w-12 shrink-0 text-sm leading-[1.6] text-subtle tabular-nums">
+        <div
+          key={index}
+          aria-current={index === current ? "true" : undefined}
+          onClick={isLocked ? undefined : (event) => handleClick(event, start)}
+          className={cn(
+            "-mx-4.5 flex gap-4 border-t border-line-subtle px-4.5 py-3 transition-colors duration-120",
+            index === current && "bg-surface-active",
+            !isLocked && "cursor-pointer",
+            !isLocked && index !== current && "hover:bg-surface-hover",
+          )}
+        >
+          {/* For the keyboard and screen readers. Its click reaches the line. */}
+          <button
+            type="button"
+            aria-label={texts.playFrom(formatDuration(start))}
+            disabled={isLocked}
+            className="w-12 shrink-0 self-start text-left text-sm leading-[1.6] text-subtle tabular-nums"
+          >
             {formatDuration(start)}
-          </span>
+          </button>
           <span
             className={cn(
               "w-24 shrink-0 text-sm leading-[1.6] font-semibold",

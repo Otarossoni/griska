@@ -172,7 +172,14 @@ export function RecordingDetail({
           isLocked={isPlayerLocked}
         />
       )}
-      {transcription.lines && <TranscriptView ref={transcriptRef} lines={transcription.lines} />}
+      {transcription.lines && (
+        <TranscriptView
+          ref={transcriptRef}
+          lines={transcription.lines}
+          player={player}
+          isLocked={isPlayerLocked || state === "failed"}
+        />
+      )}
       <FolderWarningDialog
         isOpen={isFolderWarning}
         onOpenChange={setIsFolderWarning}

@@ -248,6 +248,7 @@ export const it: Messages = {
     transcript: {
       title: "Trascrizione",
       empty: "Nessun parlato rilevato",
+      playFrom: (time) => `Riproduci da ${time}`,
       speakers: { microphone: "Tu", system: "Altri" },
     },
     player: {

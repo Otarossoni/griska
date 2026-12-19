@@ -249,6 +249,7 @@ export const fr: Messages = {
     transcript: {
       title: "Transcription",
       empty: "Aucune parole détectée",
+      playFrom: (time) => `Lire à partir de ${time}`,
       speakers: { microphone: "Vous", system: "Les autres" },
     },
     player: {

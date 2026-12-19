@@ -31,14 +31,17 @@ export function usePlayer(id: string, onError: (message: string) => void) {
   const isLoaded = state?.id === id;
 
   /** Loads on first use, and again if a recording or a deletion closed the player. */
-  async function run(command: string, args?: Record<string, unknown>) {
+  async function perform(action: () => Promise<unknown>) {
     try {
       if (!isLoaded) await invoke("player_load", { id });
-      await invoke(command, args);
+      await action();
     } catch (error) {
       onError(String(error));
     }
   }
+
+  const run = (command: string, args?: Record<string, unknown>) =>
+    perform(() => invoke(command, args));
 
   const isPlaying = isLoaded && state.isPlaying;
   const muted = isLoaded ? state.muted : [];
@@ -56,6 +59,11 @@ export function usePlayer(id: string, onError: (message: string) => void) {
     speed: isLoaded ? state.speed : 1,
     toggle: () => void run(isPlaying ? "player_pause" : "player_play"),
     seek: (seconds: number) => run("player_seek", { seconds }),
+    playFrom: (seconds: number) =>
+      void perform(async () => {
+        await invoke("player_seek", { seconds });
+        await invoke("player_play");
+      }),
     setVolume: (volume: number) => void run("player_set_volume", { volume }),
     setTrackVolume: (kind: keyof AudioSources, volume: number) =>
       void run("player_set_track_volume", { kind, volume }),

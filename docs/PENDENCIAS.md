@@ -61,7 +61,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar a transcrição em Windows, em um notebook básico e com uma reunião longa**
   - O quê: baixar o modelo, transcrever nos modos manual e automático, e medir o tempo e a memória.
   - Por quê: só foi testada em um computador potente com Linux, com até 10 minutos de áudio repetido. O uso de memória chega a cerca de 2 GB.
-- [ ] Clicar numa fala da transcrição leva o áudio àquele ponto
+- [x] Clicar numa fala da transcrição leva o áudio àquele ponto
 - [ ] Exportar também para Markdown e SRT
 - [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.

@@ -245,6 +245,7 @@ export const en: Messages = {
     transcript: {
       title: "Transcript",
       empty: "No speech found",
+      playFrom: (time) => `Play from ${time}`,
       speakers: { microphone: "You", system: "Others" },
     },
     player: {

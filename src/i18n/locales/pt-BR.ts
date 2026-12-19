@@ -253,6 +253,7 @@ export const ptBR = {
     transcript: {
       title: "Transcrição",
       empty: "Nenhuma fala encontrada",
+      playFrom: (time: string) => `Tocar a partir de ${time}`,
       speakers: { microphone: "Você", system: "Participantes" },
     },
     player: {
