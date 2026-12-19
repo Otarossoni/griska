@@ -104,6 +104,7 @@ pub fn run() {
             commands::hide_window,
             pill::is_pill_supported,
             pill::set_pill_area,
+            pill::dismiss_pill,
             pill::show_window,
             pill::minimize_window,
             commands::quit_app,

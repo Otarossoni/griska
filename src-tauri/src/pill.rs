@@ -312,6 +312,14 @@ pub fn set_pill_area(app: AppHandle, area: Area) {
     });
 }
 
+/// Called by the pill when it has nothing to say after the end. Something that has just started
+/// keeps it.
+#[tauri::command]
+pub fn dismiss_pill(app: AppHandle) {
+    with_state(&app, |state| state.lingers_until = None);
+    refresh(&app);
+}
+
 #[tauri::command]
 pub fn show_window(app: AppHandle) {
     let current = app.clone();

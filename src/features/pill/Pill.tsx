@@ -39,6 +39,9 @@ type Side = "left" | "right" | undefined;
 
 const SideContext = createContext<Side>(undefined);
 
+/** How long it waits for something to say after the end. */
+const EMPTY_MS = 500;
+
 /** Said for a moment after the end. */
 type Outcome = { kind: "saved"; seconds: number } | { kind: "copied" };
 
@@ -258,12 +261,19 @@ export function Pill() {
     return null;
   }
 
+  // Nothing in the wrong place while the settings load.
+  const content = settings && renderContent();
+  // As after a discarded recording. The window is still there, and would take the clicks.
+  const isEmpty = settings !== undefined && !content;
+  useEffect(() => {
+    if (!isEmpty) return;
+    const timer = window.setTimeout(() => void invoke("dismiss_pill"), EMPTY_MS);
+    return () => window.clearTimeout(timer);
+  }, [isEmpty]);
+
   return (
     <SideContext value={side}>
-      {/* Nothing in the wrong place while the settings load. */}
-      <main className={cn("flex h-full py-5", alignments[position])}>
-        {settings && renderContent()}
-      </main>
+      <main className={cn("flex h-full py-5", alignments[position])}>{content}</main>
     </SideContext>
   );
 }
