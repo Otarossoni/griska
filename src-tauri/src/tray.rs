@@ -10,6 +10,7 @@ use std::{
 #[cfg(target_os = "linux")]
 use tauri::Emitter;
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WebviewWindow, Wry,
@@ -32,7 +33,7 @@ struct Items(Mutex<Option<MenuItems>>);
 struct MenuItems {
     /// Starts a recording or, during one, stops it.
     record: MenuItem<Wry>,
-    /// Pauses a recording or, while paused, resumes it.
+    /// Pauses a recording or a dictation or, while paused, resumes it.
     pause: MenuItem<Wry>,
     /// Starts a dictation or, during one, finishes it.
     dictate: MenuItem<Wry>,
@@ -61,6 +62,20 @@ fn items(app: &AppHandle, change: impl FnOnce(&mut Option<MenuItems>)) {
     change(&mut state.0.lock().unwrap_or_else(PoisonError::into_inner));
 }
 
+/// Tells what is in progress, with the colors of the pill. The dot also grows, because the one of the
+/// idle icon is already red. Generated from tray-icon.svg and tray-icon-busy.svg.
+fn icon(app: &AppHandle) -> Image<'static> {
+    if commands::is_recording_paused(app) || commands::is_dictation_paused(app) {
+        tauri::include_image!("icons/tray-paused.png")
+    } else if commands::is_recording(app) {
+        tauri::include_image!("icons/tray-recording.png")
+    } else if commands::is_dictating(app) {
+        tauri::include_image!("icons/tray-dictating.png")
+    } else {
+        tauri::include_image!("icons/tray.png")
+    }
+}
+
 /// Fails on a desktop that has no place for the icon.
 fn create(app: &AppHandle) -> tauri::Result<()> {
     let texts = tr();
@@ -83,8 +98,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, OPEN_ID, texts.tray_open, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT_ID, texts.tray_quit, true, None::<&str>)?;
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
-        // Generated from tray-icon.svg.
-        .icon(tauri::include_image!("icons/tray.png"))
+        .icon(icon(app))
         .title("Griska")
         .menu(&Menu::with_items(
             app,
@@ -93,7 +107,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             RECORD_ID => start_or_stop(app),
-            PAUSE_ID => commands::toggle_pause_in_background(app),
+            PAUSE_ID => pause_or_resume(app),
             DICTATE_ID => start_or_finish_dictation(app),
             OPEN_ID => show_window(app),
             QUIT_ID => quit_app(app),
@@ -151,6 +165,9 @@ fn update(
         quit,
     }: &MenuItems,
 ) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_icon(Some(icon(app)));
+    }
     let texts = tr();
     let is_recording = commands::is_recording(app);
     let is_dictating = commands::is_dictating(app);
@@ -161,19 +178,26 @@ fn update(
     });
     // Recording would end the dictation.
     let _ = record.set_enabled(!is_dictating);
-    let _ = pause.set_text(if commands::is_recording_paused(app) {
-        texts.tray_resume_recording
-    } else {
-        texts.tray_pause_recording
-    });
-    let _ = pause.set_enabled(is_recording);
+    let is_finishing = commands::is_dictation_finishing(app);
+    let _ = pause.set_text(
+        match (
+            is_dictating,
+            commands::is_recording_paused(app) || commands::is_dictation_paused(app),
+        ) {
+            (true, true) => texts.tray_resume_dictation,
+            (true, false) => texts.tray_pause_dictation,
+            (false, true) => texts.tray_resume_recording,
+            (false, false) => texts.tray_pause_recording,
+        },
+    );
+    let _ = pause.set_enabled(is_recording || (is_dictating && !is_finishing));
     let _ = dictate.set_text(if is_dictating {
         texts.tray_finish_dictation
     } else {
         texts.tray_new_dictation
     });
     // The microphone is in use by the recording.
-    let _ = dictate.set_enabled(!is_recording);
+    let _ = dictate.set_enabled(!is_recording && !is_finishing);
     let _ = open.set_text(texts.tray_open);
     let _ = quit.set_text(texts.tray_quit);
 }
@@ -184,11 +208,20 @@ fn start_or_stop(app: &AppHandle) {
             // The question is in the window.
             show_window(app);
         } else {
+            pill::expect_recording(app);
             commands::stop_recording_in_background(app);
         }
     } else {
-        show_window(app);
+        // Without the window, as from the pill. The icon tells that it started.
         commands::request_recording(app);
+    }
+}
+
+fn pause_or_resume(app: &AppHandle) {
+    if commands::is_dictating(app) {
+        commands::toggle_dictation_pause_in_background(app);
+    } else {
+        commands::toggle_pause_in_background(app);
     }
 }
 
@@ -196,7 +229,6 @@ fn start_or_finish_dictation(app: &AppHandle) {
     if commands::is_dictating(app) {
         commands::finish_dictation_from(app);
     } else {
-        show_window(app);
         commands::request_dictation(app);
     }
 }
@@ -221,6 +253,12 @@ pub fn show_window(app: &AppHandle) {
         let _ = window.set_focus();
         pill::set_main_minimized(app, false);
     }
+}
+
+/// From any thread.
+pub fn show_window_later(app: &AppHandle) {
+    let current = app.clone();
+    let _ = app.run_on_main_thread(move || show_window(&current));
 }
 
 /// The app goes on from the icon.

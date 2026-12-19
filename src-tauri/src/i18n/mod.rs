@@ -311,6 +311,8 @@ pub struct Catalog {
     pub tray_pause_recording: &'static str,
     pub tray_resume_recording: &'static str,
     pub tray_new_dictation: &'static str,
+    pub tray_pause_dictation: &'static str,
+    pub tray_resume_dictation: &'static str,
     pub tray_finish_dictation: &'static str,
     pub tray_open: &'static str,
     pub tray_quit: &'static str,

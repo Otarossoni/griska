@@ -7,25 +7,24 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Continuar na bandeja do sistema ao fechar a janela
 - [x] Iniciar e parar a gravação pelo menu da bandeja
 - [x] Pausar e retomar a gravação pelo menu da bandeja
-- [x] Iniciar e finalizar o ditado pelo menu da bandeja
+- [x] Iniciar, pausar e finalizar o ditado pelo menu da bandeja
 - [x] Inicializar junto ao sistema, escondido na bandeja
 - [ ] **Testar a inicialização junto ao sistema no Windows**
   - O quê: ligar a opção, reiniciar e conferir que o app abre só na bandeja. Desligar pelo Gerenciador de Tarefas e conferir que a opção aparece desligada.
   - Por quê: só foi testada no Linux, com o KDE.
 - [x] Mostrar a gravação ou o ditado em uma pílula no canto da tela, com a janela fora de vista
+- [x] Gravar e ditar pela pílula, que pode ficar sempre na tela, e abrir a gravação ao terminar pela pílula ou pela bandeja
 - [x] Declarar a `gtk-layer-shell`, usada pela pílula, nos pacotes do Linux
 - [ ] **Corrigir o AppImage em placas NVIDIA**
   - O quê: abrir o AppImage em um computador com NVIDIA e corrigir a janela, que pode aparecer vazia ou incompleta.
   - Por quê: o AppImage roda em X11. Nesse modo, com uma RTX 5070 em uma tela virtual, o WebKit não desenhou a janela (`Failed to create GBM buffer`). Com `WEBKIT_DISABLE_DMABUF_RENDERER=1`, desenhou só partes dela. Com o driver Mesa, funcionou.
 - [ ] **Testar a pílula no Windows**
-  - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões e trocar a posição. Conferir que os cliques ao redor chegam ao programa de trás.
+  - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões, trocar a posição e, no modo "Sempre", gravar e ditar com a janela fechada. Conferir que os cliques ao redor chegam ao programa de trás, também no primeiro segundo depois que ela aparece.
   - Por quê: só foi testada no Linux, com o KDE.
 - [ ] **Arrastar a pílula para mudar a posição**
   - O quê: ao soltar, encaixar na mais próxima das oito posições.
   - Por quê: hoje, é preciso abrir as Configurações.
-- [ ] **Mostrar no ícone da bandeja que há uma gravação**
-  - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
-  - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.
+- [x] Mostrar no ícone da bandeja se o app está gravando, pausado ou ditando
 - [ ] **Notificar ao iniciar e finalizar uma gravação**
   - O quê: enviar uma notificação do sistema operacional a cada mudança, com uma opção em Configurações para desligar.
   - Por quê: confirma o que aconteceu quando a gravação é controlada pela bandeja, com a janela escondida.

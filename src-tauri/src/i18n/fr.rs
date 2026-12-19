@@ -99,6 +99,8 @@ pub const CATALOG: Catalog = Catalog {
     tray_pause_recording: "Mettre l’enregistrement en pause",
     tray_resume_recording: "Reprendre l’enregistrement",
     tray_new_dictation: "Nouvelle dictée",
+    tray_pause_dictation: "Mettre la dictée en pause",
+    tray_resume_dictation: "Reprendre la dictée",
     tray_finish_dictation: "Terminer la dictée",
     tray_open: "Ouvrir Griska",
     tray_quit: "Quitter",

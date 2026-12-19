@@ -132,6 +132,9 @@ export const en: Messages = {
   },
 
   pill: {
+    record: "Record",
+    dictate: "Dictate",
+    starting: "Starting…",
     open: "Open Griska",
     noMicrophone: "No mic",
     saved: "Recording saved",
@@ -368,8 +371,15 @@ export const en: Messages = {
       ask: "Always ask",
     },
     pill: "On-screen pill",
-    pillHelp:
-      "Shows the recording or dictation in progress while the window is minimized or in the tray.",
+    pillHelp: "Controls recordings and dictations without opening the window.",
+    pillModes: {
+      always: "Always",
+      busy: "Only while recording or dictating",
+      off: "Off",
+    },
+    opensRecording: "Open the recording when it ends",
+    opensRecordingHelp:
+      "When stopped from the pill or the tray, with the window out of sight.",
     pillUnsupported:
       "This desktop can't keep the pill on the screen, or the gtk-layer-shell library is missing.",
     pillPosition: "Pill position",

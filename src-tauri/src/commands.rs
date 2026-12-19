@@ -37,7 +37,7 @@ use crate::{
         capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
     },
     recovery,
-    settings::{self, CloseAction, PillPosition, Settings, TranscriptionMode},
+    settings::{self, CloseAction, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
     transcription::{
         engine::{wait_unloaded, Engine, Parakeet},
@@ -230,10 +230,19 @@ pub fn wants_tray(app: &AppHandle) -> bool {
     settings::load(&app.state::<AppState>().settings_path).tray
 }
 
-/// Where the pill is wanted. `None` when it is off.
-pub fn pill_position(app: &AppHandle) -> Option<PillPosition> {
-    let settings = settings::load(&app.state::<AppState>().settings_path);
-    settings.pill.then_some(settings.pill_position)
+pub fn load_settings(app: &AppHandle) -> Settings {
+    settings::load(&app.state::<AppState>().settings_path)
+}
+
+/// Shows a recording that has just ended. The library of the interface must know it already.
+pub fn open_recording(app: &AppHandle, id: &str) {
+    emit(app, "open-recording-requested", id);
+    tray::show_window_later(app);
+}
+
+pub fn open_dictation(app: &AppHandle) {
+    emit(app, "open-dictation-requested", ());
+    tray::show_window_later(app);
 }
 
 /// Whether closing must wait for the user. Asks them if so.
@@ -260,14 +269,35 @@ pub fn is_dictating(app: &AppHandle) -> bool {
     app.state::<AppState>().dictation.state() != DictationState::Idle
 }
 
-/// The interface starts it, because it knows the chosen devices.
+pub fn is_dictation_paused(app: &AppHandle) -> bool {
+    matches!(
+        app.state::<AppState>().dictation.state(),
+        DictationState::Paused { .. }
+    )
+}
+
+/// The last words are still being transcribed.
+pub fn is_dictation_finishing(app: &AppHandle) -> bool {
+    app.state::<AppState>().dictation.state() == DictationState::Finishing
+}
+
+/// The interface starts it, because it knows the chosen devices. It only changes the screen if
+/// the window is out of sight.
 pub fn request_recording(app: &AppHandle) {
-    emit(app, "new-recording-requested", ());
+    emit(
+        app,
+        "new-recording-requested",
+        pill::is_main_out_of_sight(app),
+    );
 }
 
 /// The interface starts it, because it knows the chosen microphone and owns the text.
 pub fn request_dictation(app: &AppHandle) {
-    emit(app, "new-dictation-requested", ());
+    emit(
+        app,
+        "new-dictation-requested",
+        pill::is_main_out_of_sight(app),
+    );
 }
 
 /// The text is copied by the interface when the last words arrive.
@@ -282,6 +312,11 @@ pub fn confirm_stop(app: &AppHandle) -> bool {
         emit(app, "stop-requested", ());
     }
     must_ask
+}
+
+/// Must not be called on the main thread: it returns once the recording is saved.
+pub fn stop_recording_now(app: &AppHandle) {
+    app.state::<AppState>().recorder.stop();
 }
 
 /// Does not wait for the files, which may take a while.
@@ -301,6 +336,21 @@ pub fn toggle_pause_in_background(app: &AppHandle) {
             recorder.resume();
         } else {
             recorder.pause();
+        }
+    });
+}
+
+/// The same for the dictation in progress.
+pub fn toggle_dictation_pause_in_background(app: &AppHandle) {
+    let is_paused = is_dictation_paused(app);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let dictation = &app.state::<AppState>().dictation;
+        if !is_paused {
+            dictation.pause();
+        } else if let Err(message) = dictation.resume() {
+            emit(&app, "notice", &message);
+            pill::show_failure(app.clone(), message);
         }
     });
 }
@@ -450,6 +500,9 @@ impl TranscriptionObserver for TranscriptionEvents {
 impl RecorderObserver for Events {
     fn state_changed(&self, state: &RecorderState) {
         emit(&self.app, "recorder-state", state);
+        if matches!(state, RecorderState::Recording { .. }) {
+            pill::forget_recording(&self.app);
+        }
         tray::refresh(&self.app);
         pill::refresh(&self.app);
     }
@@ -463,14 +516,18 @@ impl RecorderObserver for Events {
     }
 
     fn finished(&self, id: &str) {
+        let opens_recording = pill::takes_recording(&self.app);
         let metadata = self.library.load(id).ok();
         let is_in = |state| metadata.as_ref().is_some_and(|it| it.state == state);
         let is_converting = is_in(RecordingState::Converting);
         // Not when it was discarded.
-        if let Some(metadata) = &metadata {
-            if is_converting || is_in(RecordingState::Ready) {
-                emit(&self.app, "recording-saved", metadata.duration_seconds);
-            }
+        let is_saved = is_converting || is_in(RecordingState::Ready);
+        if let Some(metadata) = metadata.as_ref().filter(|_| is_saved) {
+            emit(
+                &self.app,
+                "recording-saved",
+                (id, metadata.duration_seconds),
+            );
         }
         if is_converting {
             let conversions = self
@@ -480,6 +537,9 @@ impl RecorderObserver for Events {
             let _ = conversions.send(id.to_owned());
         }
         notify_library(&self.app);
+        if is_saved && opens_recording {
+            open_recording(&self.app, id);
+        }
         self.automatic.request(id);
     }
 }

@@ -1,12 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   Check,
+  Circle,
   LoaderCircle,
+  Mic,
   MicOff,
   Pause,
   Play,
   Square,
   SquareArrowOutUpRight,
+  TriangleAlert,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -39,13 +42,38 @@ type Side = "left" | "right" | undefined;
 
 const SideContext = createContext<Side>(undefined);
 
+/** Whether the pointer is over the pill, which shows its buttons. */
+const PointerContext = createContext<{ isInside: boolean; follow: (isInside: boolean) => void }>({
+  isInside: false,
+  follow: () => {},
+});
+
+/**
+ * On Linux, the system tells when the pointer comes and goes. The page misses it leaving, and may
+ * even see it come back when the content changes.
+ */
+const isPointerFromSystem = navigator.userAgent.includes("Linux");
+
 /** How long it waits for something to say after the end. */
 const EMPTY_MS = 500;
 
 /** Said for a moment after the end. */
-type Outcome = { kind: "saved"; seconds: number } | { kind: "copied" };
+type Outcome =
+  | { kind: "saved"; id: string; seconds: number }
+  | { kind: "copied" }
+  | { kind: "failed"; message: string; isUrgent: boolean };
 
-/** What is in progress, in a corner of the screen while the main window is out of sight. */
+const OUTCOME_MS = 3000;
+/** There is more to read. */
+const FAILURE_MS = 8000;
+/** It takes the place of the buttons of what is in progress. */
+const URGENT_FAILURE_MS = 4000;
+/** If nothing says that it started or failed. */
+const LONGEST_START_MS = 15_000;
+/** The second click of a double one, when starting, lands on a button that has just appeared. */
+const DOUBLE_CLICK_MS = 700;
+
+/** What is in progress, in a corner of the screen, or the buttons to start something. */
 export function Pill() {
   const { t } = useI18n();
   const [settings, setSettings] = useState<Settings>();
@@ -56,6 +84,10 @@ export function Pill() {
   const [outcome, setOutcome] = useState<Outcome>();
   const [isAsking, setIsAsking] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const startedAt = useRef(0);
+  const [isPointerInside, setIsPointerInside] = useState(false);
+  useTauriEvent<boolean>("pill-pointer", setIsPointerInside);
 
   useTauriEvent<Settings>("settings-changed", (next) => {
     setSettings(next);
@@ -64,18 +96,54 @@ export function Pill() {
   });
   useTauriEvent<RecorderState>("recorder-state", (next) => {
     setRecorder(next);
-    if (next.status === "idle") setIsAsking(false);
-    else setOutcome(undefined);
+    if (next.status === "idle") {
+      setIsAsking(false);
+      return;
+    }
+    setOutcome(undefined);
+    setIsStarting(false);
   });
   useTauriEvent<DictationState>("dictation-state", (next) => {
     setDictation(next);
-    if (next.status !== "idle") setOutcome(undefined);
+    if (next.status === "idle") return;
+    setOutcome(undefined);
+    setIsStarting(false);
   });
-  useTauriEvent<number>("recording-saved", (seconds) => setOutcome({ kind: "saved", seconds }));
+  useTauriEvent<[id: string, seconds: number]>("recording-saved", ([id, seconds]) =>
+    setOutcome({ kind: "saved", id, seconds }),
+  );
   // The main window copies the text.
   useTauriEvent("dictation-completed", () => setOutcome({ kind: "copied" }));
+  function fail(message: string, isUrgent: boolean) {
+    setIsStarting(false);
+    setOutcome({ kind: "failed", message, isUrgent });
+  }
+  useTauriEvent<string>("notice", (message) => fail(message, false));
+  /** The answer to something that the user has just asked for. */
+  const failNow = (message: string) => fail(message, true);
+  useTauriEvent<string>("pill-failed", failNow);
+  const isBusy = recorder.status !== "idle" || dictation.status !== "idle";
+  useEffect(() => {
+    // It stays under the pointer, which may be on the way to a button.
+    if (!outcome || (isPointerInside && !isBusy)) return;
+    const failureMs = isBusy ? URGENT_FAILURE_MS : FAILURE_MS;
+    const timer = window.setTimeout(
+      () => {
+        setOutcome(undefined);
+        void invoke("dismiss_pill");
+      },
+      outcome.kind === "failed" ? failureMs : OUTCOME_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [outcome, isPointerInside, isBusy]);
+  useEffect(() => {
+    if (!isStarting) return;
+    const timer = window.setTimeout(() => setIsStarting(false), LONGEST_START_MS);
+    return () => window.clearTimeout(timer);
+  }, [isStarting]);
   useEffect(() => {
     void invoke<Settings>("get_settings").then(setSettings);
+    void invoke<boolean>("is_pointer_on_pill").then(setIsPointerInside);
     void invoke<RecorderState>("get_recorder_state").then(setRecorder);
     void invoke<DictationState>("get_dictation_state").then(setDictation);
   }, []);
@@ -84,19 +152,75 @@ export function Pill() {
     setIsAsking(false);
     setIsStopping(true);
     try {
-      await invoke("stop_recording");
+      await invoke("stop_recording_from_pill");
     } finally {
       setIsStopping(false);
     }
   }
 
-  const openApp = (
-    <PillButton
-      icon={SquareArrowOutUpRight}
-      label={t.pill.open}
-      onClick={() => void invoke("show_window")}
-    />
-  );
+  function start(command: "record_from_pill" | "dictate_from_pill") {
+    startedAt.current = Date.now();
+    setOutcome(undefined);
+    setIsStarting(true);
+    void invoke(command);
+  }
+
+  /** For the buttons that take the place of those that start. */
+  function unlessDoubleClick(action: () => void) {
+    return () => {
+      if (Date.now() - startedAt.current > DOUBLE_CLICK_MS) action();
+    };
+  }
+
+  /** For what may fail. The main window does not know of it. */
+  function ask(command: string) {
+    invoke(command).catch((error: unknown) => failNow(String(error)));
+  }
+
+  function renderOpen(action: () => void) {
+    return <PillButton icon={SquareArrowOutUpRight} label={t.pill.open} onClick={action} />;
+  }
+  const openApp = renderOpen(() => void invoke("show_window"));
+  const openDictation = renderOpen(() => void invoke("open_dictation_from_pill"));
+
+  /** Also next to what has just ended, to start again at once. */
+  function renderStart(open: ReactNode): ReactNode {
+    if (settings?.pillMode !== "always") return open;
+    return (
+      <>
+        <PillButton
+          icon={Circle}
+          isFilled
+          label={t.pill.record}
+          onClick={() => start("record_from_pill")}
+          className="text-record"
+        />
+        <PillButton
+          icon={Mic}
+          label={t.pill.dictate}
+          onClick={() => start("dictate_from_pill")}
+        />
+        {open}
+      </>
+    );
+  }
+
+  function renderFailure(message: string): ReactNode {
+    return (
+      <PillShell dotClassName="fill-warning" controls={isBusy ? openApp : renderStart(openApp)}>
+        <span
+          role="alert"
+          title={message}
+          className="flex min-w-0 items-center gap-1.5 text-warning"
+        >
+          <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
+          <span className={cn("max-w-80 truncate font-medium", side && "sr-only")}>
+            {message}
+          </span>
+        </span>
+      </PillShell>
+    );
+  }
 
   function renderContent(): ReactNode {
     if (isStopping) {
@@ -107,6 +231,8 @@ export function Pill() {
         </PillShell>
       );
     }
+
+    if (outcome?.kind === "failed" && outcome.isUrgent) return renderFailure(outcome.message);
 
     if (recorder.status === "recording") {
       if (isAsking && side) {
@@ -158,13 +284,17 @@ export function Pill() {
                 icon={isPaused ? Play : Pause}
                 isFilled
                 label={isPaused ? t.recordingBar.resume : t.recordingBar.pause}
-                onClick={() => void invoke(isPaused ? "resume_recording" : "pause_recording")}
+                onClick={unlessDoubleClick(
+                  () => ask(isPaused ? "resume_recording" : "pause_recording"),
+                )}
               />
               <PillButton
                 icon={Square}
                 isFilled
                 label={t.recordingBar.stop}
-                onClick={() => (settings?.confirmStop ? setIsAsking(true) : void stopRecording())}
+                onClick={unlessDoubleClick(() =>
+                  settings?.confirmStop ? setIsAsking(true) : void stopRecording(),
+                )}
                 className="bg-record text-white hover:bg-record hover:brightness-110"
               />
               {openApp}
@@ -202,15 +332,17 @@ export function Pill() {
                 icon={isPaused ? Play : Pause}
                 isFilled
                 label={isPaused ? t.dictation.resume : t.dictation.pause}
-                onClick={() => void invoke(isPaused ? "resume_dictation" : "pause_dictation")}
+                onClick={unlessDoubleClick(
+                  () => ask(isPaused ? "resume_dictation" : "pause_dictation"),
+                )}
               />
               <PillButton
                 icon={Check}
                 label={t.dictation.finish}
-                onClick={() => void invoke("finish_dictation")}
+                onClick={unlessDoubleClick(() => void invoke("finish_dictation_from_pill"))}
                 className="bg-primary text-primary-foreground hover:bg-primary-hover"
               />
-              {openApp}
+              {openDictation}
             </>
           }
         >
@@ -238,9 +370,27 @@ export function Pill() {
       );
     }
 
-    if (outcome) {
+    if (isStarting) {
       return (
         <PillShell dotClassName="fill-primary">
+          <LoaderCircle size={14} aria-hidden="true" className="animate-spin text-primary" />
+          <PillMessage>{t.pill.starting}</PillMessage>
+        </PillShell>
+      );
+    }
+
+    if (outcome?.kind === "failed") return renderFailure(outcome.message);
+
+    if (outcome) {
+      return (
+        <PillShell
+          dotClassName="fill-primary"
+          controls={renderStart(
+            outcome.kind === "saved"
+              ? renderOpen(() => void invoke("open_recording_from_pill", { id: outcome.id }))
+              : openDictation,
+          )}
+        >
           {outcome.kind === "saved" && (
             <RecordingClock
               recording={{ recordedMs: outcome.seconds * 1000, sinceMs: null }}
@@ -258,7 +408,14 @@ export function Pill() {
         </PillShell>
       );
     }
-    return null;
+    if (settings?.pillMode !== "always") return null;
+    return (
+      <PillShell
+        dotClassName="fill-record"
+        className={side ? undefined : "px-2.25"}
+        controls={renderStart(openApp)}
+      />
+    );
   }
 
   // Nothing in the wrong place while the settings load.
@@ -267,13 +424,17 @@ export function Pill() {
   const isEmpty = settings !== undefined && !content;
   useEffect(() => {
     if (!isEmpty) return;
+    // Nothing tells that the pointer left something that is gone.
+    setIsPointerInside(false);
     const timer = window.setTimeout(() => void invoke("dismiss_pill"), EMPTY_MS);
     return () => window.clearTimeout(timer);
   }, [isEmpty]);
 
   return (
     <SideContext value={side}>
-      <main className={cn("flex h-full py-5", alignments[position])}>{content}</main>
+      <PointerContext value={{ isInside: isPointerInside, follow: setIsPointerInside }}>
+        <main className={cn("flex h-full py-5", alignments[position])}>{content}</main>
+      </PointerContext>
     </SideContext>
   );
 }
@@ -324,16 +485,17 @@ type PillShellProps = {
   /** Revealed under the pointer. */
   controls?: ReactNode;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 function PillShell({ dotClassName, controls, className, children }: PillShellProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const { isInside: isOpen, follow } = useContext(PointerContext);
   const side = useContext(SideContext);
   const isStanding = side !== undefined;
-  // On Linux, where the events of the page are not enough.
-  useTauriEvent<boolean>("pill-pointer", setIsOpen);
+  const followPointer = (isInside: boolean) => {
+    if (!isPointerFromSystem) follow(isInside);
+  };
 
   useEffect(() => {
     const element = ref.current;
@@ -355,8 +517,8 @@ function PillShell({ dotClassName, controls, className, children }: PillShellPro
   return (
     <div
       ref={ref}
-      onPointerEnter={() => setIsOpen(true)}
-      onPointerLeave={() => setIsOpen(false)}
+      onPointerEnter={() => followPointer(true)}
+      onPointerLeave={() => followPointer(false)}
       className={cn(
         "flex shrink-0 items-center gap-2.25 rounded-[18px] border border-foreground/10 bg-background/94 text-sm whitespace-nowrap text-foreground shadow-pill",
         isStanding ? "w-10 flex-col py-3" : "h-9 w-max pr-3 pl-2.5",

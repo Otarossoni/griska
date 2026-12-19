@@ -11,6 +11,9 @@ export type TranscriptionMode = "manual" | "automatic";
 /** What closing the window does while the tray icon is shown. Without the icon, it quits. */
 export type CloseAction = "tray" | "quit" | "ask";
 
+/** When the pill is on the screen. `busy` is during a recording or a dictation, with the window away. */
+export type PillMode = "always" | "busy" | "off";
+
 /** Where the pill is on the screen. */
 export type PillPosition =
   | "top-left"
@@ -44,9 +47,10 @@ export type Settings = {
   titlePattern: string;
   /** Whether the user must confirm before a recording stops. */
   confirmStop: boolean;
-  /** Shows what is in progress in a corner of the screen while the window is out of sight. */
-  pill: boolean;
+  pillMode: PillMode;
   pillPosition: PillPosition;
+  /** Shows the result in the window when the pill ends a recording or a dictation. */
+  opensRecording: boolean;
 };
 
 /** Settings are saved as soon as they change. */
@@ -84,8 +88,9 @@ export function useSettings(onError: (message: string) => void) {
         captureSystem: true,
         titlePattern: "",
         confirmStop: false,
-        pill: true,
+        pillMode: "busy",
         pillPosition: "bottom-right",
+        opensRecording: true,
       });
   }, []);
 

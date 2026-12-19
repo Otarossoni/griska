@@ -51,6 +51,18 @@ pub enum Theme {
     System,
 }
 
+/// When the pill is on the screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PillMode {
+    /// Also with nothing in progress, to start from it.
+    Always,
+    /// While something is in progress and the window is out of sight.
+    #[default]
+    Busy,
+    Off,
+}
+
 /// Where the pill is on the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -110,9 +122,10 @@ pub struct Settings {
     pub title_pattern: String,
     /// Whether the user must confirm before a recording stops.
     pub confirm_stop: bool,
-    /// Shows what is in progress in a corner of the screen while the window is out of sight.
-    pub pill: bool,
+    pub pill_mode: PillMode,
     pub pill_position: PillPosition,
+    /// Shows a recording in the window when the pill or the tray ends it out of sight.
+    pub opens_recording: bool,
 }
 
 impl Default for Settings {
@@ -130,8 +143,9 @@ impl Default for Settings {
             capture_system: true,
             title_pattern: String::new(),
             confirm_stop: false,
-            pill: true,
+            pill_mode: PillMode::default(),
             pill_position: PillPosition::default(),
+            opens_recording: true,
         }
     }
 }
@@ -181,8 +195,9 @@ mod tests {
             capture_system: false,
             title_pattern: "Daily {date}".to_owned(),
             confirm_stop: true,
-            pill: false,
+            pill_mode: PillMode::Always,
             pill_position: PillPosition::Right,
+            opens_recording: false,
         };
 
         save(&path, &settings).unwrap();
@@ -236,8 +251,9 @@ mod tests {
         let settings = load(&path);
 
         assert!(settings.tray);
-        assert!(settings.pill);
+        assert_eq!(settings.pill_mode, PillMode::Busy);
         assert_eq!(settings.pill_position, PillPosition::BottomRight);
+        assert!(settings.opens_recording);
         assert_eq!(settings.on_close, CloseAction::Tray);
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, None);

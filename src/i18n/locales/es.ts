@@ -132,6 +132,9 @@ export const es: Messages = {
   },
 
   pill: {
+    record: "Grabar",
+    dictate: "Dictar",
+    starting: "Iniciando…",
     open: "Abrir Griska",
     noMicrophone: "Sin micro",
     saved: "Grabación guardada",
@@ -378,8 +381,15 @@ export const es: Messages = {
       ask: "Preguntar siempre",
     },
     pill: "Píldora en pantalla",
-    pillHelp:
-      "Muestra la grabación o el dictado en curso mientras la ventana está minimizada o en la bandeja.",
+    pillHelp: "Controla grabaciones y dictados sin abrir la ventana.",
+    pillModes: {
+      always: "Siempre",
+      busy: "Solo al grabar o dictar",
+      off: "Desactivada",
+    },
+    opensRecording: "Abrir la grabación al terminar",
+    opensRecordingHelp:
+      "Al detenerla desde la píldora o la bandeja, con la ventana oculta.",
     pillUnsupported:
       "Este entorno gráfico no permite fijar la píldora en la pantalla, o falta la biblioteca gtk-layer-shell.",
     pillPosition: "Posición de la píldora",

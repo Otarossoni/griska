@@ -5,7 +5,7 @@ import { isLanguage, languageNames, languages } from "@/i18n/languages";
 import type { ClockChoice } from "@/lib/clock";
 import type { Theme } from "@/lib/theme";
 import { usePillSupport } from "@/lib/use-pill-support";
-import type { CloseAction, PillPosition, Settings } from "@/lib/use-settings";
+import type { CloseAction, PillMode, PillPosition, Settings } from "@/lib/use-settings";
 import { useStartup } from "@/lib/use-startup";
 import { SettingRow, SettingsCard } from "./SettingsCard";
 
@@ -46,6 +46,10 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
     { value: "ask", label: texts.closeActions.ask, disabled: !hasTray },
   ];
 
+  const pillModes = (["always", "busy", "off"] as const).map(
+    (value): SelectOption<PillMode> => ({ value, label: texts.pillModes[value] }),
+  );
+  const hasPill = isPillSupported && settings !== undefined && settings.pillMode !== "off";
   const pillPositions = (
     [
       "right",
@@ -122,20 +126,30 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
         label={texts.pill}
         help={isPillSupported === false ? texts.pillUnsupported : texts.pillHelp}
       >
-        <Switch
+        <Select
           label={texts.pill}
-          isOn={isPillSupported === true && (settings?.pill ?? false)}
-          onChange={(pill) => save({ pill })}
+          value={isPillSupported === false ? "off" : settings?.pillMode}
+          options={pillModes}
+          onChange={(pillMode) => save({ pillMode })}
           disabled={!isPillSupported || settings === undefined}
         />
       </SettingRow>
-      {isPillSupported && settings?.pill && (
+      {hasPill && (
         <SettingRow label={texts.pillPosition}>
           <Select
             label={texts.pillPosition}
             value={settings.pillPosition}
             options={pillPositions}
             onChange={(pillPosition) => save({ pillPosition })}
+          />
+        </SettingRow>
+      )}
+      {settings && (
+        <SettingRow label={texts.opensRecording} help={texts.opensRecordingHelp}>
+          <Switch
+            label={texts.opensRecording}
+            isOn={settings.opensRecording}
+            onChange={(opensRecording) => save({ opensRecording })}
           />
         </SettingRow>
       )}

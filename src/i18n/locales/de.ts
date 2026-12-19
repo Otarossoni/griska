@@ -133,6 +133,9 @@ export const de: Messages = {
   },
 
   pill: {
+    record: "Aufnehmen",
+    dictate: "Diktieren",
+    starting: "Wird gestartet…",
     open: "Griska öffnen",
     noMicrophone: "Kein Mikro",
     saved: "Aufnahme gespeichert",
@@ -381,8 +384,15 @@ export const de: Messages = {
       ask: "Immer fragen",
     },
     pill: "Pille auf dem Bildschirm",
-    pillHelp:
-      "Zeigt die laufende Aufnahme oder das Diktat, während das Fenster minimiert oder im Infobereich ist.",
+    pillHelp: "Steuert Aufnahmen und Diktate, ohne das Fenster zu öffnen.",
+    pillModes: {
+      always: "Immer",
+      busy: "Nur bei Aufnahme oder Diktat",
+      off: "Aus",
+    },
+    opensRecording: "Aufnahme beim Beenden öffnen",
+    opensRecordingHelp:
+      "Wenn sie über die Pille oder den Infobereich beendet wird und das Fenster nicht zu sehen ist.",
     pillUnsupported:
       "Diese Desktopumgebung kann die Pille nicht auf dem Bildschirm halten, oder die Bibliothek gtk-layer-shell fehlt.",
     pillPosition: "Position der Pille",

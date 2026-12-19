@@ -46,6 +46,7 @@ pub fn run() {
             commands::setup(app.handle())?;
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
             startup::open_window(app.handle());
+            pill::refresh(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -104,8 +105,16 @@ pub fn run() {
             commands::hide_window,
             pill::is_pill_supported,
             pill::set_pill_area,
+            pill::is_pointer_on_pill,
             pill::dismiss_pill,
             pill::show_window,
+            pill::record_from_pill,
+            pill::dictate_from_pill,
+            pill::stop_recording_from_pill,
+            pill::finish_dictation_from_pill,
+            pill::open_recording_from_pill,
+            pill::open_dictation_from_pill,
+            pill::show_failure,
             pill::minimize_window,
             commands::quit_app,
             commands::player_load,

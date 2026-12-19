@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 120 120">
+  <path fill="none" stroke="#EEF3F3" stroke-width="24" d="M86.87 33.13A38 38 0 1 0 98 60"/>
+  <path fill="#EEF3F3" d="M80 48H108.54A50 50 0 0 1 108.54 72H80Z"/>
+  <!-- F05261 while recording, E5B567 while paused and 50E3A4 while dictating. It goes a little over
+       the letter, to leave no gap -->
+  <circle cx="60" cy="60" r="28" fill="#F05261"/>
+</svg>

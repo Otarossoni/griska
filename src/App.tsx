@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Dictation } from "@/features/dictation/Dictation";
@@ -18,7 +19,7 @@ import { useTauriEvent } from "@/lib/use-tauri-event";
 
 export function App() {
   // Everything renders again in another language or clock, including the texts made outside components.
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   useClock();
   const [screen, setScreen] = useState<Screen>("home");
   const [notice, setNotice] = useState<string>();
@@ -27,8 +28,13 @@ export function App() {
   useTauriEvent("notice", setNotice);
   // A notice on the screen stays in the language it came in. It goes away instead.
   useEffect(() => setNotice(undefined), [language]);
-  const ownRecorder = useRecorder(audioSources, settings?.confirmStop ?? false, setNotice);
-  /** A recording is followed on the home, wherever it was started. */
+  /** Also out of this window, which may be hidden. */
+  function report(message: string) {
+    setNotice(message);
+    if (isTauri()) void invoke("show_failure", { message });
+  }
+  const ownRecorder = useRecorder(audioSources, settings?.confirmStop ?? false, report);
+  /** A recording is followed on the home, from whatever screen it was started. */
   const recorder = {
     ...ownRecorder,
     start: () => {
@@ -36,13 +42,19 @@ export function App() {
       ownRecorder.start();
     },
   };
-  useTauriEvent("new-recording-requested", recorder.start);
-  const dictation = useDictation(audioSources.microphone, setNotice);
-  /** A dictation started from the tray is followed on its screen. */
-  useTauriEvent("new-dictation-requested", () => {
-    navigate("dictation");
-    dictation.start();
+  // From the tray or the pill. With the window in sight, the user may be reading something in it.
+  useTauriEvent<boolean>("new-recording-requested", (isOutOfSight) => {
+    if (isOutOfSight) navigate("home");
+    ownRecorder.start();
   });
+  const dictation = useDictation(audioSources.microphone, report);
+  useTauriEvent<boolean>("new-dictation-requested", (isOutOfSight) => {
+    if (isOutOfSight) navigate("dictation");
+    if (audioSources.microphone.selected) dictation.start();
+    else report(t.dictation.noMicrophone);
+  });
+  useTauriEvent("open-dictation-requested", () => navigate("dictation"));
+  useTauriEvent<string>("open-recording-requested", (id) => setOpenId(id));
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";
   const [openId, setOpenId] = useState<string>();

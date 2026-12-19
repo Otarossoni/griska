@@ -138,6 +138,9 @@ export const ptBR = {
   },
 
   pill: {
+    record: "Gravar",
+    dictate: "Ditar",
+    starting: "Iniciando…",
     open: "Abrir o Griska",
     noMicrophone: "Sem mic",
     saved: "Gravação salva",
@@ -379,8 +382,15 @@ export const ptBR = {
       ask: "Perguntar sempre",
     },
     pill: "Pílula na tela",
-    pillHelp:
-      "Mostra a gravação ou o ditado em andamento enquanto a janela está minimizada ou na bandeja.",
+    pillHelp: "Controla gravações e ditados sem abrir a janela.",
+    pillModes: {
+      always: "Sempre",
+      busy: "Só durante gravação ou ditado",
+      off: "Desligada",
+    },
+    opensRecording: "Abrir a gravação ao terminar",
+    opensRecordingHelp:
+      "Ao parar pela pílula ou pela bandeja, com a janela fora de vista.",
     pillUnsupported:
       "Este ambiente gráfico não permite fixar a pílula na tela, ou falta a biblioteca gtk-layer-shell.",
     pillPosition: "Posição da pílula",

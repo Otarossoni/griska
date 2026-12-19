@@ -132,6 +132,9 @@ export const fr: Messages = {
   },
 
   pill: {
+    record: "Enregistrer",
+    dictate: "Dicter",
+    starting: "Démarrage…",
     open: "Ouvrir Griska",
     noMicrophone: "Sans micro",
     saved: "Enregistrement sauvegardé",
@@ -381,8 +384,15 @@ export const fr: Messages = {
       ask: "Toujours demander",
     },
     pill: "Pastille à l’écran",
-    pillHelp:
-      "Affiche l’enregistrement ou la dictée en cours quand la fenêtre est réduite ou dans la zone de notification.",
+    pillHelp: "Contrôle les enregistrements et les dictées sans ouvrir la fenêtre.",
+    pillModes: {
+      always: "Toujours",
+      busy: "Pendant l’enregistrement ou la dictée",
+      off: "Désactivée",
+    },
+    opensRecording: "Ouvrir l’enregistrement à la fin",
+    opensRecordingHelp:
+      "À l’arrêt depuis la pastille ou la zone de notification, si la fenêtre est masquée.",
     pillUnsupported:
       "Cet environnement de bureau ne permet pas de garder la pastille à l’écran, ou la bibliothèque gtk-layer-shell est absente.",
     pillPosition: "Position de la pastille",

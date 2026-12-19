@@ -132,6 +132,9 @@ export const it: Messages = {
   },
 
   pill: {
+    record: "Registra",
+    dictate: "Detta",
+    starting: "Avvio…",
     open: "Apri Griska",
     noMicrophone: "Senza mic",
     saved: "Registrazione salvata",
@@ -380,8 +383,15 @@ export const it: Messages = {
       ask: "Chiedi sempre",
     },
     pill: "Pillola sullo schermo",
-    pillHelp:
-      "Mostra la registrazione o la dettatura in corso quando la finestra è ridotta a icona o nell’area di notifica.",
+    pillHelp: "Controlla registrazioni e dettature senza aprire la finestra.",
+    pillModes: {
+      always: "Sempre",
+      busy: "Solo durante registrazione o dettatura",
+      off: "Disattivata",
+    },
+    opensRecording: "Apri la registrazione al termine",
+    opensRecordingHelp:
+      "Quando la si ferma dalla pillola o dall’area di notifica, con la finestra nascosta.",
     pillUnsupported:
       "Questo ambiente desktop non permette di fissare la pillola sullo schermo, oppure manca la libreria gtk-layer-shell.",
     pillPosition: "Posizione della pillola",

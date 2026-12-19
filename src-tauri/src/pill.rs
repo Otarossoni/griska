@@ -1,5 +1,5 @@
 //! Small window in a corner of the screen, which shows the recording or the dictation in progress
-//! while the main window is out of sight.
+//! while the main window is out of sight. The user can also keep it there always, to start from it.
 
 use std::{
     sync::{Mutex, PoisonError},
@@ -8,7 +8,11 @@ use std::{
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::{commands, settings::PillPosition, tray};
+use crate::{
+    commands,
+    settings::{PillMode, PillPosition},
+    tray,
+};
 
 const LABEL: &str = "pill";
 
@@ -20,8 +24,8 @@ const HEIGHT: f64 = 320.0;
 #[cfg(not(target_os = "linux"))]
 const MARGIN: f64 = 20.0;
 
-/// How long it stays after the end, to say that the recording was saved.
-const LINGER: Duration = Duration::from_secs(3);
+/// The longest that it stays after the end. The page dismisses it earlier, once it was read.
+const LINGER: Duration = Duration::from_secs(30);
 
 /// How the desktop lets the window stay in a corner, above the others.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,6 +56,9 @@ struct State {
     was_busy: bool,
     lingers_until: Option<Instant>,
     is_creating: bool,
+    is_pointer_inside: bool,
+    /// The window must show the recording that is ending.
+    opens_recording: bool,
 }
 
 /// Where the pill is in its window, in logical pixels.
@@ -135,14 +142,20 @@ fn update(app: &AppHandle) {
         });
     }
 
+    let settings = commands::load_settings(app);
+    let is_permanent = settings.pill_mode == PillMode::Always;
     #[cfg(target_os = "linux")]
     watch_main(app, is_busy);
 
     let is_lingering = with_state(app, |state| {
         state.lingers_until.is_some_and(|end| Instant::now() < end)
     });
-    let position = commands::pill_position(app)
-        .filter(|_| (is_busy || is_lingering) && is_supported(app) && is_main_out_of_sight(app));
+    let is_wanted = match settings.pill_mode {
+        PillMode::Always => true,
+        PillMode::Busy => (is_busy || is_lingering) && is_main_out_of_sight(app),
+        PillMode::Off => false,
+    };
+    let position = (is_wanted && is_supported(app)).then_some(settings.pill_position);
     // It exists a little before it is ready. Shown then, it would be a common window, in the middle
     // of the screen.
     let is_creating = with_state(app, |state| state.is_creating);
@@ -150,7 +163,7 @@ fn update(app: &AppHandle) {
     match (position, window) {
         (Some(position), Some(window)) => show(app, &window, position),
         // Nothing to show by the time it was ready.
-        (Some(_), None) if is_busy => create(app),
+        (Some(_), None) if is_busy || is_permanent => create(app),
         (None, Some(window)) => {
             let _ = window.hide();
             // It may come back with the pointer elsewhere.
@@ -160,7 +173,7 @@ fn update(app: &AppHandle) {
     }
 }
 
-fn is_main_out_of_sight(app: &AppHandle) -> bool {
+pub fn is_main_out_of_sight(app: &AppHandle) -> bool {
     app.get_webview_window("main").is_some_and(|window| {
         !window.is_visible().unwrap_or(true)
             || window.is_minimized().unwrap_or(false)
@@ -173,12 +186,12 @@ fn is_main_out_of_sight(app: &AppHandle) -> bool {
 /// Notices when the system minimizes the main window, which Wayland does not say: the window stops
 /// being asked for pictures.
 #[cfg(target_os = "linux")]
-fn watch_main(app: &AppHandle, is_busy: bool) {
+fn watch_main(app: &AppHandle, is_needed: bool) {
     const INTERVAL: Duration = Duration::from_millis(200);
     /// The answer takes one picture of the screen, so this is far from a slow one.
     const LONGEST_ANSWER: Duration = Duration::from_millis(600);
 
-    let is_wanted = is_busy && app.state::<Pill>().placement == Placement::Layer;
+    let is_wanted = is_needed && app.state::<Pill>().placement == Placement::Layer;
     let must_start = with_state(app, |state| {
         let must_start = is_wanted && !state.is_watching;
         state.is_watching = is_wanted;
@@ -264,6 +277,8 @@ fn create(app: &AppHandle) {
                 if current.state::<Pill>().placement == Placement::Layer {
                     layer_shell::init(&window);
                 }
+                let position = commands::load_settings(&current).pill_position;
+                accept_pointer(&window, first_area(position));
                 follow_pointer(&current, &window);
             }
             #[cfg(not(target_os = "linux"))]
@@ -276,7 +291,14 @@ fn create(app: &AppHandle) {
 
 /// Opens or closes the controls.
 fn set_pointer_inside(app: &AppHandle, is_inside: bool) {
+    with_state(app, |state| state.is_pointer_inside = is_inside);
     let _ = app.emit_to(LABEL, "pill-pointer", is_inside);
+}
+
+/// For the page to ask once it loads: the pointer may have entered before.
+#[tauri::command]
+pub fn is_pointer_on_pill(app: AppHandle) -> bool {
+    with_state(&app, |state| state.is_pointer_inside)
 }
 
 /// The page does not notice a pointer that leaves the pill, because it is still inside the
@@ -353,20 +375,14 @@ pub fn set_pill_area(app: AppHandle, area: Area) {
         };
         #[cfg(target_os = "linux")]
         if let Ok(window) = window.gtk_window() {
-            use gtk::{cairo, prelude::*};
-
-            let region = cairo::Region::create_rectangle(&cairo::RectangleInt::new(
-                area.x.floor() as i32,
-                area.y.floor() as i32,
-                area.width.ceil() as i32,
-                area.height.ceil() as i32,
-            ));
-            window.input_shape_combine_region(Some(&region));
+            accept_pointer(&window, area);
         }
         // The window cannot have a hole for the clicks, so it follows the size of the pill.
         #[cfg(not(target_os = "linux"))]
         {
-            if let Some(position) = commands::pill_position(&current) {
+            let settings = commands::load_settings(&current);
+            if settings.pill_mode != PillMode::Off {
+                let position = settings.pill_position;
                 let touches_side = matches!(position, PillPosition::Left | PillPosition::Right);
                 let margins = if touches_side { 1.0 } else { 2.0 };
                 let _ = window.set_size(tauri::LogicalSize::new(
@@ -379,6 +395,43 @@ pub fn set_pill_area(app: AppHandle, area: Area) {
     });
 }
 
+/// Everything outside the area goes to what is behind the window.
+#[cfg(target_os = "linux")]
+fn accept_pointer(window: &gtk::ApplicationWindow, area: Area) {
+    use gtk::{cairo, prelude::*};
+
+    let region = cairo::Region::create_rectangle(&cairo::RectangleInt::new(
+        area.x.floor() as i32,
+        area.y.floor() as i32,
+        area.width.ceil() as i32,
+        area.height.ceil() as i32,
+    ));
+    window.input_shape_combine_region(Some(&region));
+}
+
+/// Where the smallest pill will be. Until the page loads and tells its size, the window would take
+/// the clicks of everything around it.
+#[cfg(target_os = "linux")]
+fn first_area(position: PillPosition) -> Area {
+    const SIZE: f64 = 36.0;
+    /// The same as around the pill in `Pill.tsx`.
+    const MARGIN: f64 = 20.0;
+
+    let place = |is_start: bool, is_end: bool, length: f64, margin: f64| match (is_start, is_end) {
+        (true, _) => margin,
+        (_, true) => length - margin - SIZE,
+        _ => (length - SIZE) / 2.0,
+    };
+    let touches_side = matches!(position, PillPosition::Left | PillPosition::Right);
+    let margin = if touches_side { 0.0 } else { MARGIN };
+    Area {
+        x: place(position.is_left(), position.is_right(), WIDTH, margin),
+        y: place(position.is_top(), position.is_bottom(), HEIGHT, MARGIN),
+        width: SIZE,
+        height: SIZE,
+    }
+}
+
 /// Called by the pill when it has nothing to say after the end. Something that has just started
 /// keeps it.
 #[tauri::command]
@@ -389,8 +442,77 @@ pub fn dismiss_pill(app: AppHandle) {
 
 #[tauri::command]
 pub fn show_window(app: AppHandle) {
+    tray::show_window_later(&app);
+}
+
+/// The main window starts it without appearing, because it knows the chosen devices.
+#[tauri::command]
+pub fn record_from_pill(app: AppHandle) {
+    commands::request_recording(&app);
+}
+
+#[tauri::command]
+pub fn dictate_from_pill(app: AppHandle) {
+    commands::request_dictation(&app);
+}
+
+/// Returns once the recording is saved.
+#[tauri::command(async)]
+pub fn stop_recording_from_pill(app: AppHandle) {
+    expect_recording(&app);
+    commands::stop_recording_now(&app);
+}
+
+#[tauri::command(async)]
+pub fn finish_dictation_from_pill(app: AppHandle) {
+    commands::finish_dictation_from(&app);
+}
+
+/// Shows what the pill has just said that was saved.
+#[tauri::command]
+pub fn open_recording_from_pill(app: AppHandle, id: &str) {
+    commands::open_recording(&app, id);
+}
+
+#[tauri::command]
+pub fn open_dictation_from_pill(app: AppHandle) {
+    commands::open_dictation(&app);
+}
+
+/// Must be called before the pill or the tray stops a recording. A window in sight stays as it is,
+/// because the user may be reading something there.
+pub fn expect_recording(app: &AppHandle) {
+    let opens_recording = commands::load_settings(app).opens_recording && is_main_out_of_sight(app);
+    with_state(app, |state| state.opens_recording = opens_recording);
+}
+
+/// Whether the window must show the recording that has just ended. Only says it once.
+pub fn takes_recording(app: &AppHandle) -> bool {
+    with_state(app, |state| std::mem::take(&mut state.opens_recording))
+}
+
+/// Must be called when another recording starts. The last one may have been discarded.
+pub fn forget_recording(app: &AppHandle) {
+    with_state(app, |state| state.opens_recording = false);
+}
+
+/// Says in the pill why something failed or, without the pill, brings the window, which says it
+/// too.
+#[tauri::command]
+pub fn show_failure(app: AppHandle, message: String) {
+    let _ = app.emit_to(LABEL, "pill-failed", message);
     let current = app.clone();
-    let _ = app.run_on_main_thread(move || tray::show_window(&current));
+    let _ = app.run_on_main_thread(move || {
+        let is_pill_visible = current
+            .get_webview_window(LABEL)
+            .is_some_and(|window| window.is_visible().unwrap_or(false));
+        let is_main_focused = current
+            .get_webview_window("main")
+            .is_some_and(|window| window.is_focused().unwrap_or(false));
+        if !is_pill_visible && !is_main_focused {
+            tray::show_window(&current);
+        }
+    });
 }
 
 #[tauri::command]
