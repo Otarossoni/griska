@@ -21,6 +21,8 @@ pub const CATALOG: Catalog = Catalog {
     startup_not_changed: "Не удалось изменить запуск при входе: {error}",
     audio_not_read: "Не удалось прочитать аудио: {error}",
     folder_not_opened: "Не удалось открыть папку: {error}",
+    link_not_opened: "Не удалось открыть браузер: {error}",
+    updates_not_checked: "Не удалось проверить обновления. Проверьте подключение к интернету и повторите попытку.",
     stop_recording_to_listen: "Остановите запись, чтобы прослушать её.",
     finish_dictation_to_listen: "Завершите диктовку, чтобы прослушать её.",
     audio_not_opened: "Не удалось открыть аудио: {error}",

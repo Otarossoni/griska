@@ -20,6 +20,8 @@ pub const CATALOG: Catalog = Catalog {
     startup_not_changed: "Impossibile modificare l'avvio all'accesso: {error}",
     audio_not_read: "Impossibile leggere l’audio: {error}",
     folder_not_opened: "Impossibile aprire la cartella: {error}",
+    link_not_opened: "Impossibile aprire il browser: {error}",
+    updates_not_checked: "Impossibile verificare. Controlla la connessione a internet e riprova.",
     stop_recording_to_listen: "Interrompi la registrazione per ascoltarla.",
     finish_dictation_to_listen: "Termina la dettatura per ascoltarla.",
     audio_not_opened: "Impossibile aprire l’audio: {error}",

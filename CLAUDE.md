@@ -12,6 +12,10 @@ Os minutos do GitHub Actions são limitados, e o Windows conta em dobro. Por iss
 - **Push na `main`:** `.github/workflows/ci.yml` testa e compila no Windows, no Ubuntu e no Arch, sem gerar instaladores. Mudanças só em documentação não contam.
 - **Botão "Run workflow" do CI, na página do Actions:** faz o mesmo em qualquer branch. Sugira ao usuário quando a mudança mexer em código próprio do Windows, que não dá para testar aqui.
 
+## Licenças
+
+O Griska é GPL-3.0-or-later. Só adicione uma dependência com licença compatível. Depois de mudar qualquer uma, rode `pnpm licenses:update`: sem isso, o `pnpm test` falha. Ao atualizar o `ort-sys`, confira também a versão do ONNX Runtime, que é escrita à mão em `scripts/licenses.mjs`, e o texto em `scripts/licenses/onnxruntime.txt`.
+
 ## Lançar uma versão
 
 Uma tag `vX.Y.Z` dispara `.github/workflows/release.yml`, que testa, gera os instaladores e cria uma release em **rascunho**. Se algum sistema falhar, nenhuma release é criada.

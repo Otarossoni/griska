@@ -221,6 +221,9 @@ pub struct Catalog {
     pub audio_not_read: &'static str,
     /// `{error}`.
     pub folder_not_opened: &'static str,
+    /// `{error}`.
+    pub link_not_opened: &'static str,
+    pub updates_not_checked: &'static str,
     pub stop_recording_to_listen: &'static str,
     pub finish_dictation_to_listen: &'static str,
     /// `{error}`.
@@ -421,6 +424,7 @@ mod tests {
                 catalog.startup_not_changed,
                 catalog.audio_not_read,
                 catalog.folder_not_opened,
+                catalog.link_not_opened,
                 catalog.audio_not_opened,
                 catalog.transcription_not_prepared,
                 catalog.recording_not_transcribed,

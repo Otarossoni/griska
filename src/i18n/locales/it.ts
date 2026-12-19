@@ -334,16 +334,9 @@ export const it: Messages = {
         title: "Spazio",
         description: "Dove vengono salvate le registrazioni su questo computer.",
       },
-      integrations: {
-        title: "Integrazioni",
-        description:
-          "Collega Griska alle app installate su questo computer. Nulla viene inviato su internet.",
-      },
-      privacy: {
-        title: "Privacy",
-        description: "Come Griska gestisce l’acquisizione e i tuoi dati.",
-      },
-      about: { title: "Informazioni", description: "Versione, licenze e aggiornamenti." },
+      integrations: { title: "Integrazioni", description: "Collega Griska ad altre app." },
+      about: { title: "Informazioni", description: "Versione, privacy e aggiornamenti." },
+      licenses: { title: "Licenze", description: "Griska e i progetti che utilizza." },
     },
     language: "Lingua",
     languageHelp: "Scegli la lingua in cui visualizzare Griska.",
@@ -429,6 +422,32 @@ export const it: Messages = {
       help: "Aggiunge le registrazioni di un backup di Griska. Quelle già presenti non cambiano.",
       start: "Importa",
       running: "Copia in corso…",
+    },
+    about: {
+      preRelease: "Versione preliminare",
+      tagline: "Registratore di riunioni per Windows e Linux",
+      local: "Tutto resta su questo computer",
+      localHelp:
+        "Registrazioni, trascrizioni e dettature non vengono inviate a nessuno e non serve un account. Griska usa internet solo per scaricare il modello di trascrizione e, quando lo chiedi tu, per cercare aggiornamenti.",
+      consent: "Registra solo con autorizzazione",
+      consentHelp:
+        "Informa i partecipanti e ottieni il loro consenso prima di registrare. Le regole variano in base al Paese e al contesto.",
+      updates: "Aggiornamenti",
+      updatesHelp: "Griska controlla solo quando lo chiedi tu e non installa nulla da solo.",
+      check: "Cerca aggiornamenti",
+      checking: "Ricerca…",
+      upToDate: "Hai già la versione più recente.",
+      available: (version: string) => `La versione ${version} è disponibile.`,
+      openDownloads: "Apri la pagina di download",
+      source: "Codice sorgente",
+      sourceHelp: "Griska è software libero, con licenza GPL-3.0.",
+      openRepository: "Apri su GitHub",
+    },
+    licenses: {
+      search: "Cerca libreria",
+      empty: "Nessuna libreria trovata",
+      loading: "Caricamento…",
+      failed: "Impossibile caricare le licenze.",
     },
     underConstruction: "In costruzione",
     underConstructionHelp:

@@ -2,6 +2,8 @@
 name = "griska"
 version = "0.1.0"
 description = "Local-first meeting recorder"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Otarossoni/griska"
 edition = "2021"
 # Cargo picks dependency versions compatible with this toolchain.
 rust-version = "1.90"

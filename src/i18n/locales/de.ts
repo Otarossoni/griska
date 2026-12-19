@@ -335,16 +335,9 @@ export const de: Messages = {
         title: "Speicher",
         description: "Wo Aufnahmen auf diesem Computer gespeichert werden.",
       },
-      integrations: {
-        title: "Integrationen",
-        description:
-          "Verbinden Sie Griska mit Apps auf diesem Computer. Nichts wird über das Internet gesendet.",
-      },
-      privacy: {
-        title: "Datenschutz",
-        description: "Wie Griska mit der Aufnahme und Ihren Daten umgeht.",
-      },
-      about: { title: "Über", description: "Version, Lizenzen und Updates." },
+      integrations: { title: "Integrationen", description: "Verbinden Sie Griska mit anderen Apps." },
+      about: { title: "Über", description: "Version, Datenschutz und Updates." },
+      licenses: { title: "Lizenzen", description: "Griska und die Projekte, die es verwendet." },
     },
     language: "Sprache",
     languageHelp: "Wählen Sie die Sprache, in der Griska angezeigt wird.",
@@ -430,6 +423,32 @@ export const de: Messages = {
       help: "Fügt die Aufnahmen eines Griska-Backups hinzu. Bereits vorhandene bleiben unverändert.",
       start: "Importieren",
       running: "Wird kopiert…",
+    },
+    about: {
+      preRelease: "Vorabversion",
+      tagline: "Besprechungsrekorder für Windows und Linux",
+      local: "Alles bleibt auf diesem Computer",
+      localHelp:
+        "Aufnahmen, Transkripte und Diktate werden an niemanden gesendet, und ein Konto ist nicht nötig. Griska nutzt das Internet nur, um das Transkriptionsmodell herunterzuladen und, wenn Sie es möchten, um nach Updates zu suchen.",
+      consent: "Nur mit Erlaubnis aufnehmen",
+      consentHelp:
+        "Informieren Sie die Teilnehmenden und holen Sie vor der Aufnahme ihre Einwilligung ein. Die Regeln unterscheiden sich je nach Land und Kontext.",
+      updates: "Updates",
+      updatesHelp: "Griska sucht nur, wenn Sie es möchten, und installiert nichts von selbst.",
+      check: "Nach Updates suchen",
+      checking: "Suche läuft…",
+      upToDate: "Sie verwenden bereits die neueste Version.",
+      available: (version: string) => `Version ${version} ist verfügbar.`,
+      openDownloads: "Downloadseite öffnen",
+      source: "Quellcode",
+      sourceHelp: "Griska ist freie Software unter der Lizenz GPL-3.0.",
+      openRepository: "Auf GitHub öffnen",
+    },
+    licenses: {
+      search: "Bibliothek suchen",
+      empty: "Keine Bibliothek gefunden",
+      loading: "Wird geladen…",
+      failed: "Die Lizenzen konnten nicht geladen werden.",
     },
     underConstruction: "In Arbeit",
     underConstructionHelp:

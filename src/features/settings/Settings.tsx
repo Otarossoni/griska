@@ -3,8 +3,10 @@ import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Settings as SavedSettings } from "@/lib/use-settings";
+import { AboutSettings } from "./components/AboutSettings";
 import { AudioSettings } from "./components/AudioSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
+import { LicensesSettings } from "./components/LicensesSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { StorageSettings } from "./components/StorageSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
@@ -16,8 +18,8 @@ const categories = [
   "recording",
   "storage",
   "integrations",
-  "privacy",
   "about",
+  "licenses",
 ] as const;
 
 type Category = (typeof categories)[number];
@@ -89,6 +91,10 @@ export function Settings({
           <RecordingSettings settings={settings} save={save} />
         ) : category === "storage" ? (
           <StorageSettings onError={onError} />
+        ) : category === "about" ? (
+          <AboutSettings onError={onError} />
+        ) : category === "licenses" ? (
+          <LicensesSettings />
         ) : (
           <UnderConstruction />
         )}

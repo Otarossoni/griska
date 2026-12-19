@@ -43,7 +43,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-A primeira execução demora mais, porque compila o backend. Com o app aberto, ele baixa o modelo de transcrição (cerca de 670 MB), e só essa parte precisa de internet.
+A primeira execução demora mais, porque compila o backend. Com o app aberto, ele baixa o modelo de transcrição (cerca de 670 MB), e só essa parte precisa de internet. O app também consulta o GitHub quando você pede para verificar atualizações.
 
 ## 📦 Comandos
 
@@ -52,6 +52,8 @@ A primeira execução demora mais, porque compila o backend. Com o app aberto, e
 | `pnpm tauri dev`   | Abre o app em modo de desenvolvimento  |
 | `pnpm tauri build` | Gera os instaladores do sistema atual  |
 | `pnpm typecheck`   | Verifica os tipos da interface         |
+| `pnpm test`        | Testa a interface                      |
+| `pnpm licenses:update` | Atualiza a lista de licenças do app, depois de mudar uma dependência |
 
 Para testar o backend:
 
@@ -59,3 +61,9 @@ Para testar o backend:
 cd src-tauri
 cargo test
 ```
+
+## 📄 Licença
+
+[GPL-3.0-or-later](LICENSE). Você pode usar, modificar e distribuir o Griska. Quem distribuir uma versão modificada precisa publicar o código dela sob a mesma licença.
+
+As licenças das bibliotecas e do modelo de transcrição estão no app, em Configurações › Licenças.

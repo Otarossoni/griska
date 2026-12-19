@@ -46,6 +46,14 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.
 - [ ] Atalhos globais de teclado para iniciar e parar
 
+## Sobre e licenças
+
+- [x] Aba Sobre, com a versão, os avisos de privacidade e a verificação de atualizações
+- [x] Aba Licenças, com a do Griska, a do modelo e as de todas as bibliotecas
+- [ ] **Testar a verificação de atualizações com uma versão publicada**
+  - O quê: em um app com versão anterior, verificar, abrir a página de download e conferir no Windows e no Linux.
+  - Por quê: ainda não há nenhuma release, e a resposta com uma versão nova só foi testada com dados de exemplo.
+
 ## Instalação
 
 - [ ] **Wizard de instalação**
@@ -79,6 +87,20 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: ditar a partir de qualquer programa, sem abrir o Griska antes.
   - Por quê: o texto vai para outro programa, e trocar de janela atrapalha.
 - [ ] Testar o ditado em Windows
+
+## Integrações
+
+Sem previsão. Até lá, a aba em Configurações fica em construção.
+
+- [ ] **Enviar transcrições para o Obsidian**
+  - O quê: salvar a transcrição como nota em Markdown na pasta do vault escolhida pela pessoa.
+  - Por quê: quem organiza as reuniões em notas não precisa copiar o texto à mão.
+- [ ] **Enviar transcrições para o Notion**
+  - O quê: criar uma página com a transcrição na conta da pessoa.
+  - Por quê: o mesmo do Obsidian, para quem usa o Notion. Exige conta e internet.
+- [ ] **Resumir transcrições com modelos de IA**
+  - O quê: gerar um resumo da reunião a partir da transcrição.
+  - Por quê: ler a transcrição inteira demora. Se o modelo for online, o texto sai do computador, e a pessoa precisa saber disso antes.
 
 ## Modelo
 

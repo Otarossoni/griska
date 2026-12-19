@@ -18,6 +18,7 @@ mod storage;
 mod stretch;
 mod transcription;
 mod tray;
+mod updates;
 mod wav;
 
 use settings::CloseAction;
@@ -99,6 +100,8 @@ pub fn run() {
             commands::get_waveforms,
             commands::open_recording_folder,
             commands::open_recordings_folder,
+            commands::open_link,
+            commands::check_for_updates,
             commands::export_recordings,
             commands::back_up_recordings,
             commands::import_backup,

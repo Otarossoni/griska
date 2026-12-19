@@ -2,6 +2,7 @@
 //! interface.
 
 use std::{
+    ffi::OsStr,
     path::{Path, PathBuf},
     sync::{
         mpsc::{self, Sender},
@@ -11,6 +12,7 @@ use std::{
 };
 
 use chrono::Local;
+use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
@@ -42,7 +44,7 @@ use crate::{
         transcript::{group, Line},
         Active, ModelDownload, Transcriber, TranscriptionObserver,
     },
-    tray,
+    tray, updates,
 };
 
 /// Detail of the waveform on the screen of a recording.
@@ -758,18 +760,48 @@ fn choose_folder(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>,
 }
 
 fn open_folder(dir: &Path) -> Result<(), String> {
+    open_outside(dir.as_os_str())
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))
+}
+
+/// Opens a folder or an address in the program that the system uses for it.
+fn open_outside(target: &OsStr) -> std::io::Result<()> {
     let program = if cfg!(target_os = "windows") {
         "explorer"
     } else {
         "xdg-open"
     };
-    let mut child = std::process::Command::new(program)
-        .arg(dir)
-        .spawn()
-        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
+    let mut child = std::process::Command::new(program).arg(target).spawn()?;
     // It may last as long as the file manager, and must be waited for to be released.
     std::thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// The only pages that the interface can open.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Link {
+    Repository,
+    Releases,
+}
+
+#[tauri::command(async)]
+pub fn open_link(link: Link) -> Result<(), String> {
+    let address = match link {
+        Link::Repository => "https://github.com/Otarossoni/griska",
+        Link::Releases => "https://github.com/Otarossoni/griska/releases",
+    };
+    open_outside(OsStr::new(address))
+        .map_err(|error| fill(tr().link_not_opened, &[("error", &error)]))
+}
+
+/// The newest version, if newer than this one.
+#[tauri::command(async)]
+pub fn check_for_updates() -> Result<Option<String>, String> {
+    updates::check().map_err(|error| {
+        eprintln!("Could not check for updates: {error}");
+        tr().updates_not_checked.to_owned()
+    })
 }
 
 fn refuse_while_listening(state: &AppState) -> Result<(), String> {

@@ -20,6 +20,9 @@ pub const CATALOG: Catalog = Catalog {
     startup_not_changed: "Couldn't change whether Griska opens at startup: {error}",
     audio_not_read: "Couldn't read the audio: {error}",
     folder_not_opened: "Couldn't open the folder: {error}",
+    link_not_opened: "Couldn't open the browser: {error}",
+    updates_not_checked:
+        "Couldn't check for updates. Check your internet connection and try again.",
     stop_recording_to_listen: "Stop the recording to listen.",
     finish_dictation_to_listen: "Finish the dictation to listen.",
     audio_not_opened: "Couldn't open the audio: {error}",
