@@ -4,8 +4,6 @@ import { requestedDevices, type AudioSources } from "./use-audio-sources";
 import type { SourcePeaks } from "./use-recorder";
 import { useTauriEvent } from "./use-tauri-event";
 
-const NO_PEAKS: SourcePeaks = { microphone: null, system: null };
-
 /**
  * Measures the devices in use without recording them. Rust owns the test, and ends it by itself
  * when a recording or a dictation starts. Leaving the screen ends it too.
@@ -13,7 +11,8 @@ const NO_PEAKS: SourcePeaks = { microphone: null, system: null };
 export function useDeviceTest(audioSources: AudioSources, onError: (message: string) => void) {
   const [isRunning, setIsRunning] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
-  const [peaks, setPeaks] = useState(NO_PEAKS);
+  /** `undefined` until the first levels of a test. */
+  const [peaks, setPeaks] = useState<SourcePeaks>();
   const { microphoneId, systemId } = requestedDevices(audioSources);
   const hasDevice = microphoneId !== undefined || systemId !== undefined;
   const devices = `${microphoneId}\n${systemId}`;
@@ -21,7 +20,7 @@ export function useDeviceTest(audioSources: AudioSources, onError: (message: str
   const testedDevices = useRef<string>(undefined);
 
   useTauriEvent<boolean>("device-test-state", (next) => {
-    setPeaks(NO_PEAKS);
+    setPeaks(undefined);
     setIsRunning(next);
   });
   useTauriEvent<SourcePeaks>("device-test-levels", setPeaks);
@@ -49,5 +48,13 @@ export function useDeviceTest(audioSources: AudioSources, onError: (message: str
 
   useEffect(() => stop, []);
 
-  return { isRunning, isStarting, peaks, hasDevice, start: () => void start(), stop };
+  /** Asked for, but not measured: it did not open, or was lost. */
+  const isMissing = (id: string | undefined, peak: number | null | undefined) =>
+    isRunning && !isStarting && id !== undefined && peak === null;
+  const failed: Record<keyof AudioSources, boolean> = {
+    microphone: isMissing(microphoneId, peaks?.microphone),
+    system: isMissing(systemId, peaks?.system),
+  };
+
+  return { isRunning, isStarting, peaks, failed, hasDevice, start: () => void start(), stop };
 }

@@ -27,6 +27,8 @@ export type AudioSource = {
   selected: AudioDevice | undefined;
   /** Whether the device in use follows the default instead of a choice. */
   isFollowingDefault: boolean;
+  /** Whether the device from the settings is unplugged, and another one takes its place. */
+  isReplacingSaved: boolean;
   /** Left out of the recordings by the settings. */
   isOff: boolean;
   select: (deviceId: string) => void;
@@ -72,6 +74,7 @@ export function audioSource(
     isSystemDefault: true,
     selected: chosen ?? systemDefault ?? devices[0],
     isFollowingDefault: chosen === undefined && systemDefault !== undefined,
+    isReplacingSaved: devices.length > 0 && chosenId !== null && chosen === undefined,
     isOff,
     select: choose,
     followDefault: () => choose(null),

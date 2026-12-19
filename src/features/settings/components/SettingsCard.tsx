@@ -32,7 +32,7 @@ export function SettingRow({ label, help, isComingSoon = false, children }: Sett
             </span>
           )}
         </span>
-        {help && <span className="text-sm leading-[1.45] text-muted">{help}</span>}
+        {help && <span className="text-sm leading-[1.45] text-muted empty:hidden">{help}</span>}
       </div>
       {children}
     </div>

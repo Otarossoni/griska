@@ -353,6 +353,8 @@ export const en: Messages = {
     outputHelp: "The sound of this device is captured as system audio.",
     captureSystem: "Capture system audio",
     captureSystemHelp: "Records what the other participants say, along with your microphone.",
+    deviceMissing:
+      "The chosen device is disconnected. Until it returns, Griska uses another one.",
     deviceTest: {
       title: "Device test",
       help:
@@ -360,6 +362,7 @@ export const en: Messages = {
       locked: "Available once the recording or dictation ends.",
       start: "Start test",
       stop: "Stop test",
+      failed: "This device couldn't be opened, or it was disconnected.",
     },
     format: "File format",
     formats: {

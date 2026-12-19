@@ -51,7 +51,7 @@ type DeviceTestProps = {
 
 /** Apart from the settings, because it changes none of them. */
 export function DeviceTest({ audioSources, isLocked, onError }: DeviceTestProps) {
-  const { isRunning, isStarting, peaks, hasDevice, start, stop } = useDeviceTest(
+  const { isRunning, isStarting, peaks, failed, hasDevice, start, stop } = useDeviceTest(
     audioSources,
     onError,
   );
@@ -82,11 +82,15 @@ export function DeviceTest({ audioSources, isLocked, onError }: DeviceTestProps)
       </div>
       <div className="flex flex-col gap-3">
         {kinds.map((kind) => (
-          <Meter
-            key={kind}
-            label={t.audioSources[kind].name}
-            peak={isRunning ? peaks[kind] : null}
-          />
+          <div key={kind} className="flex flex-col gap-1">
+            <Meter
+              label={t.audioSources[kind].name}
+              peak={isRunning ? (peaks?.[kind] ?? null) : null}
+            />
+            <span role="status" className="text-sm text-warning empty:hidden">
+              {failed[kind] && texts.failed}
+            </span>
+          </div>
         ))}
       </div>
     </section>

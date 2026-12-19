@@ -364,12 +364,15 @@ export const ptBR = {
     outputHelp: "O som deste dispositivo é capturado como áudio do sistema.",
     captureSystem: "Capturar áudio do sistema",
     captureSystemHelp: "Grava o que os outros participantes falam, além do seu microfone.",
+    deviceMissing:
+      "O dispositivo escolhido está desconectado. Até ele voltar, o Griska usa outro.",
     deviceTest: {
       title: "Teste dos dispositivos",
       help: "Fale algo e reproduza um som no computador para conferir os níveis. Nada é gravado.",
       locked: "Disponível quando a gravação ou o ditado terminar.",
       start: "Iniciar teste",
       stop: "Parar teste",
+      failed: "Não foi possível abrir este dispositivo, ou ele foi desconectado.",
     },
     format: "Formato do arquivo",
     formats: {

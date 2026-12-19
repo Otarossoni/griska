@@ -43,6 +43,19 @@ function DeviceSelect({ label, source, isLocked }: DeviceSelectProps) {
   );
 }
 
+/** The help of a device, and a warning while another one takes its place. */
+function DeviceHelp({ source, help }: { source: AudioSource; help?: string }) {
+  const texts = useI18n().t.settings;
+  return (
+    <>
+      {help}
+      {source.isReplacingSaved && !source.isOff && (
+        <span className="block text-warning">{texts.deviceMissing}</span>
+      )}
+    </>
+  );
+}
+
 type AudioSettingsProps = {
   /** `undefined` while loading. */
   settings: Settings | undefined;
@@ -65,14 +78,20 @@ export function AudioSettings({
   return (
     <>
       <SettingsCard>
-        <SettingRow label={texts.microphone}>
+        <SettingRow
+          label={texts.microphone}
+          help={<DeviceHelp source={defaultSources.microphone} />}
+        >
           <DeviceSelect
             label={texts.microphone}
             source={defaultSources.microphone}
             isLocked={isRecording || isDictating}
           />
         </SettingRow>
-        <SettingRow label={texts.output} help={texts.outputHelp}>
+        <SettingRow
+          label={texts.output}
+          help={<DeviceHelp source={defaultSources.system} help={texts.outputHelp} />}
+        >
           <DeviceSelect label={texts.output} source={defaultSources.system} isLocked={isRecording} />
         </SettingRow>
         <SettingRow label={texts.captureSystem} help={texts.captureSystemHelp}>

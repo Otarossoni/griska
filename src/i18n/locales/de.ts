@@ -369,6 +369,8 @@ export const de: Messages = {
     outputHelp: "Der Ton dieses Geräts wird als Systemaudio aufgenommen.",
     captureSystem: "Systemaudio aufnehmen",
     captureSystemHelp: "Nimmt neben Ihrem Mikrofon auch auf, was die anderen Teilnehmer sagen.",
+    deviceMissing:
+      "Das gewählte Gerät ist nicht verbunden. Bis es wieder da ist, verwendet Griska ein anderes.",
     deviceTest: {
       title: "Gerätetest",
       help:
@@ -376,6 +378,7 @@ export const de: Messages = {
       locked: "Verfügbar, sobald die Aufnahme oder das Diktat beendet ist.",
       start: "Test starten",
       stop: "Test beenden",
+      failed: "Dieses Gerät konnte nicht geöffnet werden oder wurde getrennt.",
     },
     format: "Dateiformat",
     formats: {

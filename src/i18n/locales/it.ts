@@ -368,6 +368,8 @@ export const it: Messages = {
     outputHelp: "Il suono di questo dispositivo viene catturato come audio di sistema.",
     captureSystem: "Cattura l’audio di sistema",
     captureSystemHelp: "Registra ciò che dicono gli altri partecipanti, oltre al tuo microfono.",
+    deviceMissing:
+      "Il dispositivo scelto è scollegato. Finché non torna, Griska ne usa un altro.",
     deviceTest: {
       title: "Test dei dispositivi",
       help:
@@ -375,6 +377,7 @@ export const it: Messages = {
       locked: "Disponibile al termine della registrazione o della dettatura.",
       start: "Avvia test",
       stop: "Interrompi test",
+      failed: "Impossibile aprire questo dispositivo, oppure è stato scollegato.",
     },
     format: "Formato file",
     formats: {

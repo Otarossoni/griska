@@ -369,6 +369,8 @@ export const fr: Messages = {
     outputHelp: "Le son de cet appareil est capturé comme audio système.",
     captureSystem: "Capturer l’audio système",
     captureSystemHelp: "Enregistre ce que disent les autres participants, en plus de votre micro.",
+    deviceMissing:
+      "L’appareil choisi est déconnecté. En attendant son retour, Griska en utilise un autre.",
     deviceTest: {
       title: "Test des appareils",
       help:
@@ -376,6 +378,7 @@ export const fr: Messages = {
       locked: "Disponible à la fin de l’enregistrement ou de la dictée.",
       start: "Lancer le test",
       stop: "Arrêter le test",
+      failed: "Impossible d’ouvrir cet appareil, ou il a été déconnecté.",
     },
     format: "Format de fichier",
     formats: {

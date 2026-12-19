@@ -19,6 +19,16 @@ describe("audioSource", () => {
     expect(source.isFollowingDefault).toBe(true);
   });
 
+  it("tells when another device takes the place of the saved one", () => {
+    const isReplacing = (devices: (typeof headset)[] | undefined, chosenId: string | null) =>
+      audioSource(devices, { chosenId, choose }).isReplacingSaved;
+    expect(isReplacing([builtIn], "headset")).toBe(true);
+    expect(isReplacing([builtIn, headset], "headset")).toBe(false);
+    expect(isReplacing([builtIn], null)).toBe(false);
+    expect(isReplacing([], "headset")).toBe(false);
+    expect(isReplacing(undefined, "headset")).toBe(false);
+  });
+
   it("has no device in use before the settings load", () => {
     const source = audioSource([builtIn, headset], { chosenId: undefined, choose });
     expect(source.isLoading).toBe(true);
