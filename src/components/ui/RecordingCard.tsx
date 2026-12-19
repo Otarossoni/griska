@@ -26,7 +26,8 @@ export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
         />
       </div>
       {badge && (
-        <span className="absolute top-2 left-2 rounded-sm bg-background/70 px-1.5 py-0.5 text-2xs text-soft">
+        // In the library, it makes room for the button of the menu while that one is in sight.
+        <span className="absolute top-2 left-2 rounded-sm bg-background/70 px-1.5 py-0.5 text-2xs text-soft transition-transform duration-120 group-has-[[aria-haspopup]]/item:group-hover/item:translate-x-7.5 group-has-[[aria-haspopup]:focus-visible]/item:translate-x-7.5 group-has-[[aria-haspopup][data-state=open]]/item:translate-x-7.5">
           {badge}
         </span>
       )}

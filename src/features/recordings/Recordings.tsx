@@ -2,11 +2,14 @@ import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { RecordingCard } from "@/components/ui/RecordingCard";
 import { useI18n } from "@/i18n/i18n";
+import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
+import type { Recording } from "@/lib/recording";
 import type { Recorder } from "@/lib/use-recorder";
 import { EmptyLibrary } from "./components/EmptyLibrary";
 import { LibraryToolbar } from "./components/LibraryToolbar";
+import { RecordingMenu } from "./components/RecordingMenu";
 import { RecordingRow } from "./components/RecordingRow";
 import { SelectCheckbox } from "./components/SelectCheckbox";
 import { SelectionBar } from "./components/SelectionBar";
@@ -21,11 +24,11 @@ type RecordingsProps = {
   onError: (message: string) => void;
 };
 
-type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen"> & {
+type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen" | "onError"> & {
   selection: Selection;
 };
 
-function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
+function LibraryContent({ library, selection, onOpen, onError }: LibraryContentProps) {
   const { items, view, reset } = library;
   const { t } = useI18n();
 
@@ -34,6 +37,18 @@ function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
     if (selection.isSelecting) selection.toggle(id, event.shiftKey);
     else onOpen(id);
   }
+
+  /** The bar of the selection has the actions while selecting. */
+  const menuOf = (recording: Recording, align: "start" | "end", className: string) =>
+    !selection.isSelecting && (
+      <RecordingMenu
+        recording={recording}
+        canRename
+        align={align}
+        onNotice={onError}
+        className={cn("absolute", className)}
+      />
+    );
 
   if (items.length === 0) {
     return (
@@ -63,6 +78,11 @@ function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
                 className="top-1/2 left-4.5 -translate-y-1/2"
               />
             }
+            menu={menuOf(
+              recording,
+              "end",
+              "top-1/2 right-4 -translate-y-1/2 text-muted hover:bg-surface-active hover:text-foreground data-[state=open]:text-foreground",
+            )}
           />
         ))}
       </ul>
@@ -86,6 +106,11 @@ function LibraryContent({ library, selection, onOpen }: LibraryContentProps) {
               selection={selection}
               className="top-2 right-2"
             />
+            {menuOf(
+              recording,
+              "start",
+              "top-2 left-2 border border-muted bg-background/80 opacity-0 group-hover/item:opacity-100 hover:border-foreground focus-visible:opacity-100 data-[state=open]:opacity-100",
+            )}
           </div>
           <div className="flex justify-between gap-2 px-0.5 text-xs text-subtle">
             <span>{formatRecordedAt(recording.recordedAt)}</span>
@@ -119,7 +144,12 @@ export function Recordings({ library, recorder, isLoading, onOpen, onError }: Re
             {t.recordings.count(items.length, totalCount)} ·{" "}
             {formatBytes(items.reduce((total, { sizeBytes }) => total + sizeBytes, 0))}
           </p>
-          <LibraryContent library={library} selection={selection} onOpen={onOpen} />
+          <LibraryContent
+            library={library}
+            selection={selection}
+            onOpen={onOpen}
+            onError={onError}
+          />
         </>
       )}
     </div>

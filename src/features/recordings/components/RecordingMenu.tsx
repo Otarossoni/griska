@@ -1,79 +1,161 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { invoke } from "@tauri-apps/api/core";
 import {
   EllipsisVertical,
   FolderOpen,
   FolderOutput,
   LoaderCircle,
+  Pencil,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import type { Recording } from "@/lib/recording";
 import { useFolderAction } from "@/lib/use-folder-action";
+import { RenameDialog } from "./RenameDialog";
 
 type RecordingMenuProps = {
-  id: string;
-  /** Its files are not final yet, and can be neither copied nor deleted. */
-  isConverting: boolean;
-  onOpenFolder: () => void;
-  onDelete: () => void;
+  recording: Recording;
+  /** Where the name cannot be edited in place. */
+  canRename?: boolean;
+  onDeleted?: () => void;
   onNotice: (message: string) => void;
+  /** The side of the button where the menu begins. */
+  align?: "start" | "end";
+  /** Makes a small button, to go over a card or in a row. Says where and how it looks. */
+  className?: string;
 };
 
-/** The less common actions of a recording. */
+/** The less common actions of a recording, with the questions that they ask. */
 export function RecordingMenu({
-  id,
-  isConverting,
-  onOpenFolder,
-  onDelete,
+  recording: { id, title, state },
+  canRename = false,
+  onDeleted,
   onNotice,
+  align = "end",
+  className,
 }: RecordingMenuProps) {
   const { t } = useI18n();
+  const [question, setQuestion] = useState<"rename" | "folder" | "delete">();
   const { isRunning, start } = useFolderAction("export_recordings", onNotice);
+  /** Its files are not final yet, and can be neither copied nor deleted. */
+  const isConverting = state === "converting";
   const waitHint = isConverting ? t.common.waitForConversion : undefined;
   const label = isRunning ? t.recordings.export.running : t.recording.moreActions;
   const TriggerIcon = isRunning ? LoaderCircle : EllipsisVertical;
+  const icon = (
+    <TriggerIcon
+      size={15}
+      strokeWidth={1.75}
+      aria-hidden="true"
+      className={cn(isRunning && "animate-spin")}
+    />
+  );
+
+  /** Returns whether it worked. */
+  async function run(command: string, args: Record<string, unknown>): Promise<boolean> {
+    try {
+      await invoke(command, args);
+      return true;
+    } catch (error) {
+      onNotice(String(error));
+      return false;
+    }
+  }
+
+  async function remove() {
+    if (await run("delete_recordings", { ids: [id] })) onDeleted?.();
+  }
+
+  const closeQuestion = () => setQuestion(undefined);
 
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
-        <Button size="icon" aria-label={label} title={label}>
-          <TriggerIcon
-            size={15}
-            strokeWidth={1.75}
-            aria-hidden="true"
-            className={cn(isRunning && "animate-spin")}
-          />
-        </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={6}
-          collisionPadding={12}
-          className="z-40 flex min-w-44 flex-col rounded-xl border border-line-strong bg-menu p-1.25 shadow-menu"
-        >
-          <MenuItem icon={FolderOpen} label={t.recording.openFolder} onSelect={onOpenFolder} />
-          <MenuItem
-            icon={FolderOutput}
-            label={isRunning ? t.recordings.export.running : t.recordings.export.start}
-            hint={waitHint}
-            disabled={isConverting || isRunning}
-            onSelect={() => start({ ids: [id] })}
-          />
-          <DropdownMenu.Separator className="mx-1 my-1.25 h-px bg-line-subtle" />
-          <MenuItem
-            icon={Trash2}
-            label={t.common.delete}
-            hint={waitHint}
-            disabled={isConverting}
-            onSelect={onDelete}
-            className="text-record-soft data-highlighted:text-record-soft"
-          />
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          {className ? (
+            <button
+              type="button"
+              aria-label={label}
+              title={label}
+              className={cn(
+                "grid size-6 place-items-center rounded-sm transition duration-120",
+                isRunning && "opacity-100!",
+                className,
+              )}
+            >
+              {icon}
+            </button>
+          ) : (
+            <Button size="icon" aria-label={label} title={label}>
+              {icon}
+            </Button>
+          )}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align={align}
+            sideOffset={6}
+            collisionPadding={12}
+            className="z-40 flex min-w-44 flex-col rounded-xl border border-line-strong bg-menu p-1.25 shadow-menu"
+          >
+            {canRename && (
+              <MenuItem
+                icon={Pencil}
+                label={t.recording.rename}
+                onSelect={() => setQuestion("rename")}
+              />
+            )}
+            <MenuItem
+              icon={FolderOpen}
+              label={t.recording.openFolder}
+              onSelect={() => setQuestion("folder")}
+            />
+            <MenuItem
+              icon={FolderOutput}
+              label={isRunning ? t.recordings.export.running : t.recordings.export.start}
+              hint={waitHint}
+              disabled={isConverting || isRunning}
+              onSelect={() => start({ ids: [id] })}
+            />
+            <DropdownMenu.Separator className="mx-1 my-1.25 h-px bg-line-subtle" />
+            <MenuItem
+              icon={Trash2}
+              label={t.common.delete}
+              hint={waitHint}
+              disabled={isConverting}
+              onSelect={() => setQuestion("delete")}
+              className="text-record-soft data-highlighted:text-record-soft"
+            />
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <RenameDialog
+        isOpen={question === "rename"}
+        onOpenChange={closeQuestion}
+        title={title}
+        onRename={(next) => void run("rename_recording", { id, title: next })}
+      />
+      <FolderWarningDialog
+        isOpen={question === "folder"}
+        onOpenChange={closeQuestion}
+        onConfirm={() => void run("open_recording_folder", { id })}
+      />
+      <ConfirmDialog
+        isOpen={question === "delete"}
+        onOpenChange={closeQuestion}
+        title={t.recording.confirmDelete.title}
+        description={t.recording.confirmDelete.description}
+        cancelLabel={t.common.cancel}
+        confirmLabel={t.common.delete}
+        onConfirm={() => void remove()}
+      />
+    </>
   );
 }
 

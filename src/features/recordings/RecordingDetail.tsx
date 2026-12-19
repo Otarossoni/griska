@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditableTitle } from "@/components/ui/EditableTitle";
-import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
 import { Waveform } from "@/components/ui/Waveform";
 import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
@@ -33,8 +32,6 @@ export function RecordingDetail({
   onBack,
   onError,
 }: RecordingDetailProps) {
-  const [isConfirming, setIsConfirming] = useState(false);
-  const [isFolderWarning, setIsFolderWarning] = useState(false);
   const { t } = useI18n();
   const texts = t.recording;
   const { id, title, state, warnings } = recording;
@@ -55,14 +52,6 @@ export function RecordingDetail({
     const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     transcriptRef.current?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
     transcriptRef.current?.focus({ preventScroll: true });
-  }
-
-  async function openFolder() {
-    try {
-      await invoke("open_recording_folder", { id });
-    } catch (error) {
-      onError(String(error));
-    }
   }
 
   async function rename(next: string) {
@@ -136,10 +125,8 @@ export function RecordingDetail({
             ]}
           />
           <RecordingMenu
-            id={id}
-            isConverting={isConverting}
-            onOpenFolder={() => setIsFolderWarning(true)}
-            onDelete={() => setIsConfirming(true)}
+            recording={recording}
+            onDeleted={onBack}
             onNotice={onError}
           />
         </div>
@@ -175,20 +162,6 @@ export function RecordingDetail({
           isLocked={isPlayerLocked || state === "failed"}
         />
       )}
-      <FolderWarningDialog
-        isOpen={isFolderWarning}
-        onOpenChange={setIsFolderWarning}
-        onConfirm={() => void openFolder()}
-      />
-      <ConfirmDialog
-        isOpen={isConfirming}
-        onOpenChange={setIsConfirming}
-        title={texts.confirmDelete.title}
-        description={texts.confirmDelete.description}
-        cancelLabel={t.common.cancel}
-        confirmLabel={t.common.delete}
-        onConfirm={() => void remove()}
-      />
       <ConfirmDialog
         isOpen={state === "failed" && !isKept}
         onOpenChange={(isOpen) => setIsKept(!isOpen)}

@@ -83,9 +83,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 
 Do protótipo, ainda não feitas.
 
-- [ ] **Menu de ações em cada gravação**
-  - O quê: um botão "⋯" no card e na lista, com renomear, exportar, abrir a pasta e excluir.
-  - Por quê: hoje, é preciso abrir a gravação ou selecioná-la.
+- [x] Menu de ações em cada gravação, no card e na lista
 - [ ] **Tocar direto do card ou da lista**
   - O quê: um botão de tocar e pausar em cada gravação, sem sair da tela.
   - Por quê: facilita achar a gravação certa.
