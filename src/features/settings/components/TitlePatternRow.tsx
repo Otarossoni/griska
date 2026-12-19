@@ -83,7 +83,7 @@ export function TitlePatternRow({ pattern, onChange }: TitlePatternRowProps) {
                   key={variable}
                   type="button"
                   onClick={() => insert(`{${variable}}`)}
-                  className="flex min-h-8.5 items-center gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm text-soft hover:bg-surface-hover hover:text-foreground"
+                  className="flex min-h-8.5 items-center gap-3 rounded-sm px-2.5 py-1.5 text-left text-sm text-soft -outline-offset-2 hover:bg-surface-hover hover:text-foreground"
                 >
                   <code className="w-12 shrink-0 text-primary">{`{${variable}}`}</code>
                   <span className="min-w-0 flex-1">{texts.titleVariables[variable]}</span>

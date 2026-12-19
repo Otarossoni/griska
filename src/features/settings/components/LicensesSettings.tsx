@@ -114,7 +114,7 @@ function ItemList({ items, onSelect }: ItemListProps) {
           <button
             type="button"
             onClick={() => onSelect(item)}
-            className="flex w-full items-center gap-3 px-4.5 py-2.75 text-left transition-colors duration-120 hover:bg-surface-hover"
+            className="flex w-full items-center gap-3 px-4.5 py-2.75 text-left -outline-offset-2 transition-colors duration-120 hover:bg-surface-hover"
           >
             <span className="min-w-0 flex-1 text-base font-medium wrap-anywhere">
               {item.name} <span className="text-sm font-normal text-muted">{item.version}</span>

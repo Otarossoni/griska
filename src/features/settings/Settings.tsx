@@ -58,7 +58,7 @@ export function Settings({
               aria-current={isCurrent ? "page" : undefined}
               onClick={() => setCategory(key)}
               className={cn(
-                "flex h-8.5 items-center rounded-md px-3 text-left text-base transition-colors duration-120",
+                "flex h-8.5 items-center rounded-md px-3 text-left text-base -outline-offset-2 transition-colors duration-120",
                 isCurrent
                   ? "bg-surface-active font-semibold text-foreground"
                   : "text-nav hover:bg-surface-hover hover:text-foreground",

@@ -32,7 +32,7 @@ export function SegmentedControl<T extends string>({
             disabled={value === undefined || option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-7.5 px-3 text-sm font-medium transition-colors duration-120 disabled:opacity-50",
+              "h-7.5 px-3 text-sm font-medium -outline-offset-2 transition-colors duration-120 disabled:opacity-50",
               isSelected ? "bg-surface-active text-foreground" : "text-muted hover:text-foreground",
             )}
           >

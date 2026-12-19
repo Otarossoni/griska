@@ -30,7 +30,7 @@ export function SidebarItem({
       aria-disabled={onClick ? undefined : true}
       onClick={onClick}
       className={cn(
-        "flex w-full shrink-0 items-center gap-3 rounded-md text-left transition-colors duration-120",
+        "flex w-full shrink-0 items-center gap-3 rounded-md text-left -outline-offset-2 transition-colors duration-120",
         isExpanded ? "px-2.5" : "justify-center",
         isActive
           ? "bg-surface-active font-semibold"

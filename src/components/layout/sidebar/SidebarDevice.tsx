@@ -26,7 +26,7 @@ export function SidebarDevice({ kind, source, isLocked }: SidebarDeviceProps) {
         title={
           isOff ? t.common.offInSettings : canChange ? t.sidebar.clickToChange(name) : name
         }
-        className="flex h-12 w-full shrink-0 items-center gap-3 rounded-md px-2.5 text-left text-nav transition-colors duration-120 enabled:hover:bg-surface-hover enabled:hover:text-foreground data-[state=open]:bg-surface-hover"
+        className="flex h-12 w-full shrink-0 items-center gap-3 rounded-md px-2.5 text-left text-nav -outline-offset-2 transition-colors duration-120 enabled:hover:bg-surface-hover enabled:hover:text-foreground data-[state=open]:bg-surface-hover"
       >
         <DeviceIcon kind={kind} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -27,7 +27,7 @@ function Action({ label, className = "text-muted", ...props }: ActionProps) {
       aria-label={label}
       title={label}
       className={cn(
-        "grid size-7 place-items-center rounded-sm transition-colors duration-120 enabled:hover:bg-surface-active enabled:hover:text-foreground disabled:opacity-40",
+        "grid size-7 place-items-center rounded-sm -outline-offset-2 transition-colors duration-120 enabled:hover:bg-surface-active enabled:hover:text-foreground disabled:opacity-40",
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ function Entry({ entry, isOpen, isDictating, onCopy, onEdit, onPin, onDelete }: 
         title={t.common.copy}
         aria-current={isOpen}
         onClick={() => void copy()}
-        className="flex w-full flex-col gap-1.5 rounded-lg px-2.5 pt-2.5 pb-2 text-left"
+        className="flex w-full flex-col gap-1.5 rounded-lg px-2.5 pt-2.5 pb-2 text-left -outline-offset-2"
       >
         <span className="line-clamp-3 w-full text-sm leading-normal break-words text-soft">
           {text}
