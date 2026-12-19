@@ -218,7 +218,7 @@ pub fn start_or_stop(app: &AppHandle) {
     }
 }
 
-fn pause_or_resume(app: &AppHandle) {
+pub fn pause_or_resume(app: &AppHandle) {
     if commands::is_dictating(app) {
         commands::toggle_dictation_pause_in_background(app);
     } else {

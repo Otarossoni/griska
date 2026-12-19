@@ -101,6 +101,7 @@ pub const CATALOG: Catalog = Catalog {
     shortcut_refused: "Система не приняла сочетание. Попробуйте другое.",
     shortcut_not_changed: "Не удалось изменить сочетание клавиш: {error}",
     shortcut_record: "Начать или остановить запись",
+    shortcut_pause: "Приостановить или продолжить",
     shortcut_dictate: "Начать или завершить диктовку",
 
     tray_new_recording: "Новая запись",

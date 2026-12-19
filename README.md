@@ -15,9 +15,9 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 - 🔴 **Grava** o microfone e o som do computador
 - 📝 **Transcreve** as gravações
 - 🎤 **Ditado**: você fala e o texto aparece na tela, pronto para copiar
-- ⌨️ **Atalhos globais**: grave e dite de qualquer programa, com as teclas que você escolher
+- ⌨️ **Atalhos globais**: grave, pause e dite de qualquer programa, com as teclas que você escolher
 
-Onde o sistema não oferece atalhos globais para aplicativos, crie nele atalhos para `griska --record` e `griska --dictate`. Cada comando inicia ou termina, com o Griska aberto.
+Onde o sistema não oferece atalhos globais para aplicativos, crie nele atalhos para `griska --record`, `griska --pause` e `griska --dictate`. Com o Griska aberto, o primeiro e o último iniciam ou terminam, e `--pause` pausa ou retoma.
 
 ## 🛠️ Tecnologias
 

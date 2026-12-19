@@ -96,11 +96,12 @@ pub const CATALOG: Catalog = Catalog {
     shortcuts_not_available: "Global shortcuts aren't available on this system.",
     shortcut_in_use: "{shortcut} is already in use by another program.",
     shortcut_taken: "{shortcut} is already in use by {program}: {action}.",
-    shortcut_repeated: "This combination is already Griska's other shortcut.",
+    shortcut_repeated: "This combination already belongs to another Griska shortcut.",
     shortcut_not_allowed: "Use Ctrl, Alt or Meta with a letter, or a function key.",
     shortcut_refused: "The system didn't accept the shortcut. Try another combination.",
     shortcut_not_changed: "Couldn't change the shortcut: {error}",
     shortcut_record: "Start or stop recording",
+    shortcut_pause: "Pause or resume",
     shortcut_dictate: "Start or finish dictation",
 
     tray_new_recording: "New recording",

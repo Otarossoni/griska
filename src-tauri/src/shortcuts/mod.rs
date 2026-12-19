@@ -1,8 +1,8 @@
-//! Keys that start and stop a recording or a dictation from any program.
+//! Keys that start, pause and stop a recording or a dictation from any program.
 //!
 //! On X11 and on Windows, the app asks for the keys. On Wayland, the desktop owns them, and the app
 //! reaches it in `portal.rs`. Where neither works, the user can give the keys of the system to
-//! `griska --record` and `griska --dictate`.
+//! `griska --record`, `griska --pause` and `griska --dictate`.
 
 #[cfg(target_os = "linux")]
 mod kde;
@@ -38,17 +38,20 @@ const REPEAT_TIME: Duration = Duration::from_millis(700);
 pub enum Action {
     /// Starts a recording or, during one, stops it.
     Record,
+    /// Pauses the recording or the dictation in progress or, while paused, resumes it.
+    Pause,
     /// Starts a dictation or, during one, finishes it.
     Dictate,
 }
 
 impl Action {
-    const ALL: [Action; 2] = [Action::Record, Action::Dictate];
+    const ALL: [Action; 3] = [Action::Record, Action::Pause, Action::Dictate];
 
     /// What is asked of a second instance of the app, which hands it to the first.
     fn from_args<T: AsRef<OsStr>>(args: impl IntoIterator<Item = T>) -> Option<Self> {
         args.into_iter().find_map(|arg| match arg.as_ref().to_str() {
             Some("--record") => Some(Self::Record),
+            Some("--pause") => Some(Self::Pause),
             Some("--dictate") => Some(Self::Dictate),
             _ => None,
         })
@@ -59,6 +62,7 @@ impl Action {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct PerAction<T> {
     record: T,
+    pause: T,
     dictate: T,
 }
 
@@ -66,6 +70,7 @@ impl<T> PerAction<T> {
     fn get(&self, action: Action) -> &T {
         match action {
             Action::Record => &self.record,
+            Action::Pause => &self.pause,
             Action::Dictate => &self.dictate,
         }
     }
@@ -73,12 +78,24 @@ impl<T> PerAction<T> {
     fn get_mut(&mut self, action: Action) -> &mut T {
         match action {
             Action::Record => &mut self.record,
+            Action::Pause => &mut self.pause,
             Action::Dictate => &mut self.dictate,
         }
     }
 }
 
 type Triggers = PerAction<Option<Trigger>>;
+
+impl Triggers {
+    /// Whether another action has the same keys.
+    fn is_repeated(&self, action: Action) -> bool {
+        let wanted = self.get(action);
+        wanted.is_some()
+            && Action::ALL
+                .into_iter()
+                .any(|other| other != action && self.get(other) == wanted)
+    }
+}
 
 /// Who decides the keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -155,6 +172,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     if settings.shortcuts {
         let triggers = Triggers {
             record: parse(settings.record_shortcut),
+            pause: parse(settings.pause_shortcut),
             dictate: parse(settings.dictate_shortcut),
         };
         #[cfg(target_os = "linux")]
@@ -165,9 +183,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         for action in Action::ALL {
             let wanted = triggers.get(action).clone();
             // Said in the settings. The keys may be free the next time.
-            if let Err(Failure::Because(problem)) = register(app, action, wanted.clone()) {
-                let label = wanted.map(|trigger| trigger.label());
-                set_keys(app, action, Keys { label, problem: Some(problem) });
+            if let Err(Failure::Because(problem)) = register(app, action, wanted) {
+                set_keys(app, action, Keys { label: None, problem: Some(problem) });
             }
         }
     }
@@ -216,7 +233,9 @@ fn run(app: &AppHandle, action: Action) {
         Action::Dictate if is_recording => refuse(app, tr().dictation_while_recording),
         // Starting or stopping.
         _ if commands::is_changing(app) => {}
+        Action::Pause if !is_recording && !is_dictating => {}
         Action::Record => tray::start_or_stop(app),
+        Action::Pause => tray::pause_or_resume(app),
         Action::Dictate => tray::start_or_finish_dictation(app),
     }
 }
@@ -311,10 +330,12 @@ pub fn get_shortcuts(app: AppHandle) -> Overview {
 pub fn turn_shortcuts_on(
     app: AppHandle,
     record: Option<String>,
+    pause: Option<String>,
     dictate: Option<String>,
 ) -> Result<bool, String> {
     let triggers = Triggers {
         record: parse(record),
+        pause: parse(pause),
         dictate: parse(dictate),
     };
     #[cfg(target_os = "linux")]
@@ -323,12 +344,12 @@ pub fn turn_shortcuts_on(
     }
     let mut result = Ok(());
     for action in Action::ALL {
-        // One may work without the other.
+        // One may work without the others.
         if let Err(Failure::Because(problem)) =
             register(&app, action, triggers.get(action).clone())
         {
-            let label = triggers.get(action).as_ref().map(Trigger::label);
-            set_keys(&app, action, Keys { label, problem: Some(problem.clone()) });
+            let keys = Keys { label: None, problem: Some(problem.clone()) };
+            set_keys(&app, action, keys);
             result = Err(problem);
         }
     }
@@ -369,10 +390,9 @@ pub fn change_shortcut(
     if let Some(portal) = &app.state::<Shortcuts>().portal {
         return answer(portal.change(action, wanted));
     }
-    let other = Action::ALL.into_iter().find(|other| *other != action);
-    let is_repeated = wanted.is_some()
-        && other.is_some_and(|other| *lock(&app.state::<Shortcuts>().registered).get(other) == wanted);
-    if is_repeated {
+    let mut triggers = lock(&app.state::<Shortcuts>().registered).clone();
+    triggers.get_mut(action).clone_from(&wanted);
+    if triggers.is_repeated(action) {
         return Err(tr().shortcut_repeated.to_owned());
     }
     answer(register(&app, action, wanted))
@@ -404,7 +424,21 @@ mod tests {
     #[test]
     fn a_second_instance_says_what_it_was_opened_for() {
         assert_eq!(Action::from_args(["griska", "--record"]), Some(Action::Record));
+        assert_eq!(Action::from_args(["griska", "--pause"]), Some(Action::Pause));
         assert_eq!(Action::from_args(["griska", "--dictate"]), Some(Action::Dictate));
         assert_eq!(Action::from_args(["griska", "--hidden"]), None);
+    }
+
+    #[test]
+    fn finds_the_same_keys_in_any_other_action() {
+        let keys = |text: &str| parse(Some(text.to_owned()));
+        let triggers = Triggers {
+            record: keys("Meta+Alt+G"),
+            pause: None,
+            dictate: keys("Meta+Alt+G"),
+        };
+        assert!(triggers.is_repeated(Action::Record) && triggers.is_repeated(Action::Dictate));
+        assert!(!triggers.is_repeated(Action::Pause));
+        assert!(!Triggers::default().is_repeated(Action::Record));
     }
 }

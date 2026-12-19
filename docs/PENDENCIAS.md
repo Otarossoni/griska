@@ -22,7 +22,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões, trocar a posição e, no modo "Sempre", gravar e ditar com a janela fechada. Conferir que os cliques ao redor chegam ao programa de trás, também no primeiro segundo depois que ela aparece.
   - Por quê: só foi testada no Linux, com o KDE.
 - [ ] **Testar os atalhos globais no Windows e no GNOME**
-  - O quê: ligar a opção, trocar as teclas, gravar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
+  - O quê: ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
   - Por quê: só foram testados no KDE com Wayland, e em parte no X11. No GNOME, as teclas são pedidas de outra forma.
 - [ ] **Escolher um atalho que já é de outro programa**
   - O quê: ao pressionar a combinação no campo, avisar quem a usa. Uma saída a testar é bloquear os atalhos do sistema só durante a escolha.

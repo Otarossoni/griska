@@ -6,7 +6,7 @@ import { useShortcuts } from "@/lib/use-shortcuts";
 import { SettingRow } from "./SettingsCard";
 import { ShortcutField } from "./ShortcutField";
 
-const actions = ["record", "dictate"] as const;
+const actions = ["record", "pause", "dictate"] as const;
 
 type ShortcutSettingsProps = {
   /** `undefined` while loading. */
@@ -52,7 +52,13 @@ export function ShortcutSettings({ settings, save, onError }: ShortcutSettingsPr
             <SettingRow
               key={action}
               label={texts[action]}
-              help={problem && <span className="text-warning">{problem}</span>}
+              help={
+                problem ? (
+                  <span className="text-warning">{problem}</span>
+                ) : (
+                  action === "pause" && texts.pauseHelp
+                )
+              }
             >
               {isUnsupported ? (
                 <code className="text-sm text-soft select-text">{`griska --${action}`}</code>

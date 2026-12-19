@@ -319,6 +319,7 @@ pub struct Catalog {
     pub shortcut_not_changed: &'static str,
     /// How the system lists the shortcut.
     pub shortcut_record: &'static str,
+    pub shortcut_pause: &'static str,
     pub shortcut_dictate: &'static str,
 
     pub tray_new_recording: &'static str,

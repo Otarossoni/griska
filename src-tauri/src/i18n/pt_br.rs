@@ -94,11 +94,12 @@ pub const CATALOG: Catalog = Catalog {
     shortcuts_not_available: "Os atalhos globais não estão disponíveis neste sistema.",
     shortcut_in_use: "{shortcut} já está em uso por outro programa.",
     shortcut_taken: "{shortcut} já está em uso por {program}: {action}.",
-    shortcut_repeated: "Esta combinação já é o outro atalho do Griska.",
+    shortcut_repeated: "Esta combinação já é de outro atalho do Griska.",
     shortcut_not_allowed: "Use Ctrl, Alt ou Meta com uma letra, ou uma tecla de função.",
     shortcut_refused: "O sistema não aceitou o atalho. Tente outra combinação.",
     shortcut_not_changed: "Não foi possível mudar o atalho: {error}",
     shortcut_record: "Iniciar ou parar a gravação",
+    shortcut_pause: "Pausar ou retomar",
     shortcut_dictate: "Iniciar ou finalizar o ditado",
 
     tray_new_recording: "Nova gravação",

@@ -81,7 +81,16 @@ pub async fn conflict(connection: &Connection, id: &str, label: &str) -> Option<
     let used = keys
         .into_iter()
         .find(|(keys,)| keys.first().is_some_and(|key| *key != 0))?;
-    let owners = owners(connection, used).await.ok()?;
+    of_others(&owners(connection, used).await.ok()?, label)
+}
+
+/// Who has the keys that the app would like, as a text for the user.
+pub async fn taken_by_others(connection: &Connection, wanted: &Trigger) -> Option<String> {
+    let owners = owners(connection, sequence(wanted)).await.ok()?;
+    of_others(&owners, &wanted.label())
+}
+
+fn of_others(owners: &[Owner], label: &str) -> Option<String> {
     owners
         .iter()
         .find(|(_, _, component, ..)| component != APP_ID)

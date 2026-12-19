@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Settings } from "./use-settings";
 import { useTauriEvent } from "./use-tauri-event";
 
-export type ShortcutAction = "record" | "dictate";
+export type ShortcutAction = "record" | "pause" | "dictate";
 
 type Keys = {
   /** As the system calls them. `null` without any. */
@@ -20,7 +20,11 @@ type AllKeys = Record<ShortcutAction, Keys>;
  */
 type Support = "app" | "prompt" | "system" | "none";
 
-const settingOf = { record: "recordShortcut", dictate: "dictateShortcut" } as const;
+const settingOf = {
+  record: "recordShortcut",
+  pause: "pauseShortcut",
+  dictate: "dictateShortcut",
+} as const;
 
 /** The settings keep what the user chose. The keys in use come from Rust, and may be others. */
 export function useShortcuts(
@@ -58,9 +62,13 @@ export function useShortcuts(
 
   async function turn(isOn: boolean) {
     if (!settings) return;
-    const { recordShortcut: record, dictateShortcut: dictate } = settings;
+    const {
+      recordShortcut: record,
+      pauseShortcut: pause,
+      dictateShortcut: dictate,
+    } = settings;
     const isDone = await (isOn
-      ? ask("turn_shortcuts_on", { record, dictate })
+      ? ask("turn_shortcuts_on", { record, pause, dictate })
       : ask("turn_shortcuts_off"));
     if (isDone) save({ shortcuts: isOn });
   }

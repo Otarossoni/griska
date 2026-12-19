@@ -25,7 +25,7 @@ use tauri::{
 };
 use zbus::{fdo::DBusProxy, message::Type, Connection, MatchRule, MessageStream};
 
-use super::{activate, kde, keys, set_keys, Action, Failure, Keys, Support, Triggers};
+use super::{activate, kde, keys, set_keys, Action, Failure, Keys, PerAction, Support, Triggers};
 use crate::i18n::{fill, tr};
 
 /// Of linux/com.otarossoni.griska.desktop, which the portal requires. Once users have chosen their
@@ -73,6 +73,7 @@ impl Desktop {
     fn id(self, action: Action, triggers: &Triggers) -> String {
         let name = match action {
             Action::Record => "record",
+            Action::Pause => "pause",
             Action::Dictate => "dictate",
         };
         match (self, triggers.get(action)) {
@@ -85,6 +86,7 @@ impl Desktop {
 fn action_of(id: &str) -> Option<Action> {
     match id.split(':').next()? {
         "record" => Some(Action::Record),
+        "pause" => Some(Action::Pause),
         "dictate" => Some(Action::Dictate),
         _ => None,
     }
@@ -276,7 +278,7 @@ async fn work(app: AppHandle, orders: Sender<Order>, mut received: Receiver<Orde
                 let mut triggers = wanted.clone();
                 triggers.get_mut(action).clone_from(&trigger);
                 let result = match &bound {
-                    _ if trigger.is_some() && triggers.record == triggers.dictate => {
+                    _ if triggers.is_repeated(action) => {
                         Err(Failure::Because(tr().shortcut_repeated.to_owned()))
                     }
                     Some(bound) if desktop == Desktop::Kde => {
@@ -386,15 +388,32 @@ async fn bind(
     };
     let is_known = |id: &str| known.iter().any(|shortcut| shortcut.id() == id);
 
+    // Without the keys of other programs, which would go on receiving them.
+    let mut free = triggers.clone();
+    let mut problems = PerAction::<Option<String>>::default();
+    if desktop == Desktop::Kde {
+        for action in Action::ALL {
+            let is_settled = !is_asked && is_known(&desktop.id(action, triggers));
+            let Some(trigger) = triggers.get(action).as_ref().filter(|_| !is_settled) else {
+                continue;
+            };
+            if let Some(problem) = kde::taken_by_others(&connection, trigger).await {
+                *problems.get_mut(action) = Some(problem);
+                *free.get_mut(action) = None;
+            }
+        }
+    }
+
     let mut asked = Vec::new();
     for action in Action::ALL {
-        let trigger = triggers.get(action);
+        let trigger = free.get(action);
         // The portal of KDE keeps an action without keys, to give it some later.
         if trigger.is_none() && desktop != Desktop::Kde {
             continue;
         }
         let description = match action {
             Action::Record => tr().shortcut_record,
+            Action::Pause => tr().shortcut_pause,
             Action::Dictate => tr().shortcut_dictate,
         };
         let preferred = trigger.as_ref().map(|trigger| trigger.portal());
@@ -403,9 +422,9 @@ async fn bind(
                 .preferred_trigger(preferred.as_deref()),
         );
     }
-    // The user removed them in the settings of the system, and did not ask for them again.
-    let is_forgotten =
-        desktop == Desktop::Kde && !is_asked && !(is_known("record") && is_known("dictate"));
+    // The user removed them in the settings of the system, and did not ask for them again. With
+    // only some of them, the others came with a new version, and the desktop asks about those.
+    let is_forgotten = desktop == Desktop::Kde && !is_asked && known.is_empty();
     if is_forgotten {
         return Err(Failure::Because(tr().shortcut_refused.to_owned()));
     }
@@ -428,13 +447,20 @@ async fn bind(
             if !is_known(&id) {
                 continue;
             }
-            let trigger = triggers.get(action).as_ref();
+            let trigger = free.get(action).as_ref();
             let label = trigger.map(|trigger| trigger.label());
             let problem = match kde::change(&connection, &id, trigger).await {
                 Err(Failure::Because(problem)) => Some(problem),
                 _ => None,
             };
             set_keys(app, action, Keys { label, problem });
+        }
+    }
+    for action in Action::ALL {
+        // The user may have chosen others in the dialog.
+        if problems.get(action).is_some() && keys(app, action).label.is_none() {
+            let problem = problems.get_mut(action).take();
+            set_keys(app, action, Keys { label: None, problem });
         }
     }
     let bound = Bound {
@@ -486,7 +512,9 @@ fn show(app: &AppHandle, desktop: Desktop, shortcuts: &[Shortcut]) {
             .find(|shortcut| action_of(shortcut.id()) == Some(action))
             .map(|shortcut| label_of(desktop, shortcut.trigger_description()))
             .filter(|label| !label.is_empty());
-        set_keys(app, action, Keys { label, problem: None });
+        // Still without keys, for the same reason.
+        let problem = keys(app, action).problem.filter(|_| label.is_none());
+        set_keys(app, action, Keys { label, problem });
     }
 }
 
@@ -544,6 +572,7 @@ mod tests {
     fn only_gnome_gets_a_new_shortcut_for_new_keys() {
         let triggers = Triggers {
             record: "Meta+Alt+R".parse().ok(),
+            pause: None,
             dictate: None,
         };
         assert_eq!(Desktop::Gnome.id(Action::Record, &triggers), "record:Meta+Alt+R");
