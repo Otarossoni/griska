@@ -32,8 +32,8 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - Por quê: a captura do som do computador tem código próprio do Windows.
 - [ ] Pausar e retomar
 - [ ] Cortar trechos do áudio
-- [ ] **Exportar gravações**
-  - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição.
+- [x] **Exportar gravações**
+  - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT.
   - Por quê: substitui a escolha da pasta onde as gravações são salvas. Trocar de pasta exigiria mover a biblioteca inteira, com risco de falhar no meio ou de ela sumir com um disco desconectado.
 - [x] **Abrir a pasta das gravações em Configurações**
   - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
@@ -56,7 +56,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: baixar o modelo, transcrever nos modos manual e automático, e medir o tempo e a memória.
   - Por quê: só foi testada em um computador potente com Linux, com até 10 minutos de áudio repetido. O uso de memória chega a cerca de 2 GB.
 - [ ] Clicar numa fala da transcrição leva o áudio àquele ponto
-- [ ] Exportar para Markdown, TXT e SRT
+- [ ] Exportar também para Markdown e SRT
 - [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
 - [ ] Diferenciar os participantes remotos entre si (sem previsão)

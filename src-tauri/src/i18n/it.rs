@@ -77,6 +77,16 @@ pub const CATALOG: Catalog = Catalog {
     history_not_saved: "Impossibile salvare la cronologia delle dettature: {error}",
     history_not_read: "Impossibile leggere la cronologia delle dettature: {error}",
 
+    export_choose_folder: "Scegli dove salvare le registrazioni",
+    export_done: "Registrazioni esportate: {count} di {total}. Cartella: {folder}.",
+    export_missing: "Non esportate: {titles}.",
+    export_failed: "Impossibile copiare i file: {error}.",
+    export_inside_library: "Scegli una cartella esterna a quella delle registrazioni di Griska.",
+    export_no_space: "Non c’è spazio sufficiente su questo disco per esportare le registrazioni.",
+    speaker_microphone: "Tu",
+    speaker_system: "Altri",
+    no_speech: "Nessun parlato rilevato",
+
     tray_new_recording: "Nuova registrazione",
     tray_stop_recording: "Interrompi registrazione",
     tray_new_dictation: "Nuova dettatura",

@@ -1,0 +1,418 @@
+//! Copies of the recordings for use outside the app: one folder each, with the audio and the
+//! transcript as text.
+
+use std::{
+    fs::{self, OpenOptions},
+    io,
+    path::{Path, PathBuf},
+};
+
+use chrono::DateTime;
+
+use crate::i18n::{fill, tr};
+use crate::{
+    library::{
+        Library, LibraryError, Metadata, RecordingState, RecordingSummary, TrackKind,
+        TranscriptionState,
+    },
+    storage::available_bytes,
+    transcription::transcript::Transcript,
+};
+
+const TRANSCRIPT_FILE: &str = "transcript.txt";
+/// Marks a folder still being copied, so that an interrupted export does not look complete.
+const PARTIAL_SUFFIX: &str = ".griska-partial";
+/// File systems allow 255 bytes in a name. Leaves room for the suffixes.
+const MAX_NAME_BYTES: usize = 200;
+const MAX_NAME_CHARS: usize = 80;
+
+/// Copies the recordings `ids`, or all of them, into `destination`. Never replaces what is there.
+/// Gives a text that says how it went.
+pub fn export(
+    library: &Library,
+    ids: Option<&[String]>,
+    destination: &Path,
+) -> Result<String, String> {
+    let is_inside = match (destination.canonicalize(), library.root().canonicalize()) {
+        (Ok(destination), Ok(root)) => destination.starts_with(root),
+        _ => false,
+    };
+    if is_inside {
+        return Err(tr().export_inside_library.to_owned());
+    }
+
+    let mut recordings = library.list();
+    if let Some(ids) = ids {
+        recordings.retain(|recording| ids.contains(&recording.metadata.id));
+    }
+    let needed: u64 = recordings
+        .iter()
+        .map(|recording| recording.size_bytes)
+        .sum();
+    if available_bytes(destination).is_ok_and(|available| available < needed) {
+        return Err(tr().export_no_space.to_owned());
+    }
+
+    let mut failed: Vec<&str> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    for recording in &recordings {
+        if let Err(error) = export_one(library, recording, destination) {
+            failed.push(&recording.metadata.title);
+            let message = match error {
+                LibraryError::Io(error) => fill(tr().export_failed, &[("error", &error)]),
+                other => other.to_string(),
+            };
+            if !errors.contains(&message) {
+                errors.push(message);
+            }
+        }
+    }
+
+    let mut report = fill(
+        tr().export_done,
+        &[
+            ("count", &(recordings.len() - failed.len())),
+            ("total", &recordings.len()),
+            ("folder", &destination.display()),
+        ],
+    );
+    if !failed.is_empty() {
+        let missing = fill(tr().export_missing, &[("titles", &failed.join("; "))]);
+        report = format!("{report} {missing} {}", errors.join(" "));
+    }
+    Ok(report)
+}
+
+fn export_one(
+    library: &Library,
+    recording: &RecordingSummary,
+    destination: &Path,
+) -> Result<(), LibraryError> {
+    let metadata = &recording.metadata;
+    if matches!(
+        metadata.state,
+        RecordingState::Recording | RecordingState::Converting
+    ) {
+        return Err(LibraryError::Busy);
+    }
+
+    let source = library.dir(&metadata.id)?;
+    let transcript = match metadata.transcription {
+        TranscriptionState::Done => Some(library.load_transcript(&metadata.id)?),
+        TranscriptionState::None | TranscriptionState::Pending => None,
+    };
+
+    let name = folder_name(&metadata.title, &metadata.id);
+    let partial = create_folder(destination, &name, PARTIAL_SUFFIX)?;
+    let result = copy_audio(&source, &partial)
+        .and_then(|()| match &transcript {
+            Some(transcript) => {
+                fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript))
+            }
+            None => Ok(()),
+        })
+        .and_then(|()| finish(&partial, destination, &name));
+    if result.is_err() {
+        // Created above, so nothing of the user is in it.
+        let _ = fs::remove_dir_all(&partial);
+    }
+    Ok(result?)
+}
+
+/// Every audio file, even of a recording whose metadata is damaged.
+fn copy_audio(source: &Path, target: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(source)? {
+        let path = entry?.path();
+        let is_audio = path
+            .extension()
+            .is_some_and(|extension| extension == "flac" || extension == "wav");
+        if let (true, Some(name)) = (is_audio, path.file_name()) {
+            let copy = target.join(name);
+            fs::copy(&path, &copy)?;
+            // The user may delete the original or unplug the disk right after.
+            OpenOptions::new().write(true).open(&copy)?.sync_all()?;
+        }
+    }
+    Ok(())
+}
+
+/// `name`, or `name (2)` and so on when it is taken.
+fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
+    (1..).map(move |number: u32| match number {
+        1 => name.to_owned(),
+        _ => format!("{name} ({number})"),
+    })
+}
+
+fn create_folder(parent: &Path, name: &str, suffix: &str) -> io::Result<PathBuf> {
+    for name in candidates(name) {
+        let path = parent.join(format!("{name}{suffix}"));
+        match fs::create_dir(&path) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            result => return result.map(|()| path),
+        }
+    }
+    unreachable!("the names never end")
+}
+
+/// Gives the folder its final name.
+fn finish(partial: &Path, parent: &Path, name: &str) -> io::Result<()> {
+    for name in candidates(name) {
+        let path = parent.join(name);
+        // Also sees a broken link, which `exists` does not.
+        if path.symlink_metadata().is_err() {
+            return fs::rename(partial, path);
+        }
+    }
+    unreachable!("the names never end")
+}
+
+/// The title as a name that Windows and Linux accept.
+fn folder_name(title: &str, id: &str) -> String {
+    let mut name = String::new();
+    for character in title.chars().take(MAX_NAME_CHARS) {
+        let character = match character {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '-',
+            other if other.is_control() => ' ',
+            other => other,
+        };
+        if name.len() + character.len_utf8() > MAX_NAME_BYTES {
+            break;
+        }
+        name.push(character);
+    }
+
+    // Windows drops dots and spaces at the end, and a dot at the start hides the folder on Linux.
+    let name = name
+        .trim()
+        .trim_start_matches('.')
+        .trim_end_matches(['.', ' '])
+        .trim();
+    if name.is_empty() {
+        return id.to_owned();
+    }
+    if is_reserved(name) {
+        return format!("_{name}");
+    }
+    name.to_owned()
+}
+
+/// Names of devices on Windows, with or without an extension.
+fn is_reserved(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim()
+        .to_ascii_uppercase();
+    let is_port = ["COM", "LPT"].iter().any(|port| {
+        stem.strip_prefix(port)
+            .is_some_and(|number| number.len() == 1 && number.chars().all(|c| c.is_ascii_digit()))
+    });
+    is_port || ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
+}
+
+fn as_text(metadata: &Metadata, transcript: &Transcript) -> String {
+    let date = DateTime::parse_from_rfc3339(&metadata.recorded_at)
+        .map(|date| date.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|_| metadata.recorded_at.clone());
+    let mut text = format!("{}\n{date}\n", metadata.title);
+    if transcript.lines.is_empty() {
+        text.push_str(&format!("\n{}\n", tr().no_speech));
+    }
+    for line in &transcript.lines {
+        let speaker = match line.kind {
+            TrackKind::Microphone => tr().speaker_microphone,
+            TrackKind::System => tr().speaker_system,
+        };
+        let time = format_duration(line.start);
+        text.push_str(&format!("\n[{time}] {speaker}: {}\n", line.text));
+    }
+    text
+}
+
+/// `m:ss`, or `h:mm:ss` from one hour on. Mirrors src/lib/format-duration.ts.
+fn format_duration(seconds: f64) -> String {
+    let total = seconds as u64;
+    let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{Local, TimeZone};
+
+    use super::*;
+    use crate::{settings::AudioFormat, transcription::transcript::Line};
+
+    struct Setup {
+        _dir: tempfile::TempDir,
+        library: Library,
+        destination: PathBuf,
+    }
+
+    fn setup() -> Setup {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = dir.path().join("exported");
+        fs::create_dir(&destination).unwrap();
+        Setup {
+            library: Library::new(dir.path().join("recordings")),
+            destination,
+            _dir: dir,
+        }
+    }
+
+    fn add(library: &Library, day: u32, title: &str, state: RecordingState) -> String {
+        let now = Local.with_ymd_and_hms(2026, 12, day, 14, 30, 0).unwrap();
+        let id = library.create(now, AudioFormat::Flac, title).unwrap().id;
+        library
+            .update(&id, |metadata| metadata.state = state)
+            .unwrap();
+        fs::write(library.dir(&id).unwrap().join("microphone.flac"), title).unwrap();
+        id
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn copies_the_audio_and_the_transcript() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 18, "Reunião 14:30", RecordingState::Ready);
+        let line = |kind, start, text: &str| Line {
+            kind,
+            start,
+            end: start + 1.0,
+            text: text.into(),
+        };
+        let transcript = Transcript {
+            version: 1,
+            model: "test".into(),
+            lines: vec![
+                line(TrackKind::Microphone, 5.4, "Bom dia."),
+                line(TrackKind::System, 3725.0, "Até mais."),
+            ],
+        };
+        library.save_transcript(&id, &transcript).unwrap();
+
+        export(&library, None, &destination).unwrap();
+
+        assert_eq!(names(&destination), ["Reunião 14-30"]);
+        let folder = destination.join("Reunião 14-30");
+        assert_eq!(names(&folder), ["microphone.flac", "transcript.txt"]);
+        assert_eq!(
+            fs::read_to_string(folder.join("transcript.txt")).unwrap(),
+            "Reunião 14:30\n2026-12-18 14:30\n\n[0:05] Você: Bom dia.\n\n\
+             [1:02:05] Participantes: Até mais.\n"
+        );
+        assert!(library.load_transcript(&id).is_ok());
+    }
+
+    #[test]
+    fn never_replaces_what_is_there() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        add(&library, 17, "A", RecordingState::Ready);
+        add(&library, 18, "A", RecordingState::Ready);
+        fs::create_dir(destination.join("A")).unwrap();
+
+        export(&library, None, &destination).unwrap();
+
+        assert_eq!(names(&destination), ["A", "A (2)", "A (3)"]);
+        assert!(names(&destination.join("A")).is_empty());
+    }
+
+    #[test]
+    fn copies_only_the_chosen_ones() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 17, "A", RecordingState::Ready);
+        add(&library, 18, "B", RecordingState::Ready);
+
+        export(&library, Some(&[id]), &destination).unwrap();
+
+        assert_eq!(names(&destination), ["A"]);
+    }
+
+    #[test]
+    fn explains_what_was_left_out() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        add(&library, 17, "Pronta", RecordingState::Ready);
+        add(&library, 18, "Salvando", RecordingState::Converting);
+
+        let report = export(&library, None, &destination).unwrap();
+
+        assert_eq!(names(&destination), ["Pronta"]);
+        assert!(report.contains("1 de 2"), "{report}");
+        assert!(report.contains("Salvando"), "{report}");
+        assert!(report.contains(tr().recording_busy), "{report}");
+    }
+
+    #[test]
+    fn damaged_recordings_keep_their_audio() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 18, "A", RecordingState::Ready);
+        fs::write(library.dir(&id).unwrap().join("metadata.json"), "{").unwrap();
+
+        export(&library, None, &destination).unwrap();
+
+        let exported = names(&destination);
+        assert_eq!(names(&destination.join(&exported[0])), ["microphone.flac"]);
+    }
+
+    #[test]
+    fn refuses_the_library_itself() {
+        let Setup { library, _dir, .. } = setup();
+        let id = add(&library, 18, "A", RecordingState::Ready);
+
+        for inside in [library.root().to_owned(), library.dir(&id).unwrap()] {
+            assert!(export(&library, None, &inside).is_err());
+        }
+        assert_eq!(names(library.root()), [id]);
+    }
+
+    #[test]
+    fn names_work_on_every_system() {
+        for (title, expected) in [
+            ("a/b\\c: d?", "a-b-c- d-"),
+            ("..", "id"),
+            ("../fora", "-fora"),
+            (".oculta", "oculta"),
+            ("Fim. ", "Fim"),
+            ("con", "_con"),
+            ("COM1.txt", "_COM1.txt"),
+            ("Contrato", "Contrato"),
+        ] {
+            assert_eq!(folder_name(title, "id"), expected);
+        }
+        assert!(folder_name(&"😀".repeat(120), "id").len() <= MAX_NAME_BYTES);
+    }
+}

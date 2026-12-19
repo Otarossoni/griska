@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import type { Selection } from "../use-selection";
+import { ExportButton } from "./ExportButton";
 
 type SelectionBarProps = {
   selection: Selection;
@@ -52,6 +53,7 @@ export function SelectionBar({ selection, onError }: SelectionBarProps) {
         <Button size="sm" onClick={selectAll} disabled={count === selectableCount}>
           {texts.selectAll(selectableCount)}
         </Button>
+        <ExportButton size="sm" ids={selected.map(({ id }) => id)} onNotice={onError} />
         <Button variant="danger" size="sm" onClick={() => setIsConfirming(true)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
           {t.common.delete}

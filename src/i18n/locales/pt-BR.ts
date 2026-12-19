@@ -172,6 +172,7 @@ export const ptBR = {
     sorts: { date: "Data", name: "Nome", duration: "Duração" },
     view: "Visualização",
     views: { grid: "Grade", list: "Lista" },
+    export: { start: "Exportar", running: "Exportando…" },
     selection: {
       label: "Seleção",
       cancel: "Cancelar seleção",
@@ -406,6 +407,10 @@ export const ptBR = {
         description:
           "Copiar os arquivos é seguro. Mover, renomear, editar ou apagar algo nela pode corromper suas gravações. Para renomear ou excluir, use o Griska.",
       },
+    },
+    exportAll: {
+      label: "Exportar todas as gravações",
+      help: "Copia o áudio e as transcrições, em TXT, para uma pasta à sua escolha.",
     },
     underConstruction: "Em construção",
     underConstructionHelp:

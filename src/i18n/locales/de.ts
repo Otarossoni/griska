@@ -167,6 +167,7 @@ export const de: Messages = {
     sorts: { date: "Datum", name: "Name", duration: "Dauer" },
     view: "Ansicht",
     views: { grid: "Raster", list: "Liste" },
+    export: { start: "Exportieren", running: "Wird exportiert…" },
     selection: {
       label: "Auswahl",
       cancel: "Auswahl aufheben",
@@ -412,6 +413,10 @@ export const de: Messages = {
         description:
           "Das Kopieren der Dateien ist sicher. Wenn Sie darin etwas verschieben, umbenennen, bearbeiten oder löschen, können Ihre Aufnahmen beschädigt werden. Verwenden Sie zum Umbenennen oder Löschen Griska.",
       },
+    },
+    exportAll: {
+      label: "Alle Aufnahmen exportieren",
+      help: "Kopiert Audio und Transkripte (als TXT) in einen Ordner Ihrer Wahl.",
     },
     underConstruction: "In Arbeit",
     underConstructionHelp:

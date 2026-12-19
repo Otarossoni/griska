@@ -29,6 +29,7 @@ sys-locale = "0.3"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 transcribe-rs = { version = "=0.3.11", features = ["onnx"] }
 ureq = "3"

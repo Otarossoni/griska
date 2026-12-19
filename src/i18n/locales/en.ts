@@ -164,6 +164,7 @@ export const en: Messages = {
     sorts: { date: "Date", name: "Name", duration: "Duration" },
     view: "View",
     views: { grid: "Grid", list: "List" },
+    export: { start: "Export", running: "Exporting…" },
     selection: {
       label: "Selection",
       cancel: "Cancel selection",
@@ -396,6 +397,10 @@ export const en: Messages = {
         description:
           "Copying the files is safe. Moving, renaming, editing or deleting anything in it can corrupt your recordings. To rename or delete, use Griska.",
       },
+    },
+    exportAll: {
+      label: "Export all recordings",
+      help: "Copies the audio and the transcripts, as TXT, to a folder of your choice.",
     },
     underConstruction: "Under construction",
     underConstructionHelp:

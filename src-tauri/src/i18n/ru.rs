@@ -74,6 +74,16 @@ pub const CATALOG: Catalog = Catalog {
     history_not_saved: "Не удалось сохранить историю диктовок: {error}",
     history_not_read: "Не удалось прочитать историю диктовок: {error}",
 
+    export_choose_folder: "Выберите, куда сохранить записи",
+    export_done: "Экспортировано записей: {count} из {total}. Папка: {folder}.",
+    export_missing: "Не экспортированы: {titles}.",
+    export_failed: "Не удалось скопировать файлы: {error}.",
+    export_inside_library: "Выберите папку вне папки записей Griska.",
+    export_no_space: "На этом диске недостаточно места для экспорта записей.",
+    speaker_microphone: "Вы",
+    speaker_system: "Собеседники",
+    no_speech: "Речь не обнаружена",
+
     tray_new_recording: "Новая запись",
     tray_stop_recording: "Остановить запись",
     tray_new_dictation: "Новая диктовка",

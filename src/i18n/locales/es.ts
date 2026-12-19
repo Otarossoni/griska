@@ -165,6 +165,7 @@ export const es: Messages = {
     sorts: { date: "Fecha", name: "Nombre", duration: "Duración" },
     view: "Vista",
     views: { grid: "Cuadrícula", list: "Lista" },
+    export: { start: "Exportar", running: "Exportando…" },
     selection: {
       label: "Selección",
       cancel: "Cancelar selección",
@@ -408,6 +409,10 @@ export const es: Messages = {
         description:
           "Copiar los archivos es seguro. Mover, renombrar, editar o eliminar algo en ella puede dañar tus grabaciones. Para cambiar nombres o eliminar, usa Griska.",
       },
+    },
+    exportAll: {
+      label: "Exportar todas las grabaciones",
+      help: "Copia el audio y las transcripciones, en TXT, a la carpeta que elijas.",
     },
     underConstruction: "En construcción",
     underConstructionHelp:

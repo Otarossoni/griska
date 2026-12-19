@@ -173,6 +173,7 @@ export const ru: Messages = {
     sorts: { date: "Дата", name: "Название", duration: "Длительность" },
     view: "Вид",
     views: { grid: "Сетка", list: "Список" },
+    export: { start: "Экспортировать", running: "Экспорт…" },
     selection: {
       label: "Выбор",
       cancel: "Отменить выбор",
@@ -419,6 +420,10 @@ export const ru: Messages = {
         description:
           "Копировать файлы безопасно. Если переместить, переименовать, изменить или удалить что-либо в ней, записи могут повредиться. Чтобы переименовать или удалить запись, используйте Griska.",
       },
+    },
+    exportAll: {
+      label: "Экспортировать все записи",
+      help: "Копирует аудио и расшифровки в формате TXT в выбранную папку.",
     },
     underConstruction: "В разработке",
     underConstructionHelp:

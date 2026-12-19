@@ -3,6 +3,7 @@ mod commands;
 mod convert;
 mod device_test;
 mod dictation;
+mod export;
 mod i18n;
 mod json_file;
 mod library;
@@ -36,6 +37,7 @@ pub fn run() {
         }))
         .plugin(startup::plugin())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             commands::setup(app.handle())?;
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
@@ -96,6 +98,7 @@ pub fn run() {
             commands::get_waveforms,
             commands::open_recording_folder,
             commands::open_recordings_folder,
+            commands::export_recordings,
             commands::transcribe_recording,
             commands::get_transcript,
             commands::get_transcription_state,

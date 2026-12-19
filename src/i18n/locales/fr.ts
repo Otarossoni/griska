@@ -166,6 +166,7 @@ export const fr: Messages = {
     sorts: { date: "Date", name: "Nom", duration: "Durée" },
     view: "Affichage",
     views: { grid: "Grille", list: "Liste" },
+    export: { start: "Exporter", running: "Exportation…" },
     selection: {
       label: "Sélection",
       cancel: "Annuler la sélection",
@@ -412,6 +413,10 @@ export const fr: Messages = {
         description:
           "Copier les fichiers est sans risque. Déplacer, renommer, modifier ou supprimer un élément de ce dossier peut endommager vos enregistrements. Pour renommer ou supprimer, utilisez Griska.",
       },
+    },
+    exportAll: {
+      label: "Exporter tous les enregistrements",
+      help: "Copie l’audio et les transcriptions, en TXT, dans le dossier de votre choix.",
     },
     underConstruction: "En construction",
     underConstructionHelp:

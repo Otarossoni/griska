@@ -11,8 +11,9 @@ use std::{
 };
 
 use chrono::Local;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
 
 use crate::i18n::{self, fill, tr, Clock, Language};
 use crate::{
@@ -22,6 +23,7 @@ use crate::{
         history::{DictatedText, History},
         Dictation, DictationObserver, DictationState,
     },
+    export,
     library::{
         title_date, title_for, title_time, Library, RecordingState, RecordingSummary, TrackKind,
         TranscriptionState,
@@ -698,6 +700,29 @@ pub fn open_recordings_folder(state: State<'_, AppState>) -> Result<(), String> 
     std::fs::create_dir_all(root)
         .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
     open_folder(root)
+}
+
+/// Copies recordings, or all of them without `ids`, to a folder that the user chooses. `None` when
+/// they choose none.
+#[tauri::command(async)]
+pub fn export_recordings(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    ids: Option<Vec<String>>,
+) -> Result<Option<String>, String> {
+    let chosen = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(tr().export_choose_folder)
+        .blocking_pick_folder();
+    let Some(folder) = chosen else {
+        return Ok(None);
+    };
+    let folder = folder
+        .into_path()
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
+    export::export(&state.library, ids.as_deref(), &folder).map(Some)
 }
 
 fn open_folder(dir: &Path) -> Result<(), String> {
