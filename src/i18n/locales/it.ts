@@ -340,13 +340,17 @@ export const it: Messages = {
         title: "Generali",
         description: "Lingua, aspetto e comportamento della finestra.",
       },
+      controls: {
+        title: "Controlli",
+        description: "La pillola e le scorciatoie, per usare Griska senza aprire la finestra.",
+      },
       audio: {
         title: "Audio",
         description: "Dispositivi che catturano la tua voce e l’audio del computer.",
       },
       recording: {
         title: "Registrazione",
-        description: "Formato dei nuovi file e trascrizione.",
+        description: "Formato, trascrizione e cosa succede alla fine.",
       },
       storage: {
         title: "Spazio",
@@ -355,6 +359,12 @@ export const it: Messages = {
       integrations: { title: "Integrazioni", description: "Collega Griska ad altre app." },
       about: { title: "Informazioni", description: "Versione, privacy e aggiornamenti." },
       licenses: { title: "Licenze", description: "Griska e i progetti che utilizza." },
+    },
+    groups: {
+      appearance: "Aspetto",
+      window: "Finestra e sistema",
+      pill: "Pillola",
+      shortcuts: "Scorciatoie",
     },
     language: "Lingua",
     languageHelp: "Scegli la lingua in cui visualizzare Griska.",

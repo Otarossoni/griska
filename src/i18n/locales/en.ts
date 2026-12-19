@@ -334,15 +334,25 @@ export const en: Messages = {
     categoriesLabel: "Categories",
     categories: {
       general: { title: "General", description: "Language, appearance and window behavior." },
+      controls: {
+        title: "Controls",
+        description: "The pill and shortcuts, to use Griska without opening the window.",
+      },
       audio: {
         title: "Audio",
         description: "Devices used to capture your voice and your computer's sound.",
       },
-      recording: { title: "Recording", description: "Format of new files and transcription." },
+      recording: { title: "Recording", description: "Format, transcription and what happens at the end." },
       storage: { title: "Storage", description: "Where recordings are saved on this computer." },
       integrations: { title: "Integrations", description: "Connect Griska to other apps." },
       about: { title: "About", description: "Version, privacy and updates." },
       licenses: { title: "Licenses", description: "Griska and the projects it uses." },
+    },
+    groups: {
+      appearance: "Appearance",
+      window: "Window and system",
+      pill: "Pill",
+      shortcuts: "Shortcuts",
     },
     language: "Language",
     languageHelp: "Choose the language Griska should display.",

@@ -338,13 +338,17 @@ export const es: Messages = {
         title: "General",
         description: "Idioma, apariencia y comportamiento de la ventana.",
       },
+      controls: {
+        title: "Controles",
+        description: "La píldora y los atajos, para usar Griska sin abrir la ventana.",
+      },
       audio: {
         title: "Audio",
         description: "Dispositivos que captan tu voz y el sonido de tu equipo.",
       },
       recording: {
         title: "Grabación",
-        description: "Formato de los archivos nuevos y transcripción.",
+        description: "Formato, transcripción y qué ocurre al terminar.",
       },
       storage: {
         title: "Almacenamiento",
@@ -353,6 +357,12 @@ export const es: Messages = {
       integrations: { title: "Integraciones", description: "Conecta Griska con otras aplicaciones." },
       about: { title: "Acerca de", description: "Versión, privacidad y actualizaciones." },
       licenses: { title: "Licencias", description: "Griska y los proyectos que utiliza." },
+    },
+    groups: {
+      appearance: "Apariencia",
+      window: "Ventana y sistema",
+      pill: "Píldora",
+      shortcuts: "Atajos",
     },
     language: "Idioma",
     languageHelp: "Elige el idioma en que debe mostrarse Griska.",

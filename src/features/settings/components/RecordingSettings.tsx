@@ -56,6 +56,14 @@ export function RecordingSettings({ settings, save }: RecordingSettingsProps) {
           disabled={settings === undefined}
         />
       </SettingRow>
+      <SettingRow label={texts.opensRecording} help={texts.opensRecordingHelp}>
+        <Switch
+          label={texts.opensRecording}
+          isOn={settings?.opensRecording ?? false}
+          onChange={(opensRecording) => save({ opensRecording })}
+          disabled={settings === undefined}
+        />
+      </SettingRow>
     </SettingsCard>
   );
 }

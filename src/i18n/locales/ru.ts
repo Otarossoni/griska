@@ -348,13 +348,17 @@ export const ru: Messages = {
         title: "Общие",
         description: "Язык, оформление и поведение окна.",
       },
+      controls: {
+        title: "Управление",
+        description: "Индикатор и сочетания клавиш для работы с Griska без открытия окна.",
+      },
       audio: {
         title: "Звук",
         description: "Устройства, которые записывают ваш голос и звук компьютера.",
       },
       recording: {
         title: "Запись",
-        description: "Формат новых файлов и расшифровка.",
+        description: "Формат, расшифровка и действия после записи.",
       },
       storage: {
         title: "Хранилище",
@@ -363,6 +367,12 @@ export const ru: Messages = {
       integrations: { title: "Интеграции", description: "Подключите Griska к другим приложениям." },
       about: { title: "О программе", description: "Версия, конфиденциальность и обновления." },
       licenses: { title: "Лицензии", description: "Griska и проекты, которые она использует." },
+    },
+    groups: {
+      appearance: "Оформление",
+      window: "Окно и система",
+      pill: "Индикатор",
+      shortcuts: "Сочетания клавиш",
     },
     language: "Язык",
     languageHelp: "Выберите язык, на котором отображается Griska.",

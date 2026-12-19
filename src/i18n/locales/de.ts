@@ -341,13 +341,17 @@ export const de: Messages = {
         title: "Allgemein",
         description: "Sprache, Erscheinungsbild und Fensterverhalten.",
       },
+      controls: {
+        title: "Steuerung",
+        description: "Pille und Tastenkürzel, um Griska ohne Fenster zu bedienen.",
+      },
       audio: {
         title: "Audio",
         description: "Geräte, die Ihre Stimme und den Ton Ihres Computers aufnehmen.",
       },
       recording: {
         title: "Aufnahme",
-        description: "Format neuer Dateien und Transkription.",
+        description: "Format, Transkription und was am Ende geschieht.",
       },
       storage: {
         title: "Speicher",
@@ -356,6 +360,12 @@ export const de: Messages = {
       integrations: { title: "Integrationen", description: "Verbinden Sie Griska mit anderen Apps." },
       about: { title: "Über", description: "Version, Datenschutz und Updates." },
       licenses: { title: "Lizenzen", description: "Griska und die Projekte, die es verwendet." },
+    },
+    groups: {
+      appearance: "Erscheinungsbild",
+      window: "Fenster und System",
+      pill: "Pille",
+      shortcuts: "Tastenkürzel",
     },
     language: "Sprache",
     languageHelp: "Wählen Sie die Sprache, in der Griska angezeigt wird.",

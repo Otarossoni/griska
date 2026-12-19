@@ -5,15 +5,20 @@ import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Settings as SavedSettings } from "@/lib/use-settings";
 import { AboutSettings } from "./components/AboutSettings";
 import { AudioSettings } from "./components/AudioSettings";
+import { ControlSettings } from "./components/ControlSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
 import { LicensesSettings } from "./components/LicensesSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { StorageSettings } from "./components/StorageSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
 
-/** Their texts are in `categories` of the settings in the catalogs. */
+/**
+ * Their texts are in `categories` of the settings in the catalogs. A new setting goes where its
+ * subject is, not to the general ones for lack of a place. Past some 8 rows, split the screen.
+ */
 const categories = [
   "general",
+  "controls",
   "audio",
   "recording",
   "storage",
@@ -78,6 +83,8 @@ export function Settings({
         </div>
         {category === "general" ? (
           <GeneralSettings settings={settings} save={save} onError={onError} />
+        ) : category === "controls" ? (
+          <ControlSettings settings={settings} save={save} onError={onError} />
         ) : category === "audio" ? (
           <AudioSettings
             settings={settings}

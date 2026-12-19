@@ -341,13 +341,17 @@ export const fr: Messages = {
         title: "Général",
         description: "Langue, apparence et comportement de la fenêtre.",
       },
+      controls: {
+        title: "Contrôles",
+        description: "La pastille et les raccourcis, pour utiliser Griska sans ouvrir la fenêtre.",
+      },
       audio: {
         title: "Audio",
         description: "Appareils qui captent votre voix et le son de votre ordinateur.",
       },
       recording: {
         title: "Enregistrement",
-        description: "Format des nouveaux fichiers et transcription.",
+        description: "Format, transcription et ce qui se passe à la fin.",
       },
       storage: {
         title: "Stockage",
@@ -356,6 +360,12 @@ export const fr: Messages = {
       integrations: { title: "Intégrations", description: "Connectez Griska à d’autres applications." },
       about: { title: "À propos", description: "Version, confidentialité et mises à jour." },
       licenses: { title: "Licences", description: "Griska et les projets qu’il utilise." },
+    },
+    groups: {
+      appearance: "Apparence",
+      window: "Fenêtre et système",
+      pill: "Pastille",
+      shortcuts: "Raccourcis",
     },
     language: "Langue",
     languageHelp: "Choisissez la langue d’affichage de Griska.",

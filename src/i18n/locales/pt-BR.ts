@@ -342,11 +342,15 @@ export const ptBR = {
     categoriesLabel: "Categorias",
     categories: {
       general: { title: "Geral", description: "Idioma, aparência e comportamento da janela." },
+      controls: {
+        title: "Controles",
+        description: "A pílula e os atalhos, para usar o Griska sem abrir a janela.",
+      },
       audio: {
         title: "Áudio",
         description: "Dispositivos usados para capturar sua voz e o som do computador.",
       },
-      recording: { title: "Gravação", description: "Formato dos novos arquivos e transcrição." },
+      recording: { title: "Gravação", description: "Formato, transcrição e o que acontece ao terminar." },
       storage: {
         title: "Armazenamento",
         description: "Onde as gravações ficam salvas neste computador.",
@@ -354,6 +358,13 @@ export const ptBR = {
       integrations: { title: "Integrações", description: "Conecte o Griska a outros aplicativos." },
       about: { title: "Sobre", description: "Versão, privacidade e atualizações." },
       licenses: { title: "Licenças", description: "O Griska e os projetos que ele usa." },
+    },
+    /** Titles inside a category. */
+    groups: {
+      appearance: "Aparência",
+      window: "Janela e sistema",
+      pill: "Pílula",
+      shortcuts: "Atalhos",
     },
     language: "Idioma",
     languageHelp: "Escolha o idioma que o Griska deve exibir.",

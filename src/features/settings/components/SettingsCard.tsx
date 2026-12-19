@@ -1,5 +1,24 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useI18n } from "@/i18n/i18n";
+
+type SettingsGroupProps = {
+  title: string;
+  /** A `SettingsCard`. */
+  children: ReactNode;
+};
+
+/** Names a card, on screens with more than one subject. */
+export function SettingsGroup({ title, children }: SettingsGroupProps) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2 not-first:mt-2">
+      <h3 id={id} className="text-md font-semibold text-soft">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 /** Rows of settings, one below the other. */
 export function SettingsCard({ children }: { children: ReactNode }) {
