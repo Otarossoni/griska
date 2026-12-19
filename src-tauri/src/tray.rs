@@ -1,11 +1,18 @@
 //! Icon next to the clock, which keeps the app within reach while its window is hidden.
 
 use std::sync::{Mutex, PoisonError};
+#[cfg(target_os = "linux")]
+use std::{
+    sync::atomic::{AtomicU32, Ordering},
+    time::Duration,
+};
 
+#[cfg(target_os = "linux")]
+use tauri::Emitter;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, Wry,
+    AppHandle, Manager, WebviewWindow, Wry,
 };
 
 use crate::{commands, i18n::tr, pill};
@@ -201,6 +208,8 @@ pub fn exists(app: &AppHandle) -> bool {
 
 /// Brings the window to the front, even if it is minimized or behind others.
 pub fn show_window(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    restore_content(app);
     if let Some(window) = app.get_webview_window("main") {
         // Wayland ignores an app that asks to restore or focus its window, but a window that has
         // just appeared comes to the front.
@@ -218,10 +227,79 @@ pub fn show_window(app: &AppHandle) {
 pub fn hide_window(app: &AppHandle) {
     commands::pause_player(app);
     commands::stop_device_test_in_background(app);
-    if let Some(window) = app.get_webview_window("main") {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = handle.get_webview_window("main") {
+            hide_without_trace(&handle, &window);
+        }
+    });
+}
+
+/// Changes when the window starts to leave and when it is asked to show, which cancels the leaving.
+#[cfg(target_os = "linux")]
+static LEAVING: AtomicU32 = AtomicU32::new(0);
+
+/// The desktop may animate the last picture of a window that closes, and it leaves an outline of
+/// this one, which is transparent around its corners. So the page animates itself, and the last
+/// picture is empty.
+#[cfg(target_os = "linux")]
+fn hide_without_trace(app: &AppHandle, window: &WebviewWindow) {
+    use gtk::prelude::WidgetExt;
+
+    /// The same as `DURATION_MS` in `window-leaving.ts`.
+    const LEAVING_TIME: Duration = Duration::from_millis(130);
+    /// Enough to draw the empty picture, and too short to notice.
+    const DRAWING_TIME: Duration = Duration::from_millis(50);
+
+    let Ok(content) = window.default_vbox() else {
         let _ = window.hide();
         pill::refresh(app);
-    }
+        return;
+    };
+    let leaving = LEAVING.fetch_add(1, Ordering::Relaxed) + 1;
+    let is_cancelled = move || LEAVING.load(Ordering::Relaxed) != leaving;
+    let _ = app.emit_to("main", "window-leaving", true);
+    let app = app.clone();
+    let window = window.clone();
+    glib::timeout_add_local_once(LEAVING_TIME, move || {
+        if is_cancelled() {
+            return;
+        }
+        content.set_opacity(0.0);
+        glib::timeout_add_local_once(DRAWING_TIME, move || {
+            if is_cancelled() {
+                return;
+            }
+            let _ = window.hide();
+            content.set_opacity(1.0);
+            let _ = app.emit_to("main", "window-leaving", false);
+            pill::refresh(&app);
+        });
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hide_without_trace(app: &AppHandle, window: &WebviewWindow) {
+    let _ = window.hide();
+    pill::refresh(app);
+}
+
+/// Cancels a leaving that has not ended.
+#[cfg(target_os = "linux")]
+fn restore_content(app: &AppHandle) {
+    use gtk::prelude::WidgetExt;
+
+    LEAVING.fetch_add(1, Ordering::Relaxed);
+    let _ = app.emit_to("main", "window-leaving", false);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(Ok(content)) = handle
+            .get_webview_window("main")
+            .map(|window| window.default_vbox())
+        {
+            content.set_opacity(1.0);
+        }
+    });
 }
 
 pub fn quit_app(app: &AppHandle) {

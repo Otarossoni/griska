@@ -9,6 +9,7 @@ import { syncClock } from "./lib/clock";
 import { applyTheme, storedTheme } from "./lib/theme";
 import type { Settings } from "./lib/use-settings";
 import { loadRegion } from "./lib/week";
+import { animateWindowLeaving } from "./lib/window-leaving";
 import "./styles/global.css";
 
 applyTheme(storedTheme());
@@ -27,6 +28,7 @@ if (!root) throw new Error("Root element not found");
 
 /** Both windows load this page. */
 const isPill = isTauri() && getCurrentWindow().label === "pill";
+if (isTauri() && !isPill) animateWindowLeaving();
 
 createRoot(root).render(
   <StrictMode>
