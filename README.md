@@ -33,6 +33,7 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 - [Rust](https://www.rust-lang.org/tools/install) 1.90 ou mais novo
 - [Dependências do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema
 - No Linux, também os arquivos de desenvolvimento do ALSA: `libasound2-dev` no Debian e no Ubuntu, `alsa-lib-devel` no Fedora, `alsa-lib` no Arch
+- No Linux com Wayland, a `gtk-layer-shell`, para a pílula na tela: `libgtk-layer-shell0` no Debian e no Ubuntu, `gtk-layer-shell` no Fedora e no Arch. Sem ela, o app funciona, mas a pílula fica desligada. Os pacotes do Griska já a instalam
 
 ### Clonar e executar
 

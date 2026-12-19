@@ -13,9 +13,10 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: ligar a opção, reiniciar e conferir que o app abre só na bandeja. Desligar pelo Gerenciador de Tarefas e conferir que a opção aparece desligada.
   - Por quê: só foi testada no Linux, com o KDE.
 - [x] Mostrar a gravação ou o ditado em uma pílula no canto da tela, com a janela fora de vista
-- [ ] **Incluir a `gtk-layer-shell` nos pacotes do Linux**
-  - O quê: declarar a biblioteca como dependência nos pacotes e levá-la no AppImage, com a licença dela.
-  - Por quê: no Wayland, a pílula depende dela. Sem a biblioteca, o app abre, mas a opção fica desligada.
+- [x] Declarar a `gtk-layer-shell`, usada pela pílula, nos pacotes do Linux
+- [ ] **Corrigir o AppImage em placas NVIDIA**
+  - O quê: abrir o AppImage em um computador com NVIDIA e corrigir a janela, que pode aparecer vazia ou incompleta.
+  - Por quê: o AppImage roda em X11. Nesse modo, com uma RTX 5070 em uma tela virtual, o WebKit não desenhou a janela (`Failed to create GBM buffer`). Com `WEBKIT_DISABLE_DMABUF_RENDERER=1`, desenhou só partes dela. Com o driver Mesa, funcionou.
 - [ ] **Testar a pílula no Windows**
   - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões e trocar a posição. Conferir que os cliques ao redor chegam ao programa de trás.
   - Por quê: só foi testada no Linux, com o KDE.
