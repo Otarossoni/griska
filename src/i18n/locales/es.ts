@@ -229,7 +229,7 @@ export const es: Messages = {
 
   recording: {
     openFolder: "Abrir carpeta",
-    delete: "Eliminar grabación",
+    moreActions: "Más acciones",
     rename: "Cambiar nombre",
     renameTitle: (title) => `Cambiar el nombre de ${title}`,
     name: "Nombre de la grabación",

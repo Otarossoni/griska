@@ -236,7 +236,7 @@ export const ptBR = {
 
   recording: {
     openFolder: "Abrir pasta",
-    delete: "Excluir gravação",
+    moreActions: "Mais ações",
     rename: "Renomear",
     renameTitle: (title: string) => `Renomear ${title}`,
     name: "Nome da gravação",

@@ -228,7 +228,7 @@ export const en: Messages = {
 
   recording: {
     openFolder: "Open folder",
-    delete: "Delete recording",
+    moreActions: "More actions",
     rename: "Rename",
     renameTitle: (title) => `Rename ${title}`,
     name: "Recording name",

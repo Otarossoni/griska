@@ -239,7 +239,7 @@ export const ru: Messages = {
 
   recording: {
     openFolder: "Открыть папку",
-    delete: "Удалить запись",
+    moreActions: "Другие действия",
     rename: "Переименовать",
     renameTitle: (title) => `Переименовать: ${title}`,
     name: "Название записи",

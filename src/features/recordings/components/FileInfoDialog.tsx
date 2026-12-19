@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { EllipsisVertical } from "lucide-react";
+import { Info } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/i18n/i18n";
 
@@ -12,7 +12,7 @@ export function FileInfoDialog({ rows }: FileInfoDialogProps) {
     <Dialog.Root>
       <Dialog.Trigger asChild>
         <Button size="icon" aria-label={t.recording.fileDetails} title={t.recording.fileDetails}>
-          <EllipsisVertical size={15} strokeWidth={1.75} aria-hidden="true" />
+          <Info size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>

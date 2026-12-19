@@ -232,7 +232,7 @@ export const fr: Messages = {
 
   recording: {
     openFolder: "Ouvrir le dossier",
-    delete: "Supprimer l’enregistrement",
+    moreActions: "Plus d’actions",
     rename: "Renommer",
     renameTitle: (title) => `Renommer ${title}`,
     name: "Nom de l’enregistrement",

@@ -1,7 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditableTitle } from "@/components/ui/EditableTitle";
 import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
@@ -16,6 +14,7 @@ import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { FileInfoDialog } from "./components/FileInfoDialog";
 import { Player } from "./components/Player";
+import { RecordingMenu } from "./components/RecordingMenu";
 import { TrackList } from "./components/TrackList";
 import { TranscribeButton } from "./components/TranscribeButton";
 import { TranscriptView } from "./components/TranscriptView";
@@ -116,7 +115,6 @@ export function RecordingDetail({
           <span className="text-sm text-muted">{facts.join(" · ")}</span>
         </div>
         <div className="flex gap-2 pb-1">
-          <Button onClick={() => setIsFolderWarning(true)}>{texts.openFolder}</Button>
           {state !== "failed" && (
             <TranscribeButton
               status={transcription.status}
@@ -125,16 +123,6 @@ export function RecordingDetail({
               onShow={showTranscript}
             />
           )}
-          <Button
-            size="icon"
-            aria-label={texts.delete}
-            title={isConverting ? t.common.waitForConversion : texts.delete}
-            onClick={() => setIsConfirming(true)}
-            disabled={isConverting}
-            className="text-record-soft"
-          >
-            <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
-          </Button>
           <FileInfoDialog
             rows={[
               [texts.details.location, `recordings/${id}`],
@@ -146,6 +134,13 @@ export function RecordingDetail({
               [texts.details.size, formatBytes(recording.sizeBytes)],
               [texts.details.created, formatFullDate(recording.recordedAt)],
             ]}
+          />
+          <RecordingMenu
+            id={id}
+            isConverting={isConverting}
+            onOpenFolder={() => setIsFolderWarning(true)}
+            onDelete={() => setIsConfirming(true)}
+            onNotice={onError}
           />
         </div>
       </section>

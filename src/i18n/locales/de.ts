@@ -231,7 +231,7 @@ export const de: Messages = {
 
   recording: {
     openFolder: "Ordner öffnen",
-    delete: "Aufnahme löschen",
+    moreActions: "Weitere Aktionen",
     rename: "Umbenennen",
     renameTitle: (title) => `${title} umbenennen`,
     name: "Name der Aufnahme",
