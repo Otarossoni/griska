@@ -15,7 +15,19 @@ export type SourceStatus = {
 /** Mirrors `RecorderState` in src-tauri/src/recorder/mod.rs. */
 export type RecorderState =
   | { status: "idle" }
-  | { status: "recording"; id: string; startedAtMs: number; sources: SourceStatus[] };
+  | {
+      status: "recording";
+      id: string;
+      title: string;
+      startedAtMs: number;
+      /** Time recorded until `sinceMs` or, while paused, in total. */
+      recordedMs: number;
+      /** `null` while paused. */
+      sinceMs: number | null;
+      sources: SourceStatus[];
+    };
+
+export type ActiveRecording = Extract<RecorderState, { status: "recording" }>;
 
 /** Mirrors `Levels` in src-tauri/src/recorder/session.rs. */
 export type SourcePeaks = Record<keyof AudioSources, number | null>;
@@ -30,14 +42,26 @@ export type Recorder = {
   /** Idle and with at least one device to record. */
   canStart: boolean;
   isStopping: boolean;
+  /** Being stopped or discarded, so nothing else can be asked of it. */
+  isEnding: boolean;
   /** Not a state: it changes 10 times per second. */
   levels: RefObject<SourceLevels>;
   start: () => void;
   /** Stops at once or, if the user chose so, asks first. */
   stop: () => void;
   /** The recording goes on while it is open. */
-  stopQuestion: { isOpen: boolean; confirm: () => void; cancel: () => void };
+  stopQuestion: Question;
+  pause: () => void;
+  resume: () => void;
+  /** Names the recording in progress. */
+  rename: (title: string) => void;
+  /** Always asks first. */
+  discard: () => void;
+  discardQuestion: Question;
 };
+
+type Question = { isOpen: boolean; confirm: () => void; cancel: () => void };
+type Ending = "stop" | "discard";
 
 /** State of the recording, owned by Rust. Failures are texts for the user. */
 export function useRecorder(
@@ -46,21 +70,21 @@ export function useRecorder(
   onError: (message: string) => void,
 ): Recorder {
   const [state, setState] = useState<RecorderState>({ status: "idle" });
-  const [pending, setPending] = useState<"start" | "stop">();
-
-  const [isAskingToStop, setIsAskingToStop] = useState(false);
+  const [pending, setPending] = useState<"start" | Ending>();
+  /** What is waiting for an answer. */
+  const [asked, setAsked] = useState<Ending>();
   const levels = useRef(NO_LEVELS);
 
   useTauriEvent<RecorderState>("recorder-state", (next) => {
     if (next.status === "idle") {
       levels.current = NO_LEVELS;
       // It may have ended by itself, and the question must not come back in the next one.
-      setIsAskingToStop(false);
+      setAsked(undefined);
     }
     setState(next);
   });
   // From the tray.
-  useTauriEvent("stop-requested", askToStop);
+  useTauriEvent("stop-requested", () => ask("stop"));
   useTauriEvent<SourcePeaks>("recorder-levels", (peaks) => {
     levels.current = {
       microphone: addPeak(levels.current.microphone, peaks.microphone ?? 0),
@@ -71,7 +95,7 @@ export function useRecorder(
     if (isTauri()) void invoke<RecorderState>("get_recorder_state").then(setState);
   }, []);
 
-  async function run(action: "start" | "stop", command: () => Promise<unknown>) {
+  async function run(action: "start" | Ending, command: () => Promise<unknown>) {
     if (pending) return;
     setPending(action);
     try {
@@ -83,11 +107,20 @@ export function useRecorder(
     }
   }
 
-  function askToStop() {
-    if (state.status === "recording" && !pending) setIsAskingToStop(true);
+  function ask(ending: Ending) {
+    if (state.status === "recording" && !pending) setAsked(ending);
   }
 
   const stopNow = () => void run("stop", () => invoke("stop_recording"));
+  const discardNow = () => void run("discard", () => invoke("discard_recording"));
+  /** The new state arrives as an event. */
+  const request = (command: string, args?: Record<string, unknown>) =>
+    void invoke(command, args).catch((error: unknown) => onError(String(error)));
+  const question = (ending: Ending, confirm: () => void): Question => ({
+    isOpen: asked === ending,
+    confirm,
+    cancel: () => setAsked(undefined),
+  });
 
   const devices = requestedDevices(audioSources);
   const hasDevice = devices.microphoneId !== undefined || devices.systemId !== undefined;
@@ -96,19 +129,21 @@ export function useRecorder(
     state,
     canStart: state.status === "idle" && !pending && hasDevice,
     isStopping: pending === "stop",
+    isEnding: pending === "stop" || pending === "discard",
     levels,
     start: () => void run("start", () => invoke("start_recording", devices)),
     stop: () => {
       const isDoubleClick =
         state.status === "recording" && Date.now() - state.startedAtMs < DOUBLE_CLICK_MS;
       if (isDoubleClick) return;
-      if (mustConfirmStop) askToStop();
+      if (mustConfirmStop) ask("stop");
       else stopNow();
     },
-    stopQuestion: {
-      isOpen: isAskingToStop,
-      confirm: stopNow,
-      cancel: () => setIsAskingToStop(false),
-    },
+    stopQuestion: question("stop", stopNow),
+    pause: () => request("pause_recording"),
+    resume: () => request("resume_recording"),
+    rename: (title) => request("name_recording", { title }),
+    discard: () => ask("discard"),
+    discardQuestion: question("discard", discardNow),
   };
 }

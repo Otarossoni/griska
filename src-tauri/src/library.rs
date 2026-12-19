@@ -276,14 +276,14 @@ impl Library {
         recordings
     }
 
-    pub fn rename(&self, id: &str, title: &str) -> Result<(), LibraryError> {
+    /// Returns the title as it was saved.
+    pub fn rename(&self, id: &str, title: &str) -> Result<String, LibraryError> {
         self.dir(id)?;
         let title = shorten_title(title);
         if title.is_empty() {
             return Err(LibraryError::EmptyTitle);
         }
-        self.update(id, |metadata| metadata.title = title)?;
-        Ok(())
+        Ok(self.update(id, |metadata| metadata.title = title)?.title)
     }
 
     /// The folder is renamed first, so that an incomplete deletion can be finished by
@@ -293,15 +293,18 @@ impl Library {
         let summary = self.summarize(id).ok_or(LibraryError::NotFound)?;
         match summary.metadata.state {
             RecordingState::Recording | RecordingState::Converting => Err(LibraryError::Busy),
-            RecordingState::Ready | RecordingState::Failed => {
-                let marked = self.root.join(format!("{id}{DELETING_SUFFIX}"));
-                fs::rename(self.dir(id)?, &marked)?;
-                fs::remove_dir_all(&marked).map_err(|error| {
-                    eprintln!("Could not delete {}: {error}", marked.display());
-                    LibraryError::DeletionPending
-                })
-            }
+            RecordingState::Ready | RecordingState::Failed => self.remove_locked(id),
         }
+    }
+
+    /// The caller must hold the lock.
+    fn remove_locked(&self, id: &str) -> Result<(), LibraryError> {
+        let marked = self.root.join(format!("{id}{DELETING_SUFFIX}"));
+        fs::rename(self.dir(id)?, &marked)?;
+        fs::remove_dir_all(&marked).map_err(|error| {
+            eprintln!("Could not delete {}: {error}", marked.display());
+            LibraryError::DeletionPending
+        })
     }
 
     /// Copies the JSON files of a recording, without a change happening in between.
@@ -423,10 +426,10 @@ impl Library {
         }
     }
 
-    /// Removes a recording that failed to start, whatever its state.
+    /// Removes a recording that failed to start or that the user gave up, whatever its state.
     pub fn discard(&self, id: &str) -> Result<(), LibraryError> {
         let _guard = self.lock();
-        Ok(fs::remove_dir_all(self.dir(id)?)?)
+        self.remove_locked(id)
     }
 
     /// Removes what interrupted writes left behind. Takes the lock because a change in

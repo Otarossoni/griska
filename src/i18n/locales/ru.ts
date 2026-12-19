@@ -84,6 +84,11 @@ export const ru: Messages = {
       cancel: "Продолжить запись",
       confirm: "Остановить запись",
     },
+    discardRecording: {
+      title: "Удалить запись?",
+      description: "Всё, что записано до этого момента, будет удалено. Это действие нельзя отменить.",
+      confirm: "Удалить",
+    },
     closeWhileRecording: {
       title: "Остановить запись и закрыть?",
       description: "Запись будет сохранена перед закрытием Griska.",
@@ -129,6 +134,9 @@ export const ru: Messages = {
   recordingBar: {
     label: "Идёт запись",
     stop: "Стоп",
+    pause: "Пауза",
+    resume: "Продолжить",
+    paused: "Приостановлена",
     clock: "Время записи",
   },
 
@@ -142,6 +150,7 @@ export const ru: Messages = {
     action: "записи",
     recording: "Идёт запись",
     stopRecording: "Остановить запись",
+    discardRecording: "Удалить запись",
     startRecording: "Начать запись",
     devices: "Аудиоустройства",
     notInRecording: "Не участвует в этой записи",

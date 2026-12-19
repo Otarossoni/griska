@@ -82,7 +82,7 @@ export function HeroSource({ kind, source, state, levels, isLocked }: HeroSource
         key={isRecording ? state.id : "idle"}
         kind={kind}
         levels={levels}
-        isDimmed={!recorded || recorded.isLost}
+        isDimmed={!recorded || recorded.isLost || (isRecording && state.sinceMs === null)}
       />
     </li>
   );

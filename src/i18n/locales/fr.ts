@@ -75,6 +75,11 @@ export const fr: Messages = {
       cancel: "Continuer l’enregistrement",
       confirm: "Arrêter l’enregistrement",
     },
+    discardRecording: {
+      title: "Abandonner l’enregistrement ?",
+      description: "L’audio enregistré jusqu’ici sera supprimé. Cette action est irréversible.",
+      confirm: "Abandonner",
+    },
     closeWhileRecording: {
       title: "Arrêter l’enregistrement et fermer ?",
       description: "L’enregistrement sera sauvegardé avant la fermeture de Griska.",
@@ -120,6 +125,9 @@ export const fr: Messages = {
   recordingBar: {
     label: "Enregistrement en cours",
     stop: "Arrêter",
+    pause: "Pause",
+    resume: "Reprendre",
+    paused: "En pause",
     clock: "Durée de l’enregistrement",
   },
 
@@ -133,6 +141,7 @@ export const fr: Messages = {
     action: "enregistrer",
     recording: "Enregistrement",
     stopRecording: "Arrêter l’enregistrement",
+    discardRecording: "Abandonner l’enregistrement",
     startRecording: "Démarrer l’enregistrement",
     devices: "Appareils audio",
     notInRecording: "Absent de cet enregistrement",

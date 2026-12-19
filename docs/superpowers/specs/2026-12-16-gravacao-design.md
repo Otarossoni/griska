@@ -17,7 +17,7 @@ Gravar reuniões com o microfone e o áudio do sistema em faixas separadas, para
 
 ## Fora desta etapa
 
-Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notificações do sistema operacional. Estão em `docs/PENDENCIAS.md`.
+Transcrição, corte de áudio, escolha da pasta, atalhos globais e notificações do sistema operacional. Estão em `docs/PENDENCIAS.md`.
 
 ## O que seria um fracasso
 
@@ -56,6 +56,15 @@ Transcrição, pausa, corte de áudio, escolha da pasta, atalhos globais e notif
 - Se um dispositivo for desconectado, sua faixa segue em silêncio, a outra continua e o app avisa. Não há reconexão automática. **(proposta)**
 - Se todas as fontes forem perdidas, o app para e salva. **(proposta)**
 - Com menos de 500 MB livres, ou com 12 horas de gravação, para, salva e avisa dentro do app. O limite de 12 horas evita passar do tamanho máximo de um WAV (4 GB). **(proposta)**
+
+### Pausar, dar nome e descartar
+- Pausar congela o tempo e as ondas. O que for dito na pausa não é salvo. Para o fim dela não entrar, a gravação só recomeça 50 ms depois de "Retomar". As duas faixas continuam alinhadas.
+- Os dispositivos ficam abertos durante a pausa, para retomar na hora e sem risco de falha. Por isso, o sistema continua mostrando que o microfone está em uso.
+- A pausa não conta para o limite de 12 horas. O aviso de disco quase cheio continua valendo, e parar durante a pausa funciona como sempre.
+- O nome pode ser mudado durante a gravação, no banner da tela "Início".
+- "Descartar" fica no mesmo banner e sempre pergunta antes. Apaga o áudio definitivamente, sem passar pela biblioteca.
+- A barra das outras telas também pausa e retoma, mas não descarta.
+- O menu da bandeja tem "Pausar gravação", que vira "Retomar gravação" durante a pausa e fica desativado sem gravação. Não abre a janela. **(decisão do usuário)**
 
 ### Parar
 - Os arquivos WAV são finalizados e a gravação aparece na biblioteca.

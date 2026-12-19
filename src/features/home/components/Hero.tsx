@@ -1,6 +1,7 @@
-import { Square } from "lucide-react";
+import { Pause, Play, Square, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { EditableTitle } from "@/components/ui/EditableTitle";
 import { RecordingClock } from "@/components/ui/RecordingClock";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
@@ -31,6 +32,9 @@ const wordClass = (word: string) =>
  */
 const clockClass =
   "relative top-1.75 text-clock leading-[calc(var(--text-display)*0.95)] tabular-nums";
+
+/** The state and the name of the recording, as high as the line that they replace. */
+const nameClass = "flex h-9 w-74 flex-col";
 
 /**
  * The same size for both buttons. Each one has its own layer, because the web view may leave
@@ -67,8 +71,11 @@ type HeroProps = {
 
 /** Where a recording starts and, while it lasts, where it is followed. */
 export function Hero({ headline, audioSources, recorder, isDictating }: HeroProps) {
-  const { state, levels, canStart, isStopping, start, stop } = recorder;
+  const { state, levels, canStart, isStopping, isEnding, start, stop } = recorder;
   const { t } = useI18n();
+  const isPaused = state.status === "recording" && state.sinceMs === null;
+  const PauseIcon = isPaused ? Play : Pause;
+  const pauseLabel = isPaused ? t.recordingBar.resume : t.recordingBar.pause;
 
   return (
     <section
@@ -97,30 +104,69 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
             {state.status === "recording" ? (
               <>
                 <div className="flex flex-col gap-0.5">
-                  <h1 className="flex items-center gap-3 text-eyebrow tracking-[-0.02em] text-hero-eyebrow">
-                    <span
-                      aria-hidden="true"
-                      className="size-3 animate-record rounded-full bg-record"
+                  <div className={nameClass}>
+                    <h1
+                      className={cn(
+                        "flex items-center gap-2 text-xs leading-4",
+                        isPaused ? "text-warning" : "text-hero-eyebrow",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-2 rounded-full",
+                          isPaused ? "bg-warning" : "animate-record bg-record",
+                        )}
+                      />
+                      {isPaused ? t.recordingBar.paused : t.home.recording}
+                    </h1>
+                    <EditableTitle
+                      key={`${state.id} ${state.title}`}
+                      title={state.title}
+                      onRename={recorder.rename}
+                      className="text-xl leading-5 font-semibold"
                     />
-                    {t.home.recording}
-                  </h1>
+                  </div>
                   <RecordingClock
-                    since={state.startedAtMs}
+                    recording={state}
                     className={cn(displayClass, clockClass)}
                   />
                 </div>
-                <ActionSlot>
+                <div className="flex gap-2">
+                  <ActionSlot>
+                    <Button
+                      key="stop"
+                      size="lg"
+                      onClick={stop}
+                      disabled={isEnding}
+                      className={cn(actionClass, "bg-background/45")}
+                    >
+                      <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
+                      {isStopping ? t.common.saving : t.home.stopRecording}
+                    </Button>
+                  </ActionSlot>
                   <Button
-                    key="stop"
-                    size="lg"
-                    onClick={stop}
-                    disabled={isStopping}
-                    className={cn(actionClass, "bg-background/45")}
+                    size="iconLg"
+                    variant={isPaused ? "primary" : "outline"}
+                    aria-label={pauseLabel}
+                    title={pauseLabel}
+                    onClick={isPaused ? recorder.resume : recorder.pause}
+                    disabled={isEnding}
+                    className={isPaused ? undefined : "bg-background/45"}
                   >
-                    <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
-                    {isStopping ? t.common.saving : t.home.stopRecording}
+                    <PauseIcon size={15} fill="currentColor" aria-hidden="true" />
                   </Button>
-                </ActionSlot>
+                  <Button
+                    size="iconLg"
+                    aria-label={t.home.discardRecording}
+                    title={t.home.discardRecording}
+                    onClick={recorder.discard}
+                    disabled={isEnding}
+                    className="bg-background/45 text-record-soft"
+                  >
+                    <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                </div>
               </>
             ) : (
               <>
@@ -130,19 +176,23 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
                   </span>
                   <span className={wordClass(t.home.action)}>{t.home.action}</span>
                 </h1>
-                <ActionSlot>
-                  <Button
-                    key="start"
-                    variant="primary"
-                    size="lg"
-                    onClick={start}
-                    disabled={!canStart}
-                    className={actionClass}
-                  >
-                    <span className="size-2.5 shrink-0 rounded-full bg-primary-foreground" />
-                    {t.home.startRecording}
-                  </Button>
-                </ActionSlot>
+                <div className="flex gap-2">
+                  <ActionSlot>
+                    <Button
+                      key="start"
+                      variant="primary"
+                      size="lg"
+                      onClick={start}
+                      disabled={!canStart}
+                      className={actionClass}
+                    >
+                      <span className="size-2.5 shrink-0 rounded-full bg-primary-foreground" />
+                      {t.home.startRecording}
+                    </Button>
+                  </ActionSlot>
+                  {/* The room of the two buttons that a recording has after the first. */}
+                  <div aria-hidden="true" className="w-21 shrink-0" />
+                </div>
               </>
             )}
           </div>

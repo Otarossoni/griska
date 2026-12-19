@@ -79,6 +79,11 @@ export const ptBR = {
       cancel: "Continuar gravando",
       confirm: "Parar gravação",
     },
+    discardRecording: {
+      title: "Descartar a gravação?",
+      description: "O áudio gravado até agora será apagado. Não é possível desfazer.",
+      confirm: "Descartar",
+    },
     closeWhileRecording: {
       title: "Parar a gravação e fechar?",
       description: "A gravação será salva antes de o Griska fechar.",
@@ -126,6 +131,9 @@ export const ptBR = {
   recordingBar: {
     label: "Gravação em andamento",
     stop: "Parar",
+    pause: "Pausar",
+    resume: "Retomar",
+    paused: "Pausada",
     clock: "Tempo de gravação",
   },
 
@@ -140,6 +148,7 @@ export const ptBR = {
     action: "gravar",
     recording: "Gravando",
     stopRecording: "Parar gravação",
+    discardRecording: "Descartar gravação",
     startRecording: "Iniciar gravação",
     devices: "Dispositivos de áudio",
     notInRecording: "Fora desta gravação",

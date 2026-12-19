@@ -242,6 +242,13 @@ pub fn is_recording(app: &AppHandle) -> bool {
     app.state::<AppState>().recorder.state() != RecorderState::Idle
 }
 
+pub fn is_recording_paused(app: &AppHandle) -> bool {
+    matches!(
+        app.state::<AppState>().recorder.state(),
+        RecorderState::Recording { since_ms: None, .. }
+    )
+}
+
 pub fn is_dictating(app: &AppHandle) -> bool {
     app.state::<AppState>().dictation.state() != DictationState::Idle
 }
@@ -274,6 +281,21 @@ pub fn confirm_stop(app: &AppHandle) -> bool {
 pub fn stop_recording_in_background(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || app.state::<AppState>().recorder.stop());
+}
+
+/// Pauses the recording in progress or, if it is paused, resumes it. Does not wait for a recording
+/// that is starting or stopping.
+pub fn toggle_pause_in_background(app: &AppHandle) {
+    let is_paused = is_recording_paused(app);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let recorder = &app.state::<AppState>().recorder;
+        if is_paused {
+            recorder.resume();
+        } else {
+            recorder.pause();
+        }
+    });
 }
 
 /// For when the window is hidden: the playback would go on with no way to stop it in sight.
@@ -511,6 +533,28 @@ pub fn preview_title(pattern: String) -> TitlePreview {
 #[tauri::command(async)]
 pub fn stop_recording(state: State<'_, AppState>) {
     state.recorder.stop();
+}
+
+#[tauri::command(async)]
+pub fn pause_recording(state: State<'_, AppState>) {
+    state.recorder.pause();
+}
+
+#[tauri::command(async)]
+pub fn resume_recording(state: State<'_, AppState>) {
+    state.recorder.resume();
+}
+
+/// Names the recording in progress. A failure arrives as a notice.
+#[tauri::command(async)]
+pub fn name_recording(state: State<'_, AppState>, title: &str) {
+    state.recorder.rename(title);
+}
+
+/// Ends the recording in progress without saving it.
+#[tauri::command(async)]
+pub fn discard_recording(state: State<'_, AppState>) {
+    state.recorder.discard();
 }
 
 /// Measures the devices without saving anything. Replaces the test in progress.

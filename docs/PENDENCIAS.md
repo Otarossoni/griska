@@ -6,6 +6,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 
 - [x] Continuar na bandeja do sistema ao fechar a janela
 - [x] Iniciar e parar a gravação pelo menu da bandeja
+- [x] Pausar e retomar a gravação pelo menu da bandeja
 - [x] Iniciar e finalizar o ditado pelo menu da bandeja
 - [x] Inicializar junto ao sistema, escondido na bandeja
 - [ ] **Testar a inicialização junto ao sistema no Windows**
@@ -14,8 +15,11 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Mostrar no ícone da bandeja que há uma gravação**
   - O quê: usar outra versão do ícone enquanto o app grava. Precisa de um desenho novo.
   - Por quê: com a janela escondida, é fácil esquecer uma gravação ligada.
+- [ ] **Notificar ao iniciar e finalizar uma gravação**
+  - O quê: enviar uma notificação do sistema operacional a cada mudança, com uma opção em Configurações para desligar.
+  - Por quê: confirma o que aconteceu quando a gravação é controlada pela bandeja, com a janela escondida.
 - [ ] **Testar a bandeja no Windows**
-  - O quê: fechar a janela, reabrir pelo ícone e sair pelo menu. Conferir também o ícone em uma barra de tarefas clara.
+  - O quê: fechar a janela, reabrir pelo ícone, pausar e retomar uma gravação e sair pelo menu. Conferir também o ícone em uma barra de tarefas clara.
   - Por quê: só foi testada no Linux, com o KDE. O ícone é quase branco e pode sumir em um fundo claro.
 - [ ] **Notificar quando a gravação parar por falta de espaço**
   - O quê: enviar uma notificação do sistema operacional quando o app parar e salvar a gravação porque o disco está quase cheio.
@@ -24,13 +28,15 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 ## Gravação
 
 - [ ] **Testar a gravação em um computador com Windows**
-  - O quê: gravar, ouvir, desconectar um dispositivo e fechar o app durante uma gravação.
+  - O quê: gravar, pausar, retomar, dar nome, descartar, ouvir, desconectar um dispositivo e fechar o app durante uma gravação.
   - Por quê: o suporte foi programado, mas só o Linux foi testado.
 - [x] Escolher os dispositivos e testá-los em Configurações
 - [ ] **Testar as configurações de áudio no Windows**
   - O quê: escolher dispositivos, reabrir o app e conferir que a escolha continua. Iniciar o teste e conferir as duas barras.
   - Por quê: a captura do som do computador tem código próprio do Windows.
-- [ ] Pausar e retomar
+- [x] Pausar e retomar
+- [x] Dar nome à gravação enquanto ela acontece
+- [x] Descartar a gravação em andamento
 - [ ] Cortar trechos do áudio
 - [x] **Exportar gravações**
   - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT.
@@ -45,6 +51,36 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
   - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.
 - [ ] Atalhos globais de teclado para iniciar e parar
+- [ ] **Ligar e desligar o microfone ou o som do computador durante a gravação**
+  - O quê: um botão para cada fonte. Desligada, a faixa dela segue em silêncio.
+  - Por quê: hoje, para não gravar uma conversa paralela, é preciso pausar tudo e perder o que os outros dizem.
+- [ ] **Reconectar um dispositivo durante a gravação**
+  - O quê: voltar a gravar um dispositivo que foi desconectado e reapareceu.
+  - Por quê: hoje, a faixa dele segue em silêncio até o fim.
+- [ ] **Mostrar o formato e o tamanho estimado durante a gravação**
+  - O quê: exibir, no banner do Início, o formato e o espaço ocupado até o momento.
+  - Por quê: ajuda a decidir se há disco para uma reunião longa.
+- [ ] **Abrir a gravação ao parar**
+  - O quê: ir para a tela da gravação e avisar que ela foi salva.
+  - Por quê: hoje, o app continua no Início, sem confirmar que deu certo.
+
+## Biblioteca
+
+Do protótipo, ainda não feitas.
+
+- [ ] **Menu de ações em cada gravação**
+  - O quê: um botão "⋯" no card e na lista, com renomear, exportar, abrir a pasta e excluir.
+  - Por quê: hoje, é preciso abrir a gravação ou selecioná-la.
+- [ ] **Tocar direto do card ou da lista**
+  - O quê: um botão de tocar e pausar em cada gravação, sem sair da tela.
+  - Por quê: facilita achar a gravação certa.
+- [ ] **Exportar pela tela da gravação, com escolha de formato**
+  - O quê: um botão "Exportar" com WAV, FLAC, MP3 e Opus. MP3 e Opus precisam de bibliotecas com licença compatível.
+  - Por quê: hoje, só dá para exportar pela seleção ou em Configurações, no formato gravado.
+- [ ] Atalhos de teclado: F2 para renomear e Del para excluir
+- [ ] **Mostrar quanto do disco as gravações ocupam**
+  - O quê: separar as gravações dos outros arquivos no indicador da barra lateral. Clicar nele abre Configurações › Armazenamento.
+  - Por quê: hoje, só aparece o total usado e livre.
 
 ## Sobre e licenças
 
@@ -86,6 +122,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Atalho global para iniciar e finalizar**
   - O quê: ditar a partir de qualquer programa, sem abrir o Griska antes.
   - Por quê: o texto vai para outro programa, e trocar de janela atrapalha.
+- [ ] Exportar o ditado em TXT ou Markdown
 - [ ] Testar o ditado em Windows
 
 ## Integrações

@@ -75,6 +75,11 @@ export const es: Messages = {
       cancel: "Seguir grabando",
       confirm: "Detener grabación",
     },
+    discardRecording: {
+      title: "¿Descartar la grabación?",
+      description: "El audio grabado hasta ahora se eliminará. No se puede deshacer.",
+      confirm: "Descartar",
+    },
     closeWhileRecording: {
       title: "¿Detener la grabación y cerrar?",
       description: "La grabación se guardará antes de que Griska se cierre.",
@@ -120,6 +125,9 @@ export const es: Messages = {
   recordingBar: {
     label: "Grabación en curso",
     stop: "Detener",
+    pause: "Pausar",
+    resume: "Reanudar",
+    paused: "En pausa",
     clock: "Tiempo de grabación",
   },
 
@@ -133,6 +141,7 @@ export const es: Messages = {
     action: "grabar",
     recording: "Grabando",
     stopRecording: "Detener grabación",
+    discardRecording: "Descartar grabación",
     startRecording: "Iniciar grabación",
     devices: "Dispositivos de audio",
     notInRecording: "No está en esta grabación",

@@ -1,4 +1,5 @@
 pub mod capture;
+mod clock;
 pub mod session;
 pub mod track;
 
@@ -9,7 +10,7 @@ use std::{
     path::Path,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError},
         Arc, Mutex, PoisonError,
     },
     thread::JoinHandle,
@@ -17,11 +18,12 @@ use std::{
 };
 
 use chrono::Local;
+use clock::Clock;
 use serde::Serialize;
 
 use crate::i18n::tr;
 use crate::{
-    library::{Library, TrackKind},
+    library::{Library, Metadata, TrackKind},
     recovery,
     settings::AudioFormat,
 };
@@ -33,6 +35,9 @@ use session::{
 /// Blocks waiting to be written. At about 20 ms each, enough for a slow disk.
 const QUEUE_BLOCKS: usize = 1_024;
 const LEVELS_INTERVAL: Duration = Duration::from_millis(100);
+/// Sound reaches the app a little after it was heard. Resuming waits for this, so that the end of
+/// the pause is not recorded.
+const DEVICE_DELAY: Duration = Duration::from_millis(50);
 const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
 
 pub enum SourceEvent {
@@ -75,8 +80,13 @@ pub enum RecorderState {
     #[serde(rename_all = "camelCase")]
     Recording {
         id: String,
+        title: String,
         /// Unix time in milliseconds.
         started_at_ms: i64,
+        /// Time recorded until `since_ms` or, while paused, in total.
+        recorded_ms: u64,
+        /// Unix time in milliseconds. `None` while paused.
+        since_ms: Option<i64>,
         sources: Vec<SourceStatus>,
     },
 }
@@ -105,8 +115,27 @@ struct Shared {
 }
 
 struct Active {
-    stop: mpsc::Sender<()>,
+    commands: mpsc::Sender<Command>,
     thread: JoinHandle<()>,
+}
+
+/// What the user asks of a recording in progress.
+enum Command {
+    Pause(Instant),
+    Resume(Instant),
+    Rename(String),
+    Stop,
+    /// Stops without keeping anything.
+    Discard,
+}
+
+/// A recording in progress.
+struct Live {
+    id: String,
+    title: String,
+    started_at_ms: i64,
+    clock: Clock,
+    session: Session,
 }
 
 /// Marks a start or a stop, however it ends.
@@ -168,13 +197,13 @@ impl Recorder {
             return Err(tr().already_recording.to_owned());
         }
 
-        let (stop, stopped) = mpsc::channel();
+        let (commands, received) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let shared = self.shared.clone();
         let title_pattern = title_pattern.to_owned();
         // Audio streams cannot change threads on every system, so one thread owns them.
         let thread = std::thread::spawn(move || {
-            let run = || shared.run(&request, format, &title_pattern, &ready, &stopped);
+            let run = || shared.run(&request, format, &title_pattern, &ready, &received);
             if catch_unwind(AssertUnwindSafe(run)).is_err() {
                 shared.clean_up_after_panic();
             }
@@ -183,16 +212,47 @@ impl Recorder {
         started
             .recv()
             .unwrap_or_else(|_| Err(tr().recording_not_started.to_owned()))?;
-        *active = Some(Active { stop, thread });
+        *active = Some(Active { commands, thread });
         Ok(())
     }
 
     /// Returns once the files are final. Does nothing when idle.
     pub fn stop(&self) {
+        self.end(Command::Stop);
+    }
+
+    /// Returns once nothing is left of the recording. Does nothing when idle.
+    pub fn discard(&self) {
+        self.end(Command::Discard);
+    }
+
+    /// The devices stay open, so that resuming is immediate and cannot fail. What they hear is
+    /// thrown away.
+    pub fn pause(&self) {
+        self.send(Command::Pause(Instant::now()));
+    }
+
+    pub fn resume(&self) {
+        self.send(Command::Resume(Instant::now()));
+    }
+
+    pub fn rename(&self, title: &str) {
+        self.send(Command::Rename(title.to_owned()));
+    }
+
+    /// Does nothing when idle.
+    fn send(&self, command: Command) {
+        if let Some(active) = self.lock_active().as_ref() {
+            // It fails if the recording has just ended by itself.
+            let _ = active.commands.send(command);
+        }
+    }
+
+    fn end(&self, command: Command) {
         let mut active = self.lock_active();
         let _changing = Changing::new(&self.is_changing);
         if let Some(active) = active.take() {
-            let _ = active.stop.send(());
+            let _ = active.commands.send(command);
             if active.thread.join().is_err() {
                 eprintln!("The recording thread panicked while cleaning up");
             }
@@ -229,10 +289,10 @@ impl Shared {
         format: AudioFormat,
         title_pattern: &str,
         ready: &mpsc::Sender<Result<(), String>>,
-        stopped: &Receiver<()>,
+        commands: &Receiver<Command>,
     ) {
         let (sender, events) = mpsc::sync_channel(QUEUE_BLOCKS);
-        let (id, mut session, opened) = match self.prepare(request, format, title_pattern, sender) {
+        let (mut live, opened) = match self.prepare(request, format, title_pattern, sender) {
             Ok(prepared) => prepared,
             Err(message) => {
                 let _ = ready.send(Err(message));
@@ -240,29 +300,27 @@ impl Shared {
             }
         };
 
-        let start = Instant::now();
-        let started_at_ms = Local::now().timestamp_millis();
-        let publish = |session: &Session| {
-            self.set_state(RecorderState::Recording {
-                id: id.clone(),
-                started_at_ms,
-                sources: session.sources(),
-            });
-        };
-        publish(&session);
+        self.publish(&live);
         let _ = ready.send(Ok(()));
         for kind in &opened.failed {
             self.observer.notice(failed_source_message(*kind));
         }
 
         let dropped = &opened.dropped;
-        let reason = self.record(&mut session, start, &events, stopped, dropped, &publish);
+        let reason = self.record(&mut live, &events, commands, dropped);
 
-        let total = start.elapsed().min(MAX_DURATION);
+        let total = live.clock.position(Instant::now()).min(MAX_DURATION);
         drop(opened.streams);
-        for event in events.try_iter() {
-            let _ = write_event(&mut session, event, start);
+        if reason == StopReason::Discarded {
+            self.discard(live);
+            return;
         }
+        for event in events.try_iter() {
+            let _ = write_event(&mut live, event);
+        }
+        let Live {
+            id, mut session, ..
+        } = live;
         self.explain_dropped(&mut session, &opened.dropped);
         match opened.dropped.load(Ordering::Relaxed) {
             0 => {}
@@ -278,6 +336,36 @@ impl Shared {
 
         if let Some(message) = reason.message() {
             self.observer.notice(message);
+        }
+        self.set_state(RecorderState::Idle);
+        self.observer.finished(&id);
+    }
+
+    fn publish(&self, live: &Live) {
+        let recorded = live.clock.position(Instant::now());
+        self.set_state(RecorderState::Recording {
+            id: live.id.clone(),
+            title: live.title.clone(),
+            started_at_ms: live.started_at_ms,
+            recorded_ms: recorded.as_millis() as u64,
+            since_ms: (!live.clock.is_paused()).then(|| Local::now().timestamp_millis()),
+            sources: live.session.sources(),
+        });
+    }
+
+    fn discard(&self, live: Live) {
+        let Live { id, session, .. } = live;
+        // Windows does not delete open files.
+        drop(session);
+        if let Err(error) = self.library.discard(&id) {
+            eprintln!("Could not discard {id}: {error}");
+            self.observer.notice(&error.to_string());
+            // If it is still there, the user must be able to see it and delete it.
+            if self.library.dir(&id).is_ok() {
+                if let Err(error) = recovery::recover_one(&self.library, &id) {
+                    eprintln!("Could not recover {id}: {error}");
+                }
+            }
         }
         self.set_state(RecorderState::Idle);
         self.observer.finished(&id);
@@ -306,7 +394,7 @@ impl Shared {
         format: AudioFormat,
         title_pattern: &str,
         events: SyncSender<SourceEvent>,
-    ) -> Result<(String, Session, Opened), String> {
+    ) -> Result<(Live, Opened), String> {
         if self
             .free_bytes()
             .is_some_and(|free| free < MIN_FREE_TO_START)
@@ -319,11 +407,10 @@ impl Shared {
             return Err(tr().no_device_opened.to_owned());
         }
 
-        let id = self
+        let Metadata { id, title, .. } = self
             .library
             .create(Local::now(), format, title_pattern)
-            .map_err(|error| error.to_string())?
-            .id;
+            .map_err(|error| error.to_string())?;
         let session = self
             .library
             .update(&id, |metadata| {
@@ -336,7 +423,16 @@ impl Shared {
             .and_then(|_| Session::create(self.library.clone(), &id, &opened.sources));
 
         match session {
-            Ok(session) => Ok((id, session, opened)),
+            Ok(session) => {
+                let live = Live {
+                    id,
+                    title,
+                    started_at_ms: Local::now().timestamp_millis(),
+                    clock: Clock::new(Instant::now()),
+                    session,
+                };
+                Ok((live, opened))
+            }
             Err(error) => {
                 let _ = self.library.discard(&id);
                 Err(error.to_string())
@@ -352,15 +448,34 @@ impl Shared {
         }
     }
 
+    /// Does what the user asked since the last call. Returns a reason when it was to stop.
+    fn obey(&self, live: &mut Live, commands: &Receiver<Command>) -> Option<StopReason> {
+        loop {
+            match commands.try_recv() {
+                Ok(Command::Pause(at)) => live.clock.pause(at),
+                Ok(Command::Resume(at)) => live.clock.resume(at + DEVICE_DELAY),
+                Ok(Command::Rename(title)) => match self.library.rename(&live.id, &title) {
+                    Ok(title) => live.title = title,
+                    Err(error) => self.observer.notice(&error.to_string()),
+                },
+                Ok(Command::Discard) => return Some(StopReason::Discarded),
+                Ok(Command::Stop) | Err(TryRecvError::Disconnected) => {
+                    return Some(StopReason::User)
+                }
+                Err(TryRecvError::Empty) => return None,
+            }
+            self.publish(live);
+        }
+    }
+
     fn record(
         &self,
-        session: &mut Session,
-        start: Instant,
+        live: &mut Live,
         events: &Receiver<SourceEvent>,
-        stopped: &Receiver<()>,
+        commands: &Receiver<Command>,
         dropped: &AtomicU64,
-        publish: &dyn Fn(&Session),
     ) -> StopReason {
+        let start = Instant::now();
         let mut last_levels = start;
         let mut last_flush = start;
         // How far the queue was read. After a slow write it is behind the clock, and what is
@@ -368,11 +483,17 @@ impl Shared {
         let mut read_until = start;
 
         loop {
-            match events.recv_timeout(LEVELS_INTERVAL / 4) {
+            let event = events.recv_timeout(LEVELS_INTERVAL / 4);
+            // Before writing, so that nothing heard after a pause is saved.
+            let request = self.obey(live, commands);
+            if request == Some(StopReason::Discarded) {
+                return StopReason::Discarded;
+            }
+            match event {
                 Ok(SourceEvent::Lost { kind }) => {
-                    if let Some(message) = session.lose(kind) {
-                        publish(session);
-                        if session.all_lost() {
+                    if let Some(message) = live.session.lose(kind) {
+                        self.publish(live);
+                        if live.session.all_lost() {
                             return StopReason::AllSourcesLost;
                         }
                         self.observer.notice(message);
@@ -382,7 +503,7 @@ impl Shared {
                     if let SourceEvent::Audio { at, .. } = &event {
                         read_until = *at;
                     }
-                    if let Err(error) = write_event(session, event, start) {
+                    if let Err(error) = write_event(live, event) {
                         eprintln!("Could not write audio: {error}");
                         return StopReason::WriteFailed;
                     }
@@ -394,22 +515,27 @@ impl Shared {
                 }
             }
 
-            if stopped.try_recv() != Err(mpsc::TryRecvError::Empty) {
-                return StopReason::User;
+            if let Some(reason) = request {
+                return reason;
             }
             if last_levels.elapsed() >= LEVELS_INTERVAL {
                 last_levels = Instant::now();
-                self.observer.levels(&session.take_levels());
-                self.explain_dropped(session, dropped);
+                if !live.clock.is_paused() {
+                    self.observer.levels(&live.session.take_levels());
+                }
+                self.explain_dropped(&mut live.session, dropped);
             }
             if last_flush.elapsed() >= FLUSH_INTERVAL {
                 last_flush = Instant::now();
-                if let Some(reason) = limit_reached(start.elapsed(), self.free_bytes()) {
+                if let Some(reason) =
+                    limit_reached(live.clock.position(last_flush), self.free_bytes())
+                {
                     return reason;
                 }
-                if let Err(error) = session
-                    .tick(read_until - start)
-                    .and_then(|()| session.flush())
+                if let Err(error) = live
+                    .session
+                    .tick(live.clock.position(read_until))
+                    .and_then(|()| live.session.flush())
                 {
                     eprintln!("Could not save audio: {error}");
                     return StopReason::WriteFailed;
@@ -419,11 +545,13 @@ impl Shared {
     }
 }
 
-fn write_event(session: &mut Session, event: SourceEvent, start: Instant) -> io::Result<()> {
+fn write_event(live: &mut Live, event: SourceEvent) -> io::Result<()> {
     match event {
-        // Audio from before the start belongs to nobody.
-        SourceEvent::Audio { kind, samples, at } if at > start => {
-            session.audio(kind, &samples, at - start)
+        // Audio from before the start or from a pause belongs to nobody.
+        SourceEvent::Audio { kind, samples, at } if live.clock.includes(at) => {
+            // The block may have begun during a pause.
+            let samples = live.session.last(kind, &samples, live.clock.stretch(at));
+            live.session.audio(kind, samples, live.clock.position(at))
         }
         _ => Ok(()),
     }
@@ -567,6 +695,134 @@ mod tests {
         assert!((0.3..2.0).contains(&metadata.duration_seconds));
         let audio = read(&setup.library.dir(&id).unwrap().join("microphone.wav"));
         assert!(audio.iter().filter(|sample| **sample != 0).count() >= 4_700);
+    }
+
+    fn say(events: &SyncSender<SourceEvent>, value: f32) {
+        for kind in BOTH {
+            events
+                .send(SourceEvent::Audio {
+                    kind: *kind,
+                    samples: vec![value; 4_800],
+                    at: Instant::now(),
+                })
+                .unwrap();
+        }
+    }
+
+    fn pause_state(recorder: &Recorder) -> (u64, bool) {
+        match recorder.state() {
+            RecorderState::Recording {
+                recorded_ms,
+                since_ms,
+                ..
+            } => (recorded_ms, since_ms.is_none()),
+            RecorderState::Idle => panic!("not recording"),
+        }
+    }
+
+    #[test]
+    fn a_pause_is_left_out_of_every_track() {
+        let setup = setup(BOTH, u64::MAX);
+        let recorder = &setup.recorder;
+        recorder.start(request(), AudioFormat::Wav, "").unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        say(&events, 0.5);
+
+        recorder.pause();
+        wait_until(|| pause_state(recorder).1);
+        let (recorded, _) = pause_state(recorder);
+        assert!((200..1_000).contains(&recorded), "{recorded}");
+        // Longer than the interval that fills a silent source.
+        std::thread::sleep(Duration::from_millis(2_500));
+        say(&events, 0.25);
+        std::thread::sleep(Duration::from_millis(100));
+
+        recorder.resume();
+        wait_until(|| !pause_state(recorder).1);
+        std::thread::sleep(Duration::from_millis(100));
+        // Blocks that began long before resuming.
+        for kind in BOTH {
+            events
+                .send(SourceEvent::Audio {
+                    kind: *kind,
+                    samples: [vec![0.25; 48_000], vec![0.5; 48_000]].concat(),
+                    at: Instant::now(),
+                })
+                .unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        say(&events, 0.5);
+        recorder.stop();
+
+        let metadata = &setup.library.list()[0].metadata;
+        let duration = metadata.duration_seconds;
+        assert!((0.4..2.0).contains(&duration), "{duration}");
+        let dir = setup.library.dir(&metadata.id).unwrap();
+        for file in ["microphone.wav", "system.wav"] {
+            let audio = read(&dir.join(file));
+            assert!((audio.len() as f64 / 48_000.0 - duration).abs() < 0.001);
+            let count = |value: i16| audio.iter().filter(|s| **s == value).count();
+            assert!(count(16_384) >= 9_000, "{}", count(16_384));
+            assert_eq!(count(8_192), 0);
+        }
+    }
+
+    #[test]
+    fn can_stop_while_paused() {
+        let setup = setup(BOTH, u64::MAX);
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
+        setup.recorder.pause();
+        std::thread::sleep(Duration::from_millis(600));
+        setup.recorder.stop();
+        let metadata = &setup.library.list()[0].metadata;
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert!(metadata.duration_seconds < 0.5);
+    }
+
+    #[test]
+    fn a_name_given_while_recording_is_kept() {
+        let setup = setup(BOTH, u64::MAX);
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
+        setup.recorder.rename("  Sprint 48 ");
+        wait_until(
+            || matches!(setup.recorder.state(), RecorderState::Recording { title, .. } if title == "Sprint 48"),
+        );
+        // Right before stopping, as when leaving the field by clicking on the button.
+        setup.recorder.rename("Sprint 49");
+        setup.recorder.stop();
+        assert_eq!(setup.library.list()[0].metadata.title, "Sprint 49");
+    }
+
+    #[test]
+    fn discarding_leaves_nothing() {
+        let setup = setup(BOTH, u64::MAX);
+        let recorder = &setup.recorder;
+        for is_paused in [false, true] {
+            recorder.start(request(), AudioFormat::Flac, "").unwrap();
+            say(setup.events.lock().unwrap().as_ref().unwrap(), 0.5);
+            if is_paused {
+                recorder.pause();
+            }
+            recorder.discard();
+            assert_eq!(recorder.state(), RecorderState::Idle);
+            let left = std::fs::read_dir(setup.library.root()).unwrap().count();
+            assert_eq!(left, 0);
+        }
+        assert_eq!(setup.log.finished.lock().unwrap().len(), 2);
+        assert!(setup.log.notices.lock().unwrap().is_empty());
+        // Nothing to act on.
+        recorder.discard();
+        recorder.pause();
+        recorder.resume();
+        recorder.rename("Nobody");
+        assert_eq!(recorder.state(), RecorderState::Idle);
     }
 
     #[test]

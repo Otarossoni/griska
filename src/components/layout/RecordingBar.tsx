@@ -1,15 +1,16 @@
-import { Square } from "lucide-react";
+import { Pause, Play, Square } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
 import { RecordingClock } from "@/components/ui/RecordingClock";
 import { useI18n } from "@/i18n/i18n";
 import { toLoudness } from "@/lib/loudness";
-import type { RecorderState, SourcePeaks, SourceStatus } from "@/lib/use-recorder";
+import { cn } from "@/lib/cn";
+import type { ActiveRecording, Recorder, SourcePeaks } from "@/lib/use-recorder";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
 /** Keeps the levels to itself, because they change 10 times per second. */
-function SourceLevels({ sources }: { sources: SourceStatus[] }) {
+function SourceLevels({ sources, sinceMs }: ActiveRecording) {
   const [levels, setLevels] = useState<SourcePeaks>();
   useTauriEvent<SourcePeaks>("recorder-levels", setLevels);
   const { t } = useI18n();
@@ -27,7 +28,7 @@ function SourceLevels({ sources }: { sources: SourceStatus[] }) {
           <span aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-meter-off">
             <span
               className="block h-full bg-primary transition-[width] duration-100"
-              style={{ width: `${toLoudness(levels?.[kind] ?? 0) * 100}%` }}
+              style={{ width: `${sinceMs === null ? 0 : toLoudness(levels?.[kind] ?? 0) * 100}%` }}
             />
           </span>
         )}
@@ -37,31 +38,43 @@ function SourceLevels({ sources }: { sources: SourceStatus[] }) {
 }
 
 type RecordingBarProps = {
-  recording: Extract<RecorderState, { status: "recording" }>;
-  isStopping: boolean;
-  onStop: () => void;
+  recording: ActiveRecording;
+  recorder: Recorder;
 };
 
 /** Recording in progress, for the screens other than the home, which shows it by itself. */
-export function RecordingBar({ recording, isStopping, onStop }: RecordingBarProps) {
+export function RecordingBar({ recording, recorder }: RecordingBarProps) {
+  const { isStopping, isEnding, pause, resume, stop } = recorder;
   const { t } = useI18n();
+  const isPaused = recording.sinceMs === null;
+  const PauseIcon = isPaused ? Play : Pause;
   return (
     <section
       aria-label={t.recordingBar.label}
       className="flex h-14 shrink-0 items-center gap-6 border-b border-line-subtle bg-surface px-5.5"
     >
       <div className="flex items-center gap-2.5">
-        <span className="size-2.5 animate-record rounded-full bg-record" />
+        <span
+          aria-hidden="true"
+          className={cn("size-2.5 rounded-full", isPaused ? "bg-warning" : "animate-record bg-record")}
+        />
         <RecordingClock
-          since={recording.startedAtMs}
+          recording={recording}
           className="text-lg font-semibold tabular-nums"
         />
+        {isPaused && <span className="text-sm text-warning">{t.recordingBar.paused}</span>}
       </div>
-      <SourceLevels sources={recording.sources} />
-      <Button onClick={onStop} disabled={isStopping}>
-        <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
-        {isStopping ? t.common.saving : t.recordingBar.stop}
-      </Button>
+      <SourceLevels {...recording} />
+      <div className="flex gap-2">
+        <Button onClick={isPaused ? resume : pause} disabled={isEnding}>
+          <PauseIcon size={13} fill="currentColor" aria-hidden="true" />
+          {isPaused ? t.recordingBar.resume : t.recordingBar.pause}
+        </Button>
+        <Button onClick={stop} disabled={isEnding}>
+          <Square size={11} fill="currentColor" aria-hidden="true" className="text-record" />
+          {isStopping ? t.common.saving : t.recordingBar.stop}
+        </Button>
+      </div>
     </section>
   );
 }

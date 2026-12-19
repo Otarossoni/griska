@@ -25,7 +25,10 @@ const source = audioSource([{ id: "mic", name: "Mic", isDefault: true }], {
 const recording = (startedAtMs = 0): RecorderState => ({
   status: "recording",
   id: "1",
+  title: "Sprint",
   startedAtMs,
+  recordedMs: 0,
+  sinceMs: startedAtMs,
   sources: [],
 });
 
@@ -45,7 +48,8 @@ async function mount(mustConfirmStop: boolean, state = recording()) {
   return () => hook;
 }
 
-const stops = () => invoke.mock.calls.filter(([command]) => command === "stop_recording").length;
+const calls = (name: string) => invoke.mock.calls.filter(([command]) => command === name).length;
+const stops = () => calls("stop_recording");
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -96,5 +100,41 @@ describe("stopping", () => {
     const recorder = await mount(true, recording(Date.now()));
     await act(async () => recorder().stop());
     expect(recorder().stopQuestion.isOpen).toBe(false);
+  });
+});
+
+describe("a recording in progress", () => {
+  it("is paused, resumed and named by Rust", async () => {
+    const recorder = await mount(false);
+    await act(async () => recorder().pause());
+    await act(async () => recorder().resume());
+    await act(async () => recorder().rename("Sprint 48"));
+    expect(calls("pause_recording")).toBe(1);
+    expect(calls("resume_recording")).toBe(1);
+    expect(invoke).toHaveBeenCalledWith("name_recording", { title: "Sprint 48" });
+  });
+});
+
+describe("discarding", () => {
+  it("always asks first", async () => {
+    const recorder = await mount(false);
+    await act(async () => recorder().discard());
+    expect(recorder().discardQuestion.isOpen).toBe(true);
+    expect(recorder().stopQuestion.isOpen).toBe(false);
+    await act(async () => recorder().discardQuestion.cancel());
+    expect(calls("discard_recording")).toBe(0);
+
+    await act(async () => recorder().discard());
+    await act(async () => recorder().discardQuestion.confirm());
+    expect(calls("discard_recording")).toBe(1);
+    expect(stops()).toBe(0);
+  });
+
+  it("forgets the question when the recording ends by itself", async () => {
+    const recorder = await mount(false);
+    await act(async () => recorder().discard());
+    await emit("recorder-state", { status: "idle" });
+    await emit("recorder-state", recording());
+    expect(recorder().discardQuestion.isOpen).toBe(false);
   });
 });

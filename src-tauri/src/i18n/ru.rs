@@ -94,6 +94,8 @@ pub const CATALOG: Catalog = Catalog {
 
     tray_new_recording: "Новая запись",
     tray_stop_recording: "Остановить запись",
+    tray_pause_recording: "Приостановить запись",
+    tray_resume_recording: "Продолжить запись",
     tray_new_dictation: "Новая диктовка",
     tray_finish_dictation: "Завершить диктовку",
     tray_open: "Открыть Griska",

@@ -75,6 +75,11 @@ export const it: Messages = {
       cancel: "Continua a registrare",
       confirm: "Interrompi registrazione",
     },
+    discardRecording: {
+      title: "Scartare la registrazione?",
+      description: "L’audio registrato finora verrà eliminato. L’operazione non può essere annullata.",
+      confirm: "Scarta",
+    },
     closeWhileRecording: {
       title: "Interrompere la registrazione e chiudere?",
       description: "La registrazione verrà salvata prima della chiusura di Griska.",
@@ -120,6 +125,9 @@ export const it: Messages = {
   recordingBar: {
     label: "Registrazione in corso",
     stop: "Interrompi",
+    pause: "Pausa",
+    resume: "Riprendi",
+    paused: "In pausa",
     clock: "Durata della registrazione",
   },
 
@@ -133,6 +141,7 @@ export const it: Messages = {
     action: "registrare",
     recording: "Registrazione",
     stopRecording: "Interrompi registrazione",
+    discardRecording: "Scarta registrazione",
     startRecording: "Avvia registrazione",
     devices: "Dispositivi audio",
     notInRecording: "Non in questa registrazione",

@@ -8,6 +8,7 @@ import { useIsMaximized } from "@/lib/use-is-maximized";
 import type { Recorder } from "@/lib/use-recorder";
 import { CloseChoiceDialog } from "./CloseChoiceDialog";
 import { CloseDialog } from "./CloseDialog";
+import { DiscardDialog } from "./DiscardDialog";
 import { NoticeBar } from "./NoticeBar";
 import { RecordingBar } from "./RecordingBar";
 import { Sidebar } from "./sidebar/Sidebar";
@@ -104,8 +105,7 @@ export function AppShell({
           {recorder.state.status === "recording" && !isHomeVisible && (
             <RecordingBar
               recording={recorder.state}
-              isStopping={recorder.isStopping}
-              onStop={recorder.stop}
+              recorder={recorder}
             />
           )}
           <NoticeBar message={notice} onDismiss={onDismissNotice} />
@@ -113,6 +113,7 @@ export function AppShell({
         </div>
       </div>
       <StopDialog question={recorder.stopQuestion} />
+      <DiscardDialog question={recorder.discardQuestion} />
       <CloseDialog />
       <CloseChoiceDialog />
     </div>

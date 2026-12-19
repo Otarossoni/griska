@@ -16,6 +16,7 @@ When it first opens, Griska downloads the transcription model (about 670 MB). On
 
 ### Recording
 - Record your microphone and the computer's sound, on separate tracks
+- Pause and resume, name the recording while it happens, or discard it
 - Recover recordings that were interrupted
 - Start and stop from the system tray
 

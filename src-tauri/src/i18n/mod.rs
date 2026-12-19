@@ -308,6 +308,8 @@ pub struct Catalog {
     // Tray menu.
     pub tray_new_recording: &'static str,
     pub tray_stop_recording: &'static str,
+    pub tray_pause_recording: &'static str,
+    pub tray_resume_recording: &'static str,
     pub tray_new_dictation: &'static str,
     pub tray_finish_dictation: &'static str,
     pub tray_open: &'static str,

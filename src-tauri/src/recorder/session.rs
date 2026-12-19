@@ -20,6 +20,8 @@ pub const MAX_DURATION: Duration = Duration::from_secs(12 * 60 * 60);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopReason {
     User,
+    /// The user does not want the recording.
+    Discarded,
     LowDisk,
     MaxDuration,
     AllSourcesLost,
@@ -30,7 +32,7 @@ impl StopReason {
     /// Text for the user. `None` when stopping was their choice.
     pub fn message(self) -> Option<&'static str> {
         match self {
-            Self::User => None,
+            Self::User | Self::Discarded => None,
             Self::LowDisk => Some(tr().stopped_low_disk),
             Self::MaxDuration => Some(tr().stopped_max_duration),
             Self::AllSourcesLost => Some(tr().stopped_devices_lost),
@@ -85,6 +87,8 @@ struct SessionTrack {
     status: SourceStatus,
     path: PathBuf,
     writer: TrackWriter,
+    sample_rate: u32,
+    channels: usize,
 }
 
 impl Session {
@@ -105,6 +109,8 @@ impl Session {
                 },
                 writer: TrackWriter::create(&path, source.sample_rate, source.channels)?,
                 path,
+                sample_rate: source.sample_rate,
+                channels: usize::from(source.channels),
             });
             saved.push(Track {
                 kind: source.kind,
@@ -135,6 +141,21 @@ impl Session {
             Some(track) if !track.status.is_lost => track.writer.push(samples, end),
             _ => Ok(()),
         }
+    }
+
+    /// The end of a block of audio, up to this duration.
+    pub fn last<'a>(
+        &mut self,
+        kind: TrackKind,
+        samples: &'a [f32],
+        duration: Duration,
+    ) -> &'a [f32] {
+        let Some(track) = self.track(kind) else {
+            return samples;
+        };
+        let frames = (duration.as_secs_f64() * f64::from(track.sample_rate)) as usize;
+        let kept = frames.saturating_mul(track.channels);
+        &samples[samples.len().saturating_sub(kept)..]
     }
 
     /// Returns the text for the user, or `None` if the source was already lost.
@@ -288,6 +309,28 @@ mod tests {
         for track in &metadata.tracks {
             assert_eq!(read(&folder.join(&track.file)).len(), 2 * SECOND);
         }
+    }
+
+    #[test]
+    fn keeps_whole_frames_of_the_end_of_a_block() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        let id = library
+            .create(Local::now(), AudioFormat::Wav, "")
+            .unwrap()
+            .id;
+        let stereo = Source {
+            sample_rate: 1_000,
+            channels: 2,
+            ..source(TrackKind::Microphone)
+        };
+        let mut session = Session::create(library, &id, &[stereo]).unwrap();
+        let block = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut last = |micros| {
+            let duration = Duration::from_micros(micros);
+            session.last(TrackKind::Microphone, &block, duration).len()
+        };
+        assert_eq!([last(0), last(2_500), last(60_000)], [0, 4, 6]);
     }
 
     #[test]

@@ -76,6 +76,11 @@ export const de: Messages = {
       cancel: "Weiter aufnehmen",
       confirm: "Aufnahme beenden",
     },
+    discardRecording: {
+      title: "Aufnahme verwerfen?",
+      description: "Das bisher aufgenommene Audio wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      confirm: "Verwerfen",
+    },
     closeWhileRecording: {
       title: "Aufnahme beenden und schließen?",
       description: "Die Aufnahme wird gespeichert, bevor Griska geschlossen wird.",
@@ -121,6 +126,9 @@ export const de: Messages = {
   recordingBar: {
     label: "Aufnahme läuft",
     stop: "Beenden",
+    pause: "Pausieren",
+    resume: "Fortsetzen",
+    paused: "Pausiert",
     clock: "Aufnahmedauer",
   },
 
@@ -134,6 +142,7 @@ export const de: Messages = {
     action: "Aufnehmen",
     recording: "Aufnahme läuft",
     stopRecording: "Aufnahme beenden",
+    discardRecording: "Aufnahme verwerfen",
     startRecording: "Aufnahme starten",
     devices: "Audiogeräte",
     notInRecording: "Nicht in dieser Aufnahme",

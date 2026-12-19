@@ -1,20 +1,27 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
+import { cn } from "@/lib/cn";
 
 type EditableTitleProps = {
   title: string;
   onRename: (title: string) => void;
+  /** Size and weight of the text. */
+  className?: string;
 };
 
 /** Enter or leaving the field saves; Esc cancels. An empty name changes nothing. */
-export function EditableTitle({ title, onRename }: EditableTitleProps) {
+export function EditableTitle({
+  title,
+  onRename,
+  className = "text-title font-bold tracking-tight",
+}: EditableTitleProps) {
   const [draft, setDraft] = useState<string>();
   const texts = useI18n().t.recording;
 
   if (draft === undefined) {
     return (
-      <h2 className="min-w-0 text-title font-bold tracking-tight">
+      <h2 className={cn("min-w-0", className)}>
         <button
           type="button"
           title={texts.rename}
@@ -52,7 +59,10 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
         if (event.key === "Enter") save();
         if (event.key === "Escape") setDraft(undefined);
       }}
-      className="-ml-2 w-[calc(100%+1rem)] rounded-md bg-surface px-2 text-title font-bold tracking-tight ring-1 ring-primary outline-none ring-inset"
+      className={cn(
+        "-ml-2 w-[calc(100%+1rem)] rounded-md bg-surface px-2 ring-1 ring-primary outline-none ring-inset",
+        className,
+      )}
     />
   );
 }

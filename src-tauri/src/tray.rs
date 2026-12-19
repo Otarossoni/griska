@@ -12,6 +12,7 @@ use crate::{commands, i18n::tr};
 
 const TRAY_ID: &str = "griska";
 const RECORD_ID: &str = "record";
+const PAUSE_ID: &str = "pause";
 const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
 const QUIT_ID: &str = "quit";
@@ -24,6 +25,8 @@ struct Items(Mutex<Option<MenuItems>>);
 struct MenuItems {
     /// Starts a recording or, during one, stops it.
     record: MenuItem<Wry>,
+    /// Pauses a recording or, while paused, resumes it.
+    pause: MenuItem<Wry>,
     /// Starts a dictation or, during one, finishes it.
     dictate: MenuItem<Wry>,
     open: MenuItem<Wry>,
@@ -55,6 +58,13 @@ fn items(app: &AppHandle, change: impl FnOnce(&mut Option<MenuItems>)) {
 fn create(app: &AppHandle) -> tauri::Result<()> {
     let texts = tr();
     let record = MenuItem::with_id(app, RECORD_ID, texts.tray_new_recording, true, None::<&str>)?;
+    let pause = MenuItem::with_id(
+        app,
+        PAUSE_ID,
+        texts.tray_pause_recording,
+        false,
+        None::<&str>,
+    )?;
     let dictate = MenuItem::with_id(
         app,
         DICTATE_ID,
@@ -71,11 +81,12 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .title("Griska")
         .menu(&Menu::with_items(
             app,
-            &[&record, &dictate, &separator, &open, &quit],
+            &[&record, &pause, &dictate, &separator, &open, &quit],
         )?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             RECORD_ID => start_or_stop(app),
+            PAUSE_ID => commands::toggle_pause_in_background(app),
             DICTATE_ID => start_or_finish_dictation(app),
             OPEN_ID => show_window(app),
             QUIT_ID => quit_app(app),
@@ -99,6 +110,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     items(app, |items| {
         *items = Some(MenuItems {
             record,
+            pause,
             dictate,
             open,
             quit,
@@ -109,7 +121,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Makes the menu match what the app is doing. Must be called when a recording or a dictation
-/// starts or ends, and when the language changes.
+/// starts, pauses or ends, and when the language changes.
 pub fn refresh(app: &AppHandle) {
     let current = app.clone();
     // Without waiting: the caller may hold something that the main thread is waiting for.
@@ -126,6 +138,7 @@ fn update(
     app: &AppHandle,
     MenuItems {
         record,
+        pause,
         dictate,
         open,
         quit,
@@ -141,6 +154,12 @@ fn update(
     });
     // Recording would end the dictation.
     let _ = record.set_enabled(!is_dictating);
+    let _ = pause.set_text(if commands::is_recording_paused(app) {
+        texts.tray_resume_recording
+    } else {
+        texts.tray_pause_recording
+    });
+    let _ = pause.set_enabled(is_recording);
     let _ = dictate.set_text(if is_dictating {
         texts.tray_finish_dictation
     } else {
