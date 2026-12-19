@@ -409,8 +409,20 @@ export const ptBR = {
       },
     },
     exportAll: {
-      label: "Exportar todas as gravações",
-      help: "Copia o áudio e as transcrições, em TXT, para uma pasta à sua escolha.",
+      label: "Exportar para usar fora do Griska",
+      help: "Copia o áudio e as transcrições em TXT, para abrir em qualquer programa. Não serve como backup.",
+    },
+    backup: {
+      label: "Fazer backup",
+      help: "Copia as gravações completas, para guardar ou importar no Griska de outro computador.",
+      start: "Fazer backup",
+      running: "Copiando…",
+    },
+    importBackup: {
+      label: "Importar backup",
+      help: "Traz as gravações de um backup do Griska. As que já estão aqui não mudam.",
+      start: "Importar",
+      running: "Copiando…",
     },
     underConstruction: "Em construção",
     underConstructionHelp:

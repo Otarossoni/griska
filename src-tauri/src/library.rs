@@ -8,7 +8,12 @@ use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::{self, fill, format_time, tr};
-use crate::{json_file, settings::AudioFormat, transcription::transcript::Transcript};
+use crate::{
+    export::{copy_audio, copy_file},
+    json_file,
+    settings::AudioFormat,
+    transcription::transcript::Transcript,
+};
 
 const METADATA_FILE: &str = "metadata.json";
 const TRANSCRIPT_FILE: &str = "transcript.json";
@@ -16,6 +21,8 @@ const METADATA_VERSION: u32 = 1;
 /// Added to the folder of a recording being deleted. Ids cannot contain it, so the folder
 /// leaves the list.
 const DELETING_SUFFIX: &str = ".griska-deleting";
+/// Added to the folder of a recording being imported. Keeps it out of the list in the same way.
+const IMPORTING_SUFFIX: &str = ".griska-importing";
 const MAX_TITLE_CHARS: usize = 120;
 const ID_FORMAT: &str = "%Y-%m-%dT%H-%M-%S";
 
@@ -297,14 +304,116 @@ impl Library {
         }
     }
 
-    /// Removes what `delete` could not. Only touches folders that it marked.
+    /// Copies the JSON files of a recording, without a change happening in between.
+    pub fn copy_data(&self, id: &str, target: &Path) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        let dir = self.dir(id)?;
+        if dir.join(TRANSCRIPT_FILE).is_file() {
+            copy_file(&dir.join(TRANSCRIPT_FILE), &target.join(TRANSCRIPT_FILE))?;
+        }
+        copy_file(&dir.join(METADATA_FILE), &target.join(METADATA_FILE))?;
+        Ok(())
+    }
+
+    /// Whether a recording of a backup is already here, even if it was renamed or transcribed.
+    pub fn has(&self, recording: &RecordingSummary) -> bool {
+        self.free_id(recording).is_none()
+    }
+
+    /// The id for a recording of a backup. `None` when it is already here. Another recording may
+    /// have the same id, if it started at the same second in another computer.
+    fn free_id(&self, recording: &RecordingSummary) -> Option<String> {
+        let Metadata {
+            id,
+            recorded_at,
+            duration_seconds,
+            ..
+        } = &recording.metadata;
+        let mut candidate = id.clone();
+        let mut attempt = 1;
+        while self.root.join(&candidate).exists() {
+            // Damaged metadata has nothing to compare. The id has to be enough.
+            let is_same = is_damaged(&recording.metadata)
+                || self.summarize(&candidate).is_some_and(|existing| {
+                    existing.metadata.recorded_at == *recorded_at
+                        && (existing.metadata.duration_seconds - duration_seconds).abs() < 0.01
+                });
+            if is_same {
+                return None;
+            }
+            attempt += 1;
+            candidate = format!("{id}-{attempt}");
+        }
+        Some(candidate)
+    }
+
+    /// Brings a recording of `backup`. `false` when it is already here.
+    pub fn import(
+        &self,
+        backup: &Library,
+        recording: &RecordingSummary,
+    ) -> Result<bool, LibraryError> {
+        if self.has(recording) {
+            return Ok(false);
+        }
+        let metadata = &recording.metadata;
+        let source = backup.dir(&metadata.id)?;
+        // The backup may come from anywhere, and these names are used as paths.
+        let is_valid = metadata.tracks.iter().all(|track| {
+            Path::new(&track.file).file_name() == Some(track.file.as_ref())
+                && (metadata.state == RecordingState::Failed || source.join(&track.file).is_file())
+        });
+        if !is_valid {
+            return Err(LibraryError::Damaged);
+        }
+
+        fs::create_dir_all(&self.root)?;
+        let partial = self.root.join(format!("{}{IMPORTING_SUFFIX}", metadata.id));
+        fs::create_dir(&partial)?;
+        let result = copy_audio(&source, &partial)
+            .map_err(LibraryError::from)
+            .and_then(|()| backup.copy_data(&metadata.id, &partial))
+            .and_then(|()| self.adopt(&partial, recording));
+        if !matches!(result, Ok(true)) {
+            let _ = fs::remove_dir_all(&partial);
+        }
+        result
+    }
+
+    /// Puts a folder already copied in the list.
+    fn adopt(&self, partial: &Path, recording: &RecordingSummary) -> Result<bool, LibraryError> {
+        let _guard = self.lock();
+        let Some(id) = self.free_id(recording) else {
+            return Ok(false);
+        };
+        if !is_damaged(&recording.metadata) {
+            let mut metadata = Metadata {
+                id: id.clone(),
+                ..recording.metadata.clone()
+            };
+            // It was requested in the other computer.
+            if metadata.transcription == TranscriptionState::Pending {
+                metadata.transcription = TranscriptionState::None;
+            }
+            metadata.transcription_attempts = 0;
+            json_file::write(&partial.join(METADATA_FILE), &metadata)?;
+        }
+        fs::rename(partial, self.root.join(id))?;
+        Ok(true)
+    }
+
+    /// Removes what `delete` could not, and what an interrupted `import` left. Only touches folders
+    /// that they marked.
     pub fn finish_deletions(&self) {
         let _guard = self.lock();
         for entry in fs::read_dir(&self.root).into_iter().flatten().flatten() {
             let name = entry.file_name();
             let is_marked = name
                 .to_str()
-                .and_then(|name| name.strip_suffix(DELETING_SUFFIX))
+                .and_then(|name| {
+                    name.strip_suffix(DELETING_SUFFIX)
+                        .or_else(|| name.strip_suffix(IMPORTING_SUFFIX))
+                })
                 .is_some_and(is_valid_id);
             if is_marked && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 if let Err(error) = fs::remove_dir_all(entry.path()) {
@@ -363,6 +472,14 @@ impl Library {
             size_bytes: audio_size(&dir),
         })
     }
+}
+
+/// Whether `summarize` had to make it up. A recording that only lost its audio keeps its duration
+/// or its tracks.
+fn is_damaged(metadata: &Metadata) -> bool {
+    metadata.state == RecordingState::Failed
+        && metadata.tracks.is_empty()
+        && metadata.duration_seconds == 0.0
 }
 
 fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {

@@ -415,8 +415,20 @@ export const fr: Messages = {
       },
     },
     exportAll: {
-      label: "Exporter tous les enregistrements",
-      help: "Copie l’audio et les transcriptions, en TXT, dans le dossier de votre choix.",
+      label: "Exporter pour utiliser hors de Griska",
+      help: "Copie l’audio et les transcriptions en TXT, à ouvrir dans n’importe quel programme. Ne sert pas de sauvegarde.",
+    },
+    backup: {
+      label: "Créer une sauvegarde",
+      help: "Copie les enregistrements complets, pour les conserver ou les importer dans Griska sur un autre ordinateur.",
+      start: "Sauvegarder",
+      running: "Copie…",
+    },
+    importBackup: {
+      label: "Importer une sauvegarde",
+      help: "Ajoute les enregistrements d’une sauvegarde de Griska. Ceux qui sont déjà ici ne changent pas.",
+      start: "Importer",
+      running: "Copie…",
     },
     underConstruction: "En construction",
     underConstructionHelp:

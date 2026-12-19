@@ -1,4 +1,5 @@
 mod audio;
+mod backup;
 mod commands;
 mod convert;
 mod device_test;
@@ -99,6 +100,8 @@ pub fn run() {
             commands::open_recording_folder,
             commands::open_recordings_folder,
             commands::export_recordings,
+            commands::back_up_recordings,
+            commands::import_backup,
             commands::transcribe_recording,
             commands::get_transcript,
             commands::get_transcription_state,

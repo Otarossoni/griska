@@ -35,6 +35,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] **Exportar gravações**
   - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT.
   - Por quê: substitui a escolha da pasta onde as gravações são salvas. Trocar de pasta exigiria mover a biblioteca inteira, com risco de falhar no meio ou de ela sumir com um disco desconectado.
+- [x] **Fazer e importar backup das gravações**
+  - O quê: copiar as gravações completas para uma pasta e trazê-las para o Griska de outro computador, sem substituir as que já estão lá. Configurações e histórico do ditado ficam de fora.
+  - Por quê: a exportação em TXT é para usar fora do app e não pode ser importada.
+- [ ] **Testar a exportação e o backup no Windows**
+  - O quê: exportar, fazer backup em um pendrive e importar em outro computador.
+  - Por quê: só os testes automáticos foram feitos, no Linux.
 - [x] **Abrir a pasta das gravações em Configurações**
   - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
   - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.

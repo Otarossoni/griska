@@ -2,7 +2,7 @@
 //! transcript as text.
 
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File},
     io,
     path::{Path, PathBuf},
 };
@@ -20,8 +20,8 @@ use crate::{
 };
 
 const TRANSCRIPT_FILE: &str = "transcript.txt";
-/// Marks a folder still being copied, so that an interrupted export does not look complete.
-const PARTIAL_SUFFIX: &str = ".griska-partial";
+/// Marks a folder still being copied, so that an interrupted copy does not look complete.
+pub const PARTIAL_SUFFIX: &str = ".griska-partial";
 /// File systems allow 255 bytes in a name. Leaves room for the suffixes.
 const MAX_NAME_BYTES: usize = 200;
 const MAX_NAME_CHARS: usize = 80;
@@ -33,17 +33,38 @@ pub fn export(
     ids: Option<&[String]>,
     destination: &Path,
 ) -> Result<String, String> {
+    let mut recordings = library.list();
+    if let Some(ids) = ids {
+        recordings.retain(|recording| ids.contains(&recording.metadata.id));
+    }
+    check_destination(library, &recordings, destination)?;
+
+    let outcome = copy_each(&recordings, |recording| {
+        export_one(library, recording, destination)
+    });
+    let report = fill(
+        tr().export_done,
+        &[
+            ("count", &outcome.done),
+            ("total", &recordings.len()),
+            ("folder", &destination.display()),
+        ],
+    );
+    Ok(format!("{report} {}", outcome.problems).trim().to_owned())
+}
+
+/// Copies can only go outside the library, where there is space for them.
+pub fn check_destination(
+    library: &Library,
+    recordings: &[RecordingSummary],
+    destination: &Path,
+) -> Result<(), String> {
     let is_inside = match (destination.canonicalize(), library.root().canonicalize()) {
         (Ok(destination), Ok(root)) => destination.starts_with(root),
         _ => false,
     };
     if is_inside {
         return Err(tr().export_inside_library.to_owned());
-    }
-
-    let mut recordings = library.list();
-    if let Some(ids) = ids {
-        recordings.retain(|recording| ids.contains(&recording.metadata.id));
     }
     let needed: u64 = recordings
         .iter()
@@ -52,35 +73,58 @@ pub fn export(
     if available_bytes(destination).is_ok_and(|available| available < needed) {
         return Err(tr().export_no_space.to_owned());
     }
+    Ok(())
+}
 
+pub struct Outcome {
+    pub done: usize,
+    /// Says what was left out and why. Empty when nothing was.
+    pub problems: String,
+}
+
+/// One that fails does not stop the others.
+pub fn copy_each(
+    recordings: &[RecordingSummary],
+    mut copy: impl FnMut(&RecordingSummary) -> Result<(), LibraryError>,
+) -> Outcome {
     let mut failed: Vec<&str> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
-    for recording in &recordings {
-        if let Err(error) = export_one(library, recording, destination) {
+    for recording in recordings {
+        if let Err(error) = copy(recording) {
             failed.push(&recording.metadata.title);
-            let message = match error {
-                LibraryError::Io(error) => fill(tr().export_failed, &[("error", &error)]),
-                other => other.to_string(),
-            };
+            let message = error.copy_message();
             if !errors.contains(&message) {
                 errors.push(message);
             }
         }
     }
-
-    let mut report = fill(
-        tr().export_done,
-        &[
-            ("count", &(recordings.len() - failed.len())),
-            ("total", &recordings.len()),
-            ("folder", &destination.display()),
-        ],
-    );
-    if !failed.is_empty() {
-        let missing = fill(tr().export_missing, &[("titles", &failed.join("; "))]);
-        report = format!("{report} {missing} {}", errors.join(" "));
+    let problems = if failed.is_empty() {
+        String::new()
+    } else {
+        let missing = fill(tr().copy_missing, &[("titles", &failed.join("; "))]);
+        format!("{missing} {}", errors.join(" "))
+    };
+    Outcome {
+        done: recordings.len() - failed.len(),
+        problems,
     }
-    Ok(report)
+}
+
+impl LibraryError {
+    pub fn copy_message(&self) -> String {
+        match self {
+            Self::Io(error) => fill(tr().copy_failed, &[("error", error)]),
+            other => other.to_string(),
+        }
+    }
+}
+
+/// The files of a recording still being saved are not final.
+pub fn refuse_busy(recording: &RecordingSummary) -> Result<(), LibraryError> {
+    match recording.metadata.state {
+        RecordingState::Recording | RecordingState::Converting => Err(LibraryError::Busy),
+        RecordingState::Ready | RecordingState::Failed => Ok(()),
+    }
 }
 
 fn export_one(
@@ -89,12 +133,7 @@ fn export_one(
     destination: &Path,
 ) -> Result<(), LibraryError> {
     let metadata = &recording.metadata;
-    if matches!(
-        metadata.state,
-        RecordingState::Recording | RecordingState::Converting
-    ) {
-        return Err(LibraryError::Busy);
-    }
+    refuse_busy(recording)?;
 
     let source = library.dir(&metadata.id)?;
     let transcript = match metadata.transcription {
@@ -111,7 +150,7 @@ fn export_one(
             }
             None => Ok(()),
         })
-        .and_then(|()| finish(&partial, destination, &name));
+        .and_then(|()| finish(&partial, destination, &name).map(drop));
     if result.is_err() {
         // Created above, so nothing of the user is in it.
         let _ = fs::remove_dir_all(&partial);
@@ -120,20 +159,26 @@ fn export_one(
 }
 
 /// Every audio file, even of a recording whose metadata is damaged.
-fn copy_audio(source: &Path, target: &Path) -> io::Result<()> {
+pub fn copy_audio(source: &Path, target: &Path) -> io::Result<()> {
     for entry in fs::read_dir(source)? {
         let path = entry?.path();
         let is_audio = path
             .extension()
             .is_some_and(|extension| extension == "flac" || extension == "wav");
         if let (true, Some(name)) = (is_audio, path.file_name()) {
-            let copy = target.join(name);
-            fs::copy(&path, &copy)?;
-            // The user may delete the original or unplug the disk right after.
-            OpenOptions::new().write(true).open(&copy)?.sync_all()?;
+            copy_file(&path, &target.join(name))?;
         }
     }
     Ok(())
+}
+
+/// Unlike `fs::copy`, a read-only file does not give a read-only copy, which the app could not
+/// change later.
+pub fn copy_file(source: &Path, target: &Path) -> io::Result<()> {
+    let mut copy = File::create(target)?;
+    io::copy(&mut File::open(source)?, &mut copy)?;
+    // The user may delete the original or unplug the disk right after.
+    copy.sync_all()
 }
 
 /// `name`, or `name (2)` and so on when it is taken.
@@ -144,7 +189,7 @@ fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
     })
 }
 
-fn create_folder(parent: &Path, name: &str, suffix: &str) -> io::Result<PathBuf> {
+pub fn create_folder(parent: &Path, name: &str, suffix: &str) -> io::Result<PathBuf> {
     for name in candidates(name) {
         let path = parent.join(format!("{name}{suffix}"));
         match fs::create_dir(&path) {
@@ -156,12 +201,12 @@ fn create_folder(parent: &Path, name: &str, suffix: &str) -> io::Result<PathBuf>
 }
 
 /// Gives the folder its final name.
-fn finish(partial: &Path, parent: &Path, name: &str) -> io::Result<()> {
+pub fn finish(partial: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> {
     for name in candidates(name) {
         let path = parent.join(name);
         // Also sees a broken link, which `exists` does not.
         if path.symlink_metadata().is_err() {
-            return fs::rename(partial, path);
+            return fs::rename(partial, &path).map(|()| path);
         }
     }
     unreachable!("the names never end")

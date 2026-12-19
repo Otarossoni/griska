@@ -1,15 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
-import { FolderOpen } from "lucide-react";
+import { Archive, ArchiveRestore, FolderOpen, FolderOutput } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { FolderActionButton } from "@/components/ui/FolderActionButton";
 import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
-import { ExportButton } from "@/features/recordings/components/ExportButton";
 import { useI18n } from "@/i18n/i18n";
 import { SettingRow, SettingsCard } from "./SettingsCard";
 
 export function StorageSettings({ onError }: { onError: (message: string) => void }) {
   const [isWarning, setIsWarning] = useState(false);
-  const { exportAll, recordingsFolder: texts } = useI18n().t.settings;
+  const { t } = useI18n();
+  const { backup, importBackup, exportAll, recordingsFolder: texts } = t.settings;
 
   const open = () =>
     invoke("open_recordings_folder").catch((error: unknown) => onError(String(error)));
@@ -23,7 +24,28 @@ export function StorageSettings({ onError }: { onError: (message: string) => voi
         </Button>
       </SettingRow>
       <SettingRow label={exportAll.label} help={exportAll.help}>
-        <ExportButton onNotice={onError} />
+        <FolderActionButton
+          command="export_recordings"
+          icon={FolderOutput}
+          texts={t.recordings.export}
+          onNotice={onError}
+        />
+      </SettingRow>
+      <SettingRow label={backup.label} help={backup.help}>
+        <FolderActionButton
+          command="back_up_recordings"
+          icon={Archive}
+          texts={backup}
+          onNotice={onError}
+        />
+      </SettingRow>
+      <SettingRow label={importBackup.label} help={importBackup.help}>
+        <FolderActionButton
+          command="import_backup"
+          icon={ArchiveRestore}
+          texts={importBackup}
+          onNotice={onError}
+        />
       </SettingRow>
       <FolderWarningDialog
         isOpen={isWarning}

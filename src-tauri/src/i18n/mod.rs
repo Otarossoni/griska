@@ -279,16 +279,24 @@ pub struct Catalog {
     /// `{error}`.
     pub history_not_read: &'static str,
 
-    // Export.
+    // Export and backup.
     pub export_choose_folder: &'static str,
     /// `{count}`, `{total}` and `{folder}`.
     pub export_done: &'static str,
     /// `{titles}`.
-    pub export_missing: &'static str,
+    pub copy_missing: &'static str,
     /// `{error}`.
-    pub export_failed: &'static str,
+    pub copy_failed: &'static str,
     pub export_inside_library: &'static str,
     pub export_no_space: &'static str,
+    pub backup_choose_folder: &'static str,
+    pub import_choose_folder: &'static str,
+    /// `{count}`, `{total}` and `{folder}`.
+    pub backup_done: &'static str,
+    /// `{count}` and `{existing}`.
+    pub import_done: &'static str,
+    pub import_not_found: &'static str,
+    pub import_no_space: &'static str,
     /// As in the transcript on the screen.
     pub speaker_microphone: &'static str,
     pub speaker_system: &'static str,
@@ -418,14 +426,18 @@ mod tests {
                 catalog.recording_not_transcribed,
                 catalog.history_not_saved,
                 catalog.history_not_read,
-                catalog.export_failed,
+                catalog.copy_failed,
             ] {
                 assert!(template.contains("{error}"), "{template}");
             }
             assert!(catalog.too_many_pinned.contains("{max}"));
-            assert!(catalog.export_missing.contains("{titles}"));
+            assert!(catalog.copy_missing.contains("{titles}"));
             for value in ["{count}", "{total}", "{folder}"] {
                 assert!(catalog.export_done.contains(value));
+                assert!(catalog.backup_done.contains(value));
+            }
+            for value in ["{count}", "{existing}"] {
+                assert!(catalog.import_done.contains(value));
             }
             for value in ["{date}", "{time}"] {
                 assert!(catalog.default_title.contains(value));

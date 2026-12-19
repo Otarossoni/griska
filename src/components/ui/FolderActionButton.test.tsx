@@ -1,3 +1,4 @@
+import { FolderOutput } from "lucide-react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -5,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
 
-import { ExportButton } from "./ExportButton";
+import { FolderActionButton } from "./FolderActionButton";
 
 let root: Root;
 let button: HTMLButtonElement;
@@ -17,7 +18,17 @@ beforeEach(async () => {
   onNotice.mockReset();
   const container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
-  await act(async () => root.render(<ExportButton ids={["a"]} onNotice={onNotice} />));
+  await act(async () =>
+    root.render(
+      <FolderActionButton
+        command="export_recordings"
+        args={{ ids: ["a"] }}
+        icon={FolderOutput}
+        texts={{ start: "Export", running: "Exporting" }}
+        onNotice={onNotice}
+      />,
+    ),
+  );
   button = container.querySelector("button")!;
 });
 

@@ -1,12 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Trash2, X } from "lucide-react";
+import { FolderOutput, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FolderActionButton } from "@/components/ui/FolderActionButton";
 import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import type { Selection } from "../use-selection";
-import { ExportButton } from "./ExportButton";
 
 type SelectionBarProps = {
   selection: Selection;
@@ -53,7 +53,14 @@ export function SelectionBar({ selection, onError }: SelectionBarProps) {
         <Button size="sm" onClick={selectAll} disabled={count === selectableCount}>
           {texts.selectAll(selectableCount)}
         </Button>
-        <ExportButton size="sm" ids={selected.map(({ id }) => id)} onNotice={onError} />
+        <FolderActionButton
+          size="sm"
+          command="export_recordings"
+          args={{ ids: selected.map(({ id }) => id) }}
+          icon={FolderOutput}
+          texts={t.recordings.export}
+          onNotice={onError}
+        />
         <Button variant="danger" size="sm" onClick={() => setIsConfirming(true)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
           {t.common.delete}

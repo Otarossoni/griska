@@ -17,6 +17,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::i18n::{self, fill, tr, Clock, Language};
 use crate::{
+    backup,
     convert::convert_or_warn,
     device_test::{DeviceTest, DeviceTestObserver},
     dictation::{
@@ -710,19 +711,50 @@ pub fn export_recordings(
     state: State<'_, AppState>,
     ids: Option<Vec<String>>,
 ) -> Result<Option<String>, String> {
-    let chosen = window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_title(tr().export_choose_folder)
-        .blocking_pick_folder();
-    let Some(folder) = chosen else {
+    let Some(folder) = choose_folder(&window, tr().export_choose_folder)? else {
         return Ok(None);
     };
-    let folder = folder
-        .into_path()
-        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
     export::export(&state.library, ids.as_deref(), &folder).map(Some)
+}
+
+/// Copies the complete recordings to a folder that the user chooses, for `import_backup`.
+#[tauri::command(async)]
+pub fn back_up_recordings(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let Some(folder) = choose_folder(&window, tr().backup_choose_folder)? else {
+        return Ok(None);
+    };
+    backup::back_up(&state.library, &folder).map(Some)
+}
+
+/// Brings the recordings of a backup that the user chooses.
+#[tauri::command(async)]
+pub fn import_backup(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let Some(folder) = choose_folder(&window, tr().import_choose_folder)? else {
+        return Ok(None);
+    };
+    let report = backup::import(&state.library, &folder);
+    notify_library(&app);
+    report.map(Some)
+}
+
+/// Waits for the user. `None` when they give up.
+fn choose_folder(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>, String> {
+    window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_title(title)
+        .blocking_pick_folder()
+        .map(|folder| folder.into_path())
+        .transpose()
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))
 }
 
 fn open_folder(dir: &Path) -> Result<(), String> {
