@@ -123,4 +123,33 @@ describe("CorrectionSettings", () => {
 
     expect(onChange).toHaveBeenLastCalledWith([{ from: "Grisca", to: "" }]);
   });
+
+  it("keeps a new row while moving between its fields", async () => {
+    const { container } = await mount();
+    await click(button(container, "Adicionar correção")[0]!);
+    await act(async () => inputs(container, "Como deve ficar")[0]!.focus());
+
+    expect(inputs(container, "Como sai")).toHaveLength(1);
+    expect(document.activeElement).toBe(inputs(container, "Como deve ficar")[0]);
+  });
+
+  it("drops an empty row when the focus leaves the list", async () => {
+    const { container, onChange } = await mount([{ from: "Grisca", to: "Griska" }]);
+    await click(button(container, "Adicionar correção")[0]!);
+    await act(async () => button(container, "Adicionar correção")[0]!.focus());
+
+    expect(inputs(container, "Como sai")).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("undoes the edit on Escape", async () => {
+    const { container, onChange } = await mount([{ from: "Grisca", to: "Griska" }]);
+    const from = inputs(container, "Como sai")[0]!;
+    await type(from, "Outro");
+    await press(from, "Escape");
+    await leave(inputs(container, "Como sai")[0]!);
+
+    expect(inputs(container, "Como sai")[0]!.value).toBe("Grisca");
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

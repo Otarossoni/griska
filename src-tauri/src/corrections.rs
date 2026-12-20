@@ -2,8 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// `from` is what the model writes, and `to` what it should be.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// `from` is what the model writes, and `to` what it should be. A missing side is empty, so that
+/// one bad pair does not make the whole settings file invalid.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Correction {
     pub from: String,
     pub to: String,

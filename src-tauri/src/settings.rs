@@ -245,6 +245,23 @@ mod tests {
     }
 
     #[test]
+    fn a_correction_without_a_side_keeps_the_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(
+            &path,
+            r#"{"audioFormat":"wav","corrections":[{"from":"Grisca"}]}"#,
+        )
+        .unwrap();
+
+        let settings = load(&path);
+
+        assert_eq!(settings.audio_format, AudioFormat::Wav);
+        assert_eq!(settings.corrections[0].from, "Grisca");
+        assert_eq!(settings.corrections[0].to, "");
+    }
+
+    #[test]
     fn old_settings_are_manual() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
