@@ -1,6 +1,6 @@
 # Correções de nomes: design
 
-Data: 2026-12-20. Estado: aprovado em 2026-12-20.
+Data: 2026-12-20. Estado: feito em 2026-12-20.
 
 Itens marcados com **(proposta)** são decisões de quem escreveu, aprovadas junto com o documento.
 
