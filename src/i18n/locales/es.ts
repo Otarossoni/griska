@@ -350,6 +350,10 @@ export const es: Messages = {
         title: "Grabación",
         description: "Formato, transcripción y qué ocurre al terminar.",
       },
+      transcription: {
+        title: "Transcripción",
+        description: "Ajustes del texto de los dictados y las grabaciones.",
+      },
       storage: {
         title: "Almacenamiento",
         description: "Dónde se guardan las grabaciones en este equipo.",
@@ -459,6 +463,16 @@ export const es: Messages = {
       help: "Haz clic para insertar en el nombre.",
       date: "Día en que empezó la grabación",
       time: "Hora en que empezó la grabación",
+    },
+    corrections: {
+      title: "Correcciones",
+      help: "Reemplaza palabras que el modelo escribe mal, en los dictados y las grabaciones nuevas.",
+      from: "Cómo sale",
+      to: "Cómo debe quedar",
+      add: "Añadir corrección",
+      remove: "Eliminar corrección",
+      repeated: "Ya existe una corrección para esta palabra. Vale la primera.",
+      empty: "Ninguna corrección.",
     },
     autoTranscribe: "Transcribir automáticamente",
     autoTranscribeHelp: "Empieza cuando la grabación termina de guardarse.",

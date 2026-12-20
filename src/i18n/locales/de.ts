@@ -353,6 +353,10 @@ export const de: Messages = {
         title: "Aufnahme",
         description: "Format, Transkription und was am Ende geschieht.",
       },
+      transcription: {
+        title: "Transkription",
+        description: "Anpassungen am Text von Diktaten und Aufnahmen.",
+      },
       storage: {
         title: "Speicher",
         description: "Wo Aufnahmen auf diesem Computer gespeichert werden.",
@@ -464,6 +468,16 @@ export const de: Messages = {
       help: "Klicken Sie, um sie in den Namen einzufügen.",
       date: "Tag, an dem die Aufnahme begann",
       time: "Uhrzeit, zu der die Aufnahme begann",
+    },
+    corrections: {
+      title: "Korrekturen",
+      help: "Ersetzt Wörter, die das Modell falsch schreibt, in Diktaten und neuen Aufnahmen.",
+      from: "So erkannt",
+      to: "So soll es sein",
+      add: "Korrektur hinzufügen",
+      remove: "Korrektur löschen",
+      repeated: "Für dieses Wort gibt es bereits eine Korrektur. Es gilt die erste.",
+      empty: "Keine Korrekturen.",
     },
     autoTranscribe: "Automatisch transkribieren",
     autoTranscribeHelp: "Beginnt, sobald die Aufnahme gespeichert ist.",
