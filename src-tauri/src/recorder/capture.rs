@@ -12,14 +12,13 @@ use std::{
 
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
-    BufferSize, Data, ErrorKind, FromSample, Sample, SampleFormat, StreamConfig,
+    Data, ErrorKind, FromSample, Sample, SampleFormat, StreamConfig,
 };
 
 use super::{session::Source, Opened, Request, SourceEvent};
 use crate::{
     audio::{audio_host, device_id, is_fatal},
     library::TrackKind,
-    wav::SAMPLE_RATE,
 };
 
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
@@ -128,6 +127,9 @@ fn capture_config(
     _kind: TrackKind,
     device: &cpal::Device,
 ) -> Result<(StreamConfig, SampleFormat), cpal::Error> {
+    use crate::wav::SAMPLE_RATE;
+    use cpal::BufferSize;
+
     let config = StreamConfig {
         channels: device.default_input_config()?.channels(),
         sample_rate: SAMPLE_RATE,
