@@ -60,6 +60,7 @@ export const it: Messages = {
     minimize: "Riduci a icona",
     maximize: "Ingrandisci o ripristina",
     close: "Chiudi",
+    notices: "Avvisi",
     dismissNotice: "Ignora avviso",
     resizeSidebar: "Ridimensiona barra laterale",
     closeChoice: {

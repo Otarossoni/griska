@@ -110,10 +110,19 @@
   /* Motion */
   --animate-record: record 1.6s ease-in-out infinite;
   --animate-screen: screen 0.2s ease-out;
+  --animate-notice: notice 0.2s ease-out;
 
   @keyframes record {
     50% {
       opacity: 0.35;
+    }
+  }
+
+  /* A notice coming in from the corner. */
+  @keyframes notice {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
     }
   }
 

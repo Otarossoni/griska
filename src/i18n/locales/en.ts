@@ -60,6 +60,7 @@ export const en: Messages = {
     minimize: "Minimize",
     maximize: "Maximize or restore",
     close: "Close",
+    notices: "Notices",
     dismissNotice: "Dismiss notice",
     resizeSidebar: "Resize sidebar",
     closeChoice: {

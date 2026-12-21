@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import type { Notice } from "@/lib/notices";
 import type { Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
 import type { AudioSources } from "@/lib/use-audio-sources";
@@ -9,7 +10,7 @@ import type { Recorder } from "@/lib/use-recorder";
 import { CloseChoiceDialog } from "./CloseChoiceDialog";
 import { CloseDialog } from "./CloseDialog";
 import { DiscardDialog } from "./DiscardDialog";
-import { NoticeBar } from "./NoticeBar";
+import { Notices } from "./Notices";
 import { RecordingBar } from "./RecordingBar";
 import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarResizer } from "./sidebar/SidebarResizer";
@@ -23,8 +24,8 @@ type AppShellProps = {
   recorder: Recorder;
   isDictating: boolean;
   recordings: Recording[];
-  notice: string | undefined;
-  onDismissNotice: () => void;
+  notices: Notice[];
+  onDismissNotice: (id: number) => void;
   screen: Screen;
   /** Title of the recording that is open, if any. */
   openTitle: string | undefined;
@@ -40,7 +41,7 @@ export function AppShell({
   recorder,
   isDictating,
   recordings,
-  notice,
+  notices,
   onDismissNotice,
   screen,
   openTitle,
@@ -108,7 +109,6 @@ export function AppShell({
               recorder={recorder}
             />
           )}
-          <NoticeBar message={notice} onDismiss={onDismissNotice} />
           <main key={screen} className="scroll-area min-h-0 flex-1">{children}</main>
         </div>
       </div>
@@ -116,6 +116,7 @@ export function AppShell({
       <DiscardDialog question={recorder.discardQuestion} />
       <CloseDialog />
       <CloseChoiceDialog />
+      <Notices notices={notices} onDismiss={onDismissNotice} />
     </div>
   );
 }

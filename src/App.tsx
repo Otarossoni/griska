@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Dictation } from "@/features/dictation/Dictation";
 import { Home } from "@/features/home/Home";
@@ -9,6 +9,7 @@ import { useLibrary } from "@/features/recordings/use-library";
 import { Settings } from "@/features/settings/Settings";
 import { useI18n } from "@/i18n/i18n";
 import { useClock } from "@/lib/clock";
+import { addNotice, type Notice, type Notify } from "@/lib/notices";
 import type { Screen } from "@/lib/screens";
 import { useAudioSources } from "@/lib/use-audio-sources";
 import { useDictation } from "@/lib/use-dictation";
@@ -22,15 +23,19 @@ export function App() {
   const { t, language } = useI18n();
   useClock();
   const [screen, setScreen] = useState<Screen>("home");
-  const [notice, setNotice] = useState<string>();
-  const { settings, save } = useSettings(setNotice);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const notify: Notify = useCallback(
+    (message, kind = "problem") => setNotices((notices) => addNotice(notices, message, kind)),
+    [],
+  );
+  const { settings, save } = useSettings(notify);
   const { inUse: audioSources, defaults: defaultSources } = useAudioSources(settings, save);
-  useTauriEvent("notice", setNotice);
+  useTauriEvent("notice", notify);
   // A notice on the screen stays in the language it came in. It goes away instead.
-  useEffect(() => setNotice(undefined), [language]);
+  useEffect(() => setNotices([]), [language]);
   /** Also out of this window, which may be hidden. */
   function report(message: string) {
-    setNotice(message);
+    notify(message);
     if (isTauri()) void invoke("show_failure", { message });
   }
   const ownRecorder = useRecorder(audioSources, settings?.confirmStop ?? false, report);
@@ -79,8 +84,8 @@ export function App() {
       recorder={recorder}
       isDictating={isDictating}
       recordings={recordings}
-      notice={notice}
-      onDismissNotice={() => setNotice(undefined)}
+      notices={notices}
+      onDismissNotice={(id) => setNotices((notices) => notices.filter((notice) => notice.id !== id))}
       screen={screen}
       openTitle={openRecording?.title}
       onNavigate={navigate}
@@ -94,7 +99,7 @@ export function App() {
           recording={openRecording}
           isPlayerLocked={isRecording || isDictating}
           onBack={() => setOpenId(undefined)}
-          onError={setNotice}
+          onError={notify}
         />
       ) : screen === "home" ? (
         <Home
@@ -111,7 +116,7 @@ export function App() {
           recorder={recorder}
           isLoading={isLoading}
           onOpen={setOpenId}
-          onError={setNotice}
+          onError={notify}
         />
       ) : screen === "dictation" ? (
         <Dictation
@@ -126,7 +131,7 @@ export function App() {
           defaultSources={defaultSources}
           isRecording={isRecording}
           isDictating={isDictating}
-          onError={setNotice}
+          onError={notify}
         />
       )}
     </AppShell>

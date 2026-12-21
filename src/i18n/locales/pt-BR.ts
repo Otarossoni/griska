@@ -64,6 +64,7 @@ export const ptBR = {
     minimize: "Minimizar",
     maximize: "Maximizar ou restaurar",
     close: "Fechar",
+    notices: "Avisos",
     dismissNotice: "Dispensar aviso",
     resizeSidebar: "Redimensionar barra lateral",
     closeChoice: {

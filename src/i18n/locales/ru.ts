@@ -69,6 +69,7 @@ export const ru: Messages = {
     minimize: "Свернуть",
     maximize: "Развернуть или восстановить",
     close: "Закрыть",
+    notices: "Уведомления",
     dismissNotice: "Скрыть уведомление",
     resizeSidebar: "Изменить ширину боковой панели",
     closeChoice: {

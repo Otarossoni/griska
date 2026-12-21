@@ -61,6 +61,7 @@ export const de: Messages = {
     minimize: "Minimieren",
     maximize: "Maximieren oder wiederherstellen",
     close: "Schließen",
+    notices: "Hinweise",
     dismissNotice: "Hinweis schließen",
     resizeSidebar: "Größe der Seitenleiste ändern",
     closeChoice: {

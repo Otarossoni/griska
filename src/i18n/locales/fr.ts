@@ -60,6 +60,7 @@ export const fr: Messages = {
     minimize: "Réduire",
     maximize: "Agrandir ou restaurer",
     close: "Fermer",
+    notices: "Notifications",
     dismissNotice: "Ignorer l’avis",
     resizeSidebar: "Redimensionner la barre latérale",
     closeChoice: {
