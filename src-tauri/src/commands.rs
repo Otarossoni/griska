@@ -297,6 +297,18 @@ pub fn is_recording_paused(app: &AppHandle) -> bool {
     )
 }
 
+/// Whether the user turned off this source of the recording in progress. `None` if it is not being
+/// recorded.
+pub fn is_source_muted(app: &AppHandle, kind: TrackKind) -> Option<bool> {
+    match app.state::<AppState>().recorder.state() {
+        RecorderState::Recording { sources, .. } => sources
+            .iter()
+            .find(|source| source.kind == kind && !source.is_lost)
+            .map(|source| source.is_muted),
+        RecorderState::Idle => None,
+    }
+}
+
 pub fn is_dictating(app: &AppHandle) -> bool {
     app.state::<AppState>().dictation.state() != DictationState::Idle
 }
@@ -384,7 +396,19 @@ pub fn toggle_pause_in_background(app: &AppHandle) {
     });
 }
 
-/// The same for the dictation in progress.
+/// Turns a source of the recording in progress off or on again, without waiting, as
+/// `toggle_pause_in_background`.
+pub fn toggle_source_in_background(app: &AppHandle, kind: TrackKind) {
+    let Some(is_muted) = is_source_muted(app, kind) else {
+        return;
+    };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        app.state::<AppState>().recorder.set_muted(kind, !is_muted);
+    });
+}
+
+/// The same as `toggle_pause_in_background`, for the dictation in progress.
 pub fn toggle_dictation_pause_in_background(app: &AppHandle) {
     let is_paused = is_dictation_paused(app);
     let app = app.clone();
@@ -685,6 +709,12 @@ pub fn pause_recording(state: State<'_, AppState>) {
 #[tauri::command(async)]
 pub fn resume_recording(state: State<'_, AppState>) {
     state.recorder.resume();
+}
+
+/// Turns a source of the recording in progress off or on again. Its track goes on in silence.
+#[tauri::command(async)]
+pub fn mute_source(state: State<'_, AppState>, kind: TrackKind, muted: bool) {
+    state.recorder.set_muted(kind, muted);
 }
 
 /// Names the recording in progress. A failure arrives as a notice.

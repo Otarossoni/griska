@@ -99,6 +99,7 @@ pub fn run() {
             commands::stop_recording,
             commands::pause_recording,
             commands::resume_recording,
+            commands::mute_source,
             commands::name_recording,
             commands::discard_recording,
             commands::stop_and_quit,

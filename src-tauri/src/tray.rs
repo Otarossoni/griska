@@ -11,16 +11,18 @@ use std::{
 use tauri::Emitter;
 use tauri::{
     image::Image,
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WebviewWindow, Wry,
 };
 
-use crate::{commands, i18n::tr, pill};
+use crate::{commands, i18n::tr, library::TrackKind, pill};
 
 const TRAY_ID: &str = "griska";
 const RECORD_ID: &str = "record";
 const PAUSE_ID: &str = "pause";
+const MICROPHONE_ID: &str = "microphone";
+const SYSTEM_ID: &str = "system";
 const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
 const SETTINGS_ID: &str = "settings";
@@ -36,11 +38,47 @@ struct MenuItems {
     record: MenuItem<Wry>,
     /// Pauses a recording or a dictation or, while paused, resumes it.
     pause: MenuItem<Wry>,
+    /// Turn a source of the recording off or on again.
+    microphone: MenuItem<Wry>,
+    system: MenuItem<Wry>,
     /// Starts a dictation or, during one, finishes it.
     dictate: MenuItem<Wry>,
+    separator: PredefinedMenuItem<Wry>,
     open: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
+    in_menu: InMenu,
+}
+
+/// The items that are only in the menu while they are of use.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct InMenu {
+    pause: bool,
+    microphone: bool,
+    system: bool,
+}
+
+impl MenuItems {
+    fn menu(&self, app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+        let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![&self.record];
+        if self.in_menu.pause {
+            items.push(&self.pause);
+        }
+        if self.in_menu.microphone {
+            items.push(&self.microphone);
+        }
+        if self.in_menu.system {
+            items.push(&self.system);
+        }
+        items.extend([
+            &self.dictate as &dyn IsMenuItem<Wry>,
+            &self.separator,
+            &self.open,
+            &self.settings,
+            &self.quit,
+        ]);
+        Menu::with_items(app, &items)
+    }
 }
 
 /// Shows or removes the icon. Must run on the main thread.
@@ -86,9 +124,17 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         app,
         PAUSE_ID,
         texts.tray_pause_recording,
-        false,
+        true,
         None::<&str>,
     )?;
+    let microphone = MenuItem::with_id(
+        app,
+        MICROPHONE_ID,
+        texts.tray_mute_microphone,
+        true,
+        None::<&str>,
+    )?;
+    let system = MenuItem::with_id(app, SYSTEM_ID, texts.tray_mute_system, true, None::<&str>)?;
     let dictate = MenuItem::with_id(
         app,
         DICTATE_ID,
@@ -100,19 +146,30 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, OPEN_ID, texts.tray_open, true, None::<&str>)?;
     let settings = MenuItem::with_id(app, SETTINGS_ID, texts.tray_settings, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT_ID, texts.tray_quit, true, None::<&str>)?;
+    let created = MenuItems {
+        record,
+        pause,
+        microphone,
+        system,
+        dictate,
+        separator,
+        open,
+        settings,
+        quit,
+        in_menu: InMenu::default(),
+    };
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon(app))
         .title("Griska")
-        .menu(&Menu::with_items(
-            app,
-            &[
-                &record, &pause, &dictate, &separator, &open, &settings, &quit,
-            ],
-        )?)
+        .menu(&created.menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             RECORD_ID => start_or_stop(app),
             PAUSE_ID => pause_or_resume(app),
+            MICROPHONE_ID => {
+                commands::toggle_source_in_background(app, TrackKind::Microphone);
+            }
+            SYSTEM_ID => commands::toggle_source_in_background(app, TrackKind::System),
             DICTATE_ID => start_or_finish_dictation(app),
             OPEN_ID => show_window(app),
             SETTINGS_ID => commands::open_settings(app),
@@ -134,16 +191,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.tooltip("Griska");
     }
     tray.build(app)?;
-    items(app, |items| {
-        *items = Some(MenuItems {
-            record,
-            pause,
-            dictate,
-            open,
-            settings,
-            quit,
-        })
-    });
+    items(app, |items| *items = Some(created));
     refresh(app);
     Ok(())
 }
@@ -162,17 +210,32 @@ pub fn refresh(app: &AppHandle) {
     });
 }
 
-fn update(
-    app: &AppHandle,
-    MenuItems {
+fn update(app: &AppHandle, items: &mut MenuItems) {
+    let microphone_muted = commands::is_source_muted(app, TrackKind::Microphone);
+    let system_muted = commands::is_source_muted(app, TrackKind::System);
+    let in_menu = InMenu {
+        pause: commands::is_recording(app) || commands::is_dictating(app),
+        microphone: microphone_muted.is_some(),
+        system: system_muted.is_some(),
+    };
+    // Only when needed, because it may close a menu that is open.
+    if in_menu != items.in_menu {
+        items.in_menu = in_menu;
+        if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), items.menu(app)) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+    let MenuItems {
         record,
         pause,
+        microphone,
+        system,
         dictate,
         open,
         settings,
         quit,
-    }: &MenuItems,
-) {
+        ..
+    } = items;
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_icon(Some(icon(app)));
     }
@@ -198,7 +261,17 @@ fn update(
             (false, false) => texts.tray_pause_recording,
         },
     );
-    let _ = pause.set_enabled(is_recording || (is_dictating && !is_finishing));
+    let _ = pause.set_enabled(!is_finishing);
+    let _ = microphone.set_text(if microphone_muted == Some(true) {
+        texts.tray_unmute_microphone
+    } else {
+        texts.tray_mute_microphone
+    });
+    let _ = system.set_text(if system_muted == Some(true) {
+        texts.tray_unmute_system
+    } else {
+        texts.tray_mute_system
+    });
     let _ = dictate.set_text(if is_dictating {
         texts.tray_finish_dictation
     } else {
