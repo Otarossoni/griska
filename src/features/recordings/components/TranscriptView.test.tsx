@@ -1,6 +1,7 @@
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Hit } from "@/lib/transcript-search";
 import type { TranscriptLine } from "@/lib/use-transcription";
 import { TranscriptView } from "./TranscriptView";
 
@@ -12,9 +13,8 @@ const lines = [
 let root: Root;
 let container: HTMLElement;
 const playFrom = vi.fn();
-const saveMarkdown = vi.fn();
 
-const show = (positionSeconds = 0, isLocked = false) =>
+const show = (positionSeconds = 0, isLocked = false, hits: Hit[] = [], current = -1) =>
   act(async () =>
     root.render(
       <TranscriptView
@@ -22,8 +22,8 @@ const show = (positionSeconds = 0, isLocked = false) =>
         lines={lines}
         player={{ isPlaying: false, positionSeconds, playFrom }}
         isLocked={isLocked}
-        isSavingMarkdown={false}
-        onSaveMarkdown={saveMarkdown}
+        hits={hits}
+        current={current}
       />,
     ),
   );
@@ -34,7 +34,6 @@ const current = () => container.querySelector("[aria-current]")?.querySelector("
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   playFrom.mockReset();
-  saveMarkdown.mockReset();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -83,12 +82,29 @@ it("marks the line being played", async () => {
   expect(current()).toBe("Vamos começar.");
 });
 
-it("saves the transcript as Markdown, even while locked", async () => {
-  await show(0, true);
+const hits: Hit[] = [
+  { line: 1, start: 0, end: 3 },
+  { line: 1, start: 6, end: 8 },
+];
 
-  const button = labeled("Export Markdown");
-  expect(button.getAttribute("title")).toBe("Export Markdown");
-  await click(button);
-  expect(saveMarkdown).toHaveBeenCalledOnce();
-  expect(playFrom).not.toHaveBeenCalled();
+it("highlights the hits, and marks the current one", async () => {
+  await show(0, false, hits, 1);
+
+  const marks = [...container.querySelectorAll("mark")];
+  expect(marks.map((mark) => mark.textContent)).toEqual(["Vam", "co"]);
+  expect(marks.map((mark) => mark.getAttribute("aria-current"))).toEqual([null, "true"]);
+  expect(container.querySelectorAll("p")[1]!.textContent).toBe("Vamos começar.");
+
+  await click(marks[0]!);
+  expect(playFrom.mock.calls).toEqual([[65.5]]);
+});
+
+it("scrolls to the current hit", async () => {
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  await show(0, false, hits, 0);
+  await show(0, false, hits, 1);
+
+  const marks = container.querySelectorAll("mark");
+  expect(marks).toHaveLength(2);
+  expect(scroll.mock.contexts.at(-1)).toBe(marks[1]);
 });
