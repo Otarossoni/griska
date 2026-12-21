@@ -1,0 +1,112 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ChevronDown, ChevronUp, FileDown, Search } from "lucide-react";
+import type { KeyboardEvent, Ref } from "react";
+import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/i18n/i18n";
+import type { useTranscriptSearch } from "@/lib/transcript-search";
+
+export type TranscriptFormat = "markdown" | "text";
+
+type TranscriptToolbarProps = {
+  search: ReturnType<typeof useTranscriptSearch>;
+  isExporting: boolean;
+  onExport: (format: TranscriptFormat) => void;
+  inputRef: Ref<HTMLInputElement>;
+};
+
+const moveClass =
+  "grid size-7 place-items-center rounded-sm text-muted transition-colors duration-120 enabled:hover:bg-surface-active enabled:hover:text-foreground disabled:opacity-40";
+
+/** Search in the transcript, and what can be made of it. */
+export function TranscriptToolbar({
+  search,
+  isExporting,
+  onExport,
+  inputRef,
+}: TranscriptToolbarProps) {
+  const texts = useI18n().t.recording.transcript;
+  const { term, hits, current } = search;
+  const hasTerm = term.trim() !== "";
+
+  function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (event.shiftKey) search.previous();
+      else search.next();
+    } else if (event.key === "Escape") {
+      // Only takes the key from others when there is something to clear.
+      if (term) event.preventDefault();
+      search.clear();
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <label className="flex h-8 max-w-90 min-w-0 flex-1 items-center gap-2 rounded-md border border-line-control bg-surface px-2.5 focus-within:border-primary">
+        <Search size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-faint" />
+        <input
+          ref={inputRef}
+          type="search"
+          value={term}
+          aria-label={texts.search.placeholder}
+          placeholder={texts.search.placeholder}
+          onChange={(event) => search.setTerm(event.target.value)}
+          onKeyDown={handleKey}
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
+        />
+      </label>
+      <span aria-live="polite" className="min-w-16 text-sm text-muted tabular-nums">
+        {hasTerm &&
+          (hits.length ? texts.search.count(current + 1, hits.length) : texts.search.none)}
+      </span>
+      <button
+        type="button"
+        aria-label={texts.search.previous}
+        title={texts.search.previous}
+        disabled={hits.length === 0}
+        onClick={search.previous}
+        className={moveClass}
+      >
+        <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label={texts.search.next}
+        title={texts.search.next}
+        disabled={hits.length === 0}
+        onClick={search.next}
+        className={moveClass}
+      >
+        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <span className="flex-1" />
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <Button size="sm" aria-label={texts.export.label} disabled={isExporting}>
+            <FileDown size={14} strokeWidth={1.75} aria-hidden="true" />
+            {texts.export.label}
+            <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={6}
+            collisionPadding={12}
+            className="z-40 flex min-w-44 flex-col rounded-xl border border-line-strong bg-menu p-1.25 shadow-menu"
+          >
+            {(["markdown", "text"] as const).map((format) => (
+              <DropdownMenu.Item
+                key={format}
+                onSelect={() => onExport(format)}
+                className="flex h-8.5 items-center rounded-md px-2.5 text-md text-soft outline-none data-highlighted:bg-surface-hover data-highlighted:text-foreground"
+              >
+                {texts.export[format]}
+              </DropdownMenu.Item>
+            ))}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </div>
+  );
+}

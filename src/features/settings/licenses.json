@@ -1,5 +1,5 @@
 {
- "lockHash": "d0e687ed933cb97c9dd9c2f1e7c459b52ba67b123101023864aba22daaaa5827",
+ "lockHash": "67e51c613ef41283add2c4cd634fe0472d57a2fa37ce88cea27a3eba2da8160a",
  "featured": [
   {
    "name": "Griska",
@@ -293,6 +293,14 @@
    ]
   },
   {
+   "name": "@radix-ui/react-roving-focus",
+   "version": "1.2.6",
+   "license": "MIT",
+   "texts": [
+    223
+   ]
+  },
+  {
    "name": "@radix-ui/react-slot",
    "version": "1.5.3",
    "license": "MIT",
@@ -303,6 +311,14 @@
   {
    "name": "@radix-ui/react-slot",
    "version": "1.5.4",
+   "license": "MIT",
+   "texts": [
+    223
+   ]
+  },
+  {
+   "name": "@radix-ui/react-tabs",
+   "version": "1.2.6",
    "license": "MIT",
    "texts": [
     223

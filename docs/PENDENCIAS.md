@@ -119,7 +119,8 @@ Do protótipo, ainda não feitas.
   - O quê: baixar o modelo, transcrever nos modos manual e automático, e medir o tempo e a memória.
   - Por quê: só foi testada em um computador potente com Linux, com até 10 minutos de áudio repetido. O uso de memória chega a cerca de 2 GB.
 - [x] Clicar numa fala da transcrição leva o áudio àquele ponto
-- [x] Exportar a transcrição em Markdown, pelo botão `.md` na tela da gravação
+- [x] Exportar a transcrição em Markdown ou texto, pelo menu Exportar da aba Transcrição
+- [x] Buscar na transcrição com Ctrl+F
 - [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
 - [ ] Diferenciar os participantes remotos entre si (sem previsão)

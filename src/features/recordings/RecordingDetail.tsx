@@ -1,5 +1,6 @@
+import * as Tabs from "@radix-ui/react-tabs";
 import { invoke } from "@tauri-apps/api/core";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditableTitle } from "@/components/ui/EditableTitle";
 import { Waveform } from "@/components/ui/Waveform";
@@ -8,14 +9,18 @@ import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
+import { useTranscriptSearch } from "@/lib/transcript-search";
+import { useFolderAction } from "@/lib/use-folder-action";
 import { usePlayer } from "@/lib/use-player";
 import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { FileInfoDialog } from "./components/FileInfoDialog";
+import { MiniPlayer } from "./components/MiniPlayer";
 import { Player } from "./components/Player";
 import { RecordingMenu } from "./components/RecordingMenu";
 import { TrackList } from "./components/TrackList";
 import { TranscribeButton } from "./components/TranscribeButton";
+import { TranscriptToolbar } from "./components/TranscriptToolbar";
 import { TranscriptView } from "./components/TranscriptView";
 import type { Notify } from "@/lib/notices";
 
@@ -45,12 +50,49 @@ export function RecordingDetail({
   const waveforms = useWaveforms(id);
   const transcription = useTranscription(recording, onError);
   const transcriptRef = useRef<HTMLElement>(null);
+  const [tab, setTab] = useState("transcript");
+  const lineTexts = useMemo(() => transcription.lines?.map(({ text }) => text) ?? [], [transcription.lines]);
+  const search = useTranscriptSearch(lineTexts);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const exporting = useFolderAction("save_transcript", onError);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const [isPlayerInView, setIsPlayerInView] = useState(true);
+  const hasTranscript = transcription.lines !== undefined;
+
+  useEffect(() => {
+    const element = playerRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") return undefined;
+    // Out of view only when scrolled past, and not when below the screen.
+    const observer = new IntersectionObserver(([entry]) =>
+      setIsPlayerInView(entry!.isIntersecting || entry!.boundingClientRect.top > 0),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [state]);
+
+  useEffect(() => {
+    if (!hasTranscript) return undefined;
+    function handleKey(event: KeyboardEvent) {
+      const isFind = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f";
+      if (!isFind) return;
+      event.preventDefault();
+      setTab("transcript");
+      // After the tab shows the field.
+      requestAnimationFrame(() => {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      });
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [hasTranscript]);
   const mixedLevels = useMemo(() => {
     const tracks = Object.values(waveforms ?? {});
     return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
   }, [waveforms]);
 
   function showTranscript() {
+    setTab("transcript");
     const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     transcriptRef.current?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
     transcriptRef.current?.focus({ preventScroll: true });
@@ -79,6 +121,15 @@ export function RecordingDetail({
     formatBytes(recording.sizeBytes),
     recording.format.toUpperCase(),
   ];
+
+  const trackList = (
+    <TrackList
+      tracks={recording.tracks}
+      player={player}
+      waveforms={waveforms}
+      isLocked={isPlayerLocked}
+    />
+  );
 
   return (
     <div className="mx-auto flex max-w-content animate-screen flex-col gap-3.5 px-5.5 pt-5 pb-7">
@@ -141,30 +192,62 @@ export function RecordingDetail({
         </ul>
       )}
       {state !== "failed" && (
-        <Player
-          player={player}
-          levels={mixedLevels ?? recording.waveform}
-          durationSeconds={recording.durationSeconds}
-          isLocked={isPlayerLocked}
-        />
+        <div ref={playerRef}>
+          <Player
+            player={player}
+            levels={mixedLevels ?? recording.waveform}
+            durationSeconds={recording.durationSeconds}
+            isLocked={isPlayerLocked}
+          />
+        </div>
       )}
-      {state !== "failed" && (
-        <TrackList
-          tracks={recording.tracks}
-          player={player}
-          waveforms={waveforms}
-          isLocked={isPlayerLocked}
-        />
-      )}
+      {!transcription.lines && state !== "failed" && trackList}
       {transcription.lines && (
-        <TranscriptView
-          ref={transcriptRef}
-          lines={transcription.lines}
-          player={player}
-          isLocked={isPlayerLocked || state === "failed"}
-          hits={[]}
-          current={-1}
-        />
+        <Tabs.Root value={tab} onValueChange={setTab} className="flex flex-col">
+          <Tabs.List className="flex gap-1 border-b border-line">
+            {(["transcript", "audio"] as const).map((value) => (
+              <Tabs.Trigger
+                key={value}
+                value={value}
+                className="-mb-px border-b-2 border-transparent px-3.5 py-2 text-md text-muted transition-colors duration-120 hover:text-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground"
+              >
+                {texts.sections[value]}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          {/* Stays on top while scrolling, with the small player once the big one is gone. */}
+          <div className="sticky top-0 z-20 -mx-1 flex flex-col gap-2 bg-background px-1 pt-3 pb-3">
+            {!isPlayerInView && state !== "failed" && (
+              <MiniPlayer
+                player={player}
+                levels={mixedLevels ?? recording.waveform}
+                durationSeconds={recording.durationSeconds}
+                isLocked={isPlayerLocked}
+              />
+            )}
+            {tab === "transcript" && (
+              <TranscriptToolbar
+                search={search}
+                isExporting={exporting.isRunning}
+                onExport={(format) => exporting.start({ id, format })}
+                inputRef={searchRef}
+              />
+            )}
+          </div>
+          <Tabs.Content value="transcript" className="outline-none">
+            <TranscriptView
+              ref={transcriptRef}
+              lines={transcription.lines}
+              player={player}
+              isLocked={isPlayerLocked || state === "failed"}
+              hits={search.hits}
+              current={search.current}
+            />
+          </Tabs.Content>
+          <Tabs.Content value="audio" className="outline-none">
+            {state !== "failed" && trackList}
+          </Tabs.Content>
+        </Tabs.Root>
       )}
       <ConfirmDialog
         isOpen={state === "failed" && !isKept}

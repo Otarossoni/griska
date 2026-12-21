@@ -13,6 +13,8 @@ type SeekBarProps = {
   disabled: boolean;
   onSeek: (seconds: number) => Promise<void>;
   onToggle: () => void;
+  /** The height, when not the usual one. */
+  className?: string;
 };
 
 /** The waveform of the recording. Clicking or dragging on it changes the position. */
@@ -23,6 +25,7 @@ export function SeekBar({
   disabled,
   onSeek,
   onToggle,
+  className,
 }: SeekBarProps) {
   /** Position under the pointer. The audio only jumps when it is released. */
   const [dragged, setDragged] = useState<number>();
@@ -75,6 +78,7 @@ export function SeekBar({
       onKeyDown={handleKey}
       className={cn(
         "relative h-27.5 touch-none rounded-sm",
+        className,
         disabled ? "pointer-events-none opacity-50" : "cursor-pointer",
       )}
     >
