@@ -25,9 +25,6 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar os atalhos globais no Windows e no GNOME**
   - O quê: ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
   - Por quê: só foram testados no KDE com Wayland, e em parte no X11. No GNOME, as teclas são pedidas de outra forma.
-- [ ] **Arrastar a pílula para mudar a posição**
-  - O quê: ao soltar, encaixar na mais próxima das oito posições.
-  - Por quê: hoje, é preciso abrir as Configurações.
 - [x] Mostrar no ícone da bandeja se o app está gravando, pausado ou ditando
 - [ ] **Notificar ao iniciar e finalizar uma gravação**
   - O quê: enviar uma notificação do sistema operacional a cada mudança, com uma opção em Configurações para desligar.
