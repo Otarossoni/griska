@@ -32,7 +32,7 @@ Onde o sistema não oferece atalhos globais para aplicativos, crie nele atalhos 
 
 - [Git](https://git-scm.com/)
 - [Node.js](https://nodejs.org/) 22.12 ou mais novo
-- [pnpm](https://pnpm.io/installation) 10
+- [pnpm](https://pnpm.io/installation) 10, disponível no `PATH`: o Tauri chama o comando `pnpm`, e só `corepack pnpm` não basta. No Windows, instale com `npm install -g pnpm@10`, que não precisa de administrador
 - [Rust](https://www.rust-lang.org/tools/install) 1.90 ou mais novo
 - [Dependências do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema
 - No Linux, também os arquivos de desenvolvimento do ALSA: `libasound2-dev` no Debian e no Ubuntu, `alsa-lib-devel` no Fedora, `alsa-lib` no Arch
