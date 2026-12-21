@@ -25,9 +25,6 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar os atalhos globais no Windows e no GNOME**
   - O quê: ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
   - Por quê: só foram testados no KDE com Wayland, e em parte no X11. No GNOME, as teclas são pedidas de outra forma.
-- [ ] **Escolher um atalho que já é de outro programa**
-  - O quê: ao pressionar a combinação no campo, avisar quem a usa. Uma saída a testar é bloquear os atalhos do sistema só durante a escolha.
-  - Por quê: hoje, no KDE, o outro programa reage à tecla e o campo continua esperando.
 - [ ] **Arrastar a pílula para mudar a posição**
   - O quê: ao soltar, encaixar na mais próxima das oito posições.
   - Por quê: hoje, é preciso abrir as Configurações.
