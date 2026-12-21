@@ -42,7 +42,11 @@ export function Notices({ notices, onDismiss }: NoticesProps) {
           </Toast.Root>
         );
       })}
-      <Toast.Viewport className="fixed right-4 bottom-4 z-50 flex w-90 max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
+      {/* F8, the default of Radix, may be a shortcut of the user, and would take the focus. */}
+      <Toast.Viewport
+        hotkey={[]}
+        label={t.window.notices}
+        className="fixed right-4 bottom-4 z-50 flex w-90 max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
     </Toast.Provider>
   );
 }

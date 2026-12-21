@@ -55,3 +55,15 @@ it("lets a success go by itself, and keeps a problem", async () => {
 
   expect(onDismiss.mock.calls).toEqual([[notices[0]!.id]]);
 });
+
+it("names its region in the language of the app, and leaves F8 to the user", async () => {
+  await show(addNotice([], "Salvo.", "success"));
+  const region = document.body.querySelector("[role=region]")!;
+
+  expect(region.getAttribute("aria-label")).toBe("Notices");
+
+  await act(async () =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8" })),
+  );
+  expect(document.activeElement).toBe(document.body);
+});
