@@ -169,9 +169,11 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                commands::close(app);
-            }
+        .run(|app, event| match event {
+            RunEvent::Exit => commands::close(app),
+            // A click on the Dock. Even with another window in sight, because it may be the pill.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => tray::show_window(app),
+            _ => {}
         });
 }
