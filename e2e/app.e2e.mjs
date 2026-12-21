@@ -174,6 +174,48 @@ describe("the less common paths of a recording", () => {
     assert.deepEqual(await recordings(), [], "nothing is left of a discarded recording");
   });
 
+  test("a source turned off goes on in silence, and the other one is recorded", async () => {
+    await goTo("Home");
+    await click("Start recording");
+    await waitText("Recording");
+    await click("Turn off Microphone");
+    await waitFor(app, () => document.querySelector('button[aria-label="Turn on Microphone"]'));
+    await Promise.all([play(SPEECH, "mic_feed"), play(TONE, "speakers")]);
+
+    // The same state on the other screens, where it is turned on again.
+    await goTo("Recordings");
+    await click("Turn on Microphone");
+    await click("Turn off System audio");
+    await waitFor(app, () => document.querySelector('button[aria-label="Turn on System audio"]'));
+    await Promise.all([play(SPEECH, "mic_feed"), play(TONE, "speakers")]);
+    await click("Stop");
+    await waitText("was saved.");
+
+    const ready = async () => (await recordings())[0]?.state === "ready";
+    for (let i = 0; i < 60 && !(await ready()); i += 1) await sleep(500);
+    const [{ id, durationSeconds, warnings }] = await recordings();
+    assert.deepEqual(warnings, []);
+    /** The peak of a part of a track, from 0 to 1. */
+    const peak = (track, from, seconds) => {
+      const file = `${process.env.XDG_DATA_HOME}/com.otarossoni.griska/recordings/${id}/${track}.flac`;
+      const pcm = execFileSync(
+        "ffmpeg",
+        ["-loglevel", "error", "-ss", `${from}`, "-t", `${seconds}`, "-i", file, "-f", "s16le", "-"],
+        { maxBuffer: 1 << 28 },
+      );
+      const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length));
+      return samples.reduce((loudest, sample) => Math.max(loudest, Math.abs(sample)), 0) / 32768;
+    };
+    // Far from the middle, where the two sources were changed.
+    const end = durationSeconds - 4;
+    assert.equal(peak("microphone", 2, 3), 0, "the microphone was off");
+    assert.ok(peak("system", 2, 3) > 0.01, "the system audio was on");
+    assert.ok(peak("microphone", end, 3) > 0.01, "the microphone is on again");
+    assert.equal(peak("system", end, 3), 0, "the system audio is off");
+
+    await app.invoke("delete_recordings", { ids: [id] });
+  });
+
   test("a microphone unplugged in the middle is shown, and the recording goes on", async () => {
     const modules = execFileSync("pactl", ["list", "short", "modules"]).toString();
     const remap = modules.split("\n").find((line) => line.includes("source_name=virtual_mic"))?.split("\t")[0];
@@ -280,5 +322,35 @@ describe("the pill", () => {
     await app.switchTo(main);
     assert.equal((await recordings()).length, before + 1);
     await waitText("was saved.");
+  });
+
+  test("standing, it fits in its window with a source turned off", async () => {
+    const windows = {};
+    for (const handle of await app.windows()) {
+      await app.switchTo(handle);
+      windows[await app.run(() => window.__TAURI_INTERNALS__.metadata.currentWindow.label)] = handle;
+    }
+    await app.switchTo(windows.main);
+    const settings = await app.invoke("get_settings");
+    await app.invoke("save_settings", { settings: { ...settings, pillPosition: "right" } });
+    await sleep(1000);
+
+    await app.switchTo(windows.pill);
+    await click("Record");
+    await waitFor(app, () => document.querySelector('button[aria-label="Turn off Microphone"]'));
+    await sleep(1000);
+    await click("Turn off Microphone");
+    await click("Turn off System audio");
+    await waitFor(app, () => document.querySelectorAll('button[aria-label^="Turn on"]').length === 2);
+    const { height, room } = await app.run(() => {
+      const controls = document.querySelector("main [inert] > div, main .grid > div");
+      const closed = document.querySelector("main > div").getBoundingClientRect().height;
+      return { height: closed - controls.clientHeight + controls.scrollHeight, room: innerHeight - 40 };
+    });
+    assert.ok(height <= room, `${height} in ${room}`);
+    console.log(`pill: ${height} of ${room}`);
+    await click("Stop");
+    await waitFor(app, () => document.body.innerText.includes("Recording saved"), { label: "saved in the pill" });
+    await app.switchTo(windows.main);
   });
 });
