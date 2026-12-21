@@ -495,7 +495,7 @@ export const de: Messages = {
     },
     exportAll: {
       label: "Zur Verwendung außerhalb von Griska exportieren",
-      help: "Kopiert Audio und Transkripte als TXT, um sie in jedem Programm zu öffnen. Nicht als Backup geeignet.",
+      help: "Kopiert Audio und Transkripte als TXT und Markdown, um sie in jedem Programm zu öffnen. Nicht als Backup geeignet.",
     },
     backup: {
       label: "Backup erstellen",

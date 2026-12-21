@@ -94,6 +94,9 @@ pub const CATALOG: Catalog = Catalog {
     speaker_microphone: "Tu",
     speaker_system: "Altri",
     no_speech: "Nessun parlato rilevato",
+    markdown_date: "Data",
+    markdown_duration: "Durata",
+    markdown_transcript: "Trascrizione",
 
     recording_while_dictating: "Termina la dettatura in corso per registrare.",
     shortcuts_not_available: "Le scorciatoie globali non sono disponibili su questo sistema.",

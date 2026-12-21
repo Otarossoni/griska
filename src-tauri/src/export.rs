@@ -1,5 +1,5 @@
 //! Copies of the recordings for use outside the app: one folder each, with the audio and the
-//! transcript as text.
+//! transcript as text and as Markdown.
 
 use std::{
     fs::{self, File},
@@ -20,6 +20,7 @@ use crate::{
 };
 
 const TRANSCRIPT_FILE: &str = "transcript.txt";
+const MARKDOWN_FILE: &str = "transcript.md";
 /// Marks a folder still being copied, so that an interrupted copy does not look complete.
 pub const PARTIAL_SUFFIX: &str = ".griska-partial";
 /// File systems allow 255 bytes in a name. Leaves room for the suffixes.
@@ -146,7 +147,14 @@ fn export_one(
     let result = copy_audio(&source, &partial)
         .and_then(|()| match &transcript {
             Some(transcript) => {
-                fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript))
+                fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript)).and_then(
+                    |()| {
+                        fs::write(
+                            partial.join(MARKDOWN_FILE),
+                            as_markdown(metadata, transcript),
+                        )
+                    },
+                )
             }
             None => Ok(()),
         })
@@ -258,22 +266,67 @@ fn is_reserved(name: &str) -> bool {
 }
 
 fn as_text(metadata: &Metadata, transcript: &Transcript) -> String {
-    let date = DateTime::parse_from_rfc3339(&metadata.recorded_at)
-        .map(|date| date.format("%Y-%m-%d %H:%M").to_string())
-        .unwrap_or_else(|_| metadata.recorded_at.clone());
-    let mut text = format!("{}\n{date}\n", metadata.title);
+    let mut text = format!("{}\n{}\n", metadata.title, recorded_date(metadata));
     if transcript.lines.is_empty() {
         text.push_str(&format!("\n{}\n", tr().no_speech));
     }
     for line in &transcript.lines {
-        let speaker = match line.kind {
-            TrackKind::Microphone => tr().speaker_microphone,
-            TrackKind::System => tr().speaker_system,
-        };
         let time = format_duration(line.start);
-        text.push_str(&format!("\n[{time}] {speaker}: {}\n", line.text));
+        text.push_str(&format!(
+            "\n[{time}] {}: {}\n",
+            speaker(line.kind),
+            line.text
+        ));
     }
     text
+}
+
+fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
+    let catalog = tr();
+    let mut text = format!(
+        "# {}\n\n- **{}:** {}\n- **{}:** {}\n\n## {}\n",
+        escape_markdown(&metadata.title),
+        catalog.markdown_date,
+        recorded_date(metadata),
+        catalog.markdown_duration,
+        format_duration(metadata.duration_seconds),
+        catalog.markdown_transcript,
+    );
+    if transcript.lines.is_empty() {
+        text.push_str(&format!("\n{}\n", catalog.no_speech));
+    }
+    for line in &transcript.lines {
+        let time = format_duration(line.start);
+        let said = escape_markdown(&line.text);
+        text.push_str(&format!("\n**[{time}] {}:** {said}\n", speaker(line.kind)));
+    }
+    text
+}
+
+/// So that the text shows as it was said. `#` is left out: neither the title nor what was said
+/// starts a line of the file.
+fn escape_markdown(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if matches!(character, '\\' | '*' | '_' | '`' | '[' | ']' | '<') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+fn recorded_date(metadata: &Metadata) -> String {
+    DateTime::parse_from_rfc3339(&metadata.recorded_at)
+        .map(|date| date.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|_| metadata.recorded_at.clone())
+}
+
+fn speaker(kind: TrackKind) -> &'static str {
+    match kind {
+        TrackKind::Microphone => tr().speaker_microphone,
+        TrackKind::System => tr().speaker_system,
+    }
 }
 
 /// `m:ss`, or `h:mm:ss` from one hour on. Mirrors src/lib/format-duration.ts.
@@ -353,18 +406,59 @@ mod tests {
             ],
         };
         library.save_transcript(&id, &transcript).unwrap();
+        library
+            .update(&id, |metadata| metadata.duration_seconds = 3726.0)
+            .unwrap();
 
         export(&library, None, &destination).unwrap();
 
         assert_eq!(names(&destination), ["Reunião 14-30"]);
         let folder = destination.join("Reunião 14-30");
-        assert_eq!(names(&folder), ["microphone.flac", "transcript.txt"]);
+        assert_eq!(
+            names(&folder),
+            ["microphone.flac", "transcript.md", "transcript.txt"]
+        );
+        assert_eq!(
+            fs::read_to_string(folder.join("transcript.md")).unwrap(),
+            "# Reunião 14:30\n\n- **Data:** 2026-12-18 14:30\n- **Duração:** 1:02:06\n\n\
+             ## Transcrição\n\n**[0:05] Você:** Bom dia.\n\n\
+             **[1:02:05] Participantes:** Até mais.\n"
+        );
         assert_eq!(
             fs::read_to_string(folder.join("transcript.txt")).unwrap(),
             "Reunião 14:30\n2026-12-18 14:30\n\n[0:05] Você: Bom dia.\n\n\
              [1:02:05] Participantes: Até mais.\n"
         );
         assert!(library.load_transcript(&id).is_ok());
+    }
+
+    #[test]
+    fn markdown_without_speech() {
+        let Setup { library, _dir, .. } = setup();
+        add(&library, 18, "*Pauta*", RecordingState::Ready);
+        let metadata = library.list().remove(0).metadata;
+        let transcript = Transcript {
+            version: 1,
+            model: "test".into(),
+            lines: vec![],
+        };
+
+        let markdown = as_markdown(&metadata, &transcript);
+
+        assert!(markdown.starts_with("# \\*Pauta\\*\n"), "{markdown}");
+        assert!(
+            markdown.ends_with("## Transcrição\n\nNenhuma fala encontrada\n"),
+            "{markdown}"
+        );
+    }
+
+    #[test]
+    fn markdown_escapes_formatting() {
+        assert_eq!(
+            escape_markdown(r"a*b_c`d[e]f<g\h"),
+            r"a\*b\_c\`d\[e\]f\<g\\h"
+        );
+        assert_eq!(escape_markdown("Até 22 vezes."), "Até 22 vezes.");
     }
 
     #[test]

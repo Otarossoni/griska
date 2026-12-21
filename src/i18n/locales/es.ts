@@ -490,7 +490,7 @@ export const es: Messages = {
     },
     exportAll: {
       label: "Exportar para usar fuera de Griska",
-      help: "Copia el audio y las transcripciones en TXT, para abrirlos en cualquier programa. No sirve como copia de seguridad.",
+      help: "Copia el audio y las transcripciones en TXT y Markdown, para abrirlos en cualquier programa. No sirve como copia de seguridad.",
     },
     backup: {
       label: "Hacer copia de seguridad",

@@ -91,6 +91,9 @@ pub const CATALOG: Catalog = Catalog {
     speaker_microphone: "Вы",
     speaker_system: "Собеседники",
     no_speech: "Речь не обнаружена",
+    markdown_date: "Дата",
+    markdown_duration: "Длительность",
+    markdown_transcript: "Расшифровка",
 
     recording_while_dictating: "Завершите текущую диктовку, чтобы начать запись.",
     shortcuts_not_available: "Глобальные сочетания клавиш недоступны в этой системе.",

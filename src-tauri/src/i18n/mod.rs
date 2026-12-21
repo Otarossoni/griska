@@ -304,6 +304,10 @@ pub struct Catalog {
     pub speaker_microphone: &'static str,
     pub speaker_system: &'static str,
     pub no_speech: &'static str,
+    /// Labels of the exported Markdown.
+    pub markdown_date: &'static str,
+    pub markdown_duration: &'static str,
+    pub markdown_transcript: &'static str,
 
     // Tray menu.
     pub recording_while_dictating: &'static str,
