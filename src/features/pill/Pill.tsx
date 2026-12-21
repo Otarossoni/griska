@@ -549,7 +549,12 @@ function PillShell({ dotClassName, controls, className, children }: PillShellPro
         <div
           inert={!isOpen}
           className={cn(
-            "grid transition-[grid-template-columns,grid-template-rows,opacity,margin] duration-200 ease-out",
+            "grid duration-200 ease-out",
+            // Elsewhere the window follows the size of the pill a little late, and would cut it at
+            // each step. In a single one, only the controls fade in.
+            isLinux
+              ? "transition-[grid-template-columns,grid-template-rows,opacity,margin]"
+              : "transition-opacity",
             isStanding
               ? isOpen
                 ? "-mb-1.5 grid-rows-[1fr]"
