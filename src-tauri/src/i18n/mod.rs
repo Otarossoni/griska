@@ -319,18 +319,26 @@ pub struct Catalog {
     // Tray menu.
     pub recording_while_dictating: &'static str,
     pub shortcuts_not_available: &'static str,
+    // Some of the next are only shown on Linux. They exist on every system because, otherwise, each
+    // language would need the same `cfg` on each of them.
     /// `{shortcut}`.
     pub shortcut_in_use: &'static str,
     /// `{shortcut}`, `{program}` and `{action}`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_taken: &'static str,
     pub shortcut_repeated: &'static str,
     pub shortcut_not_allowed: &'static str,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_refused: &'static str,
     /// `{error}`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_not_changed: &'static str,
     /// How the system lists the shortcut.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_record: &'static str,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_pause: &'static str,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub shortcut_dictate: &'static str,
 
     pub tray_new_recording: &'static str,

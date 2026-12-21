@@ -105,10 +105,13 @@ pub enum Support {
     /// The app.
     App,
     /// The app, but the system asks the user to confirm each change.
+    #[cfg(target_os = "linux")]
     Prompt,
     /// Only the system.
+    #[cfg(target_os = "linux")]
     System,
     /// Nobody: there are no global shortcuts for apps here.
+    #[cfg(target_os = "linux")]
     None,
 }
 
@@ -124,6 +127,7 @@ struct Keys {
 #[derive(Debug)]
 enum Failure {
     /// The user said no to the system, and does not have to be told.
+    #[cfg(target_os = "linux")]
     Declined,
     /// A text for the user.
     Because(String),
@@ -254,6 +258,7 @@ fn refuse(app: &AppHandle, message: &str) {
     let _ = app.emit_to(crate::pill::LABEL, "pill-failed", message);
 }
 
+#[cfg(target_os = "linux")]
 fn keys(app: &AppHandle, action: Action) -> Keys {
     lock(&app.state::<Shortcuts>().keys).get(action).clone()
 }
@@ -314,6 +319,7 @@ fn register(app: &AppHandle, action: Action, wanted: Option<Trigger>) -> Result<
 fn answer(result: Result<(), Failure>) -> Result<bool, String> {
     match result {
         Ok(()) => Ok(true),
+        #[cfg(target_os = "linux")]
         Err(Failure::Declined) => Ok(false),
         Err(Failure::Because(message)) => Err(message),
     }

@@ -52,6 +52,7 @@ struct State {
     /// The system minimized it, or it is in another desktop. Only known on Wayland, and while
     /// `is_watching`.
     is_main_suspended: bool,
+    #[cfg(target_os = "linux")]
     is_watching: bool,
     was_busy: bool,
     lingers_until: Option<Instant>,
