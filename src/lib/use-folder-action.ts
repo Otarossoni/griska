@@ -7,7 +7,7 @@ export type FolderCommand =
   | "export_recordings"
   | "back_up_recordings"
   | "import_backup"
-  | "save_markdown";
+  | "save_transcript";
 
 /**
  * Copies recordings to or from a folder that the user chooses, or saves a file there. `onNotice` receives the result,

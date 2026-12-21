@@ -94,9 +94,9 @@ pub const CATALOG: Catalog = Catalog {
     markdown_date: "Дата",
     markdown_duration: "Длительность",
     markdown_transcript: "Расшифровка",
-    markdown_choose_file: "Выберите, куда сохранить расшифровку",
-    markdown_saved: "Расшифровка сохранена в Markdown: {file}.",
-    markdown_not_saved: "Не удалось сохранить расшифровку: {error}.",
+    transcript_choose_file: "Выберите, куда сохранить расшифровку",
+    transcript_saved: "Расшифровка сохранена: {file}.",
+    transcript_not_saved: "Не удалось сохранить расшифровку: {error}.",
 
     recording_while_dictating: "Завершите текущую диктовку, чтобы начать запись.",
     shortcuts_not_available: "Глобальные сочетания клавиш недоступны в этой системе.",

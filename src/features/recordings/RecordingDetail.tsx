@@ -46,7 +46,7 @@ export function RecordingDetail({
   const waveforms = useWaveforms(id);
   const transcription = useTranscription(recording, onError);
   const transcriptRef = useRef<HTMLElement>(null);
-  const markdown = useFolderAction("save_markdown", onError);
+  const markdown = useFolderAction("save_transcript", onError);
   const mixedLevels = useMemo(() => {
     const tracks = Object.values(waveforms ?? {});
     return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
@@ -165,7 +165,7 @@ export function RecordingDetail({
           player={player}
           isLocked={isPlayerLocked || state === "failed"}
           isSavingMarkdown={markdown.isRunning}
-          onSaveMarkdown={() => markdown.start({ id })}
+          onSaveMarkdown={() => markdown.start({ id, format: "markdown" })}
         />
       )}
       <ConfirmDialog

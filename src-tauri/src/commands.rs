@@ -854,22 +854,27 @@ pub fn export_recordings(
     export::export(&state.library, ids.as_deref(), &folder).map(Some)
 }
 
-/// Saves the transcript of a recording as Markdown, in a file that the user chooses. `None` when
-/// they choose none.
+/// Saves the transcript of a recording in a file that the user chooses. `None` when they choose
+/// none.
 #[tauri::command(async)]
-pub fn save_markdown(
+pub fn save_transcript(
     window: WebviewWindow,
     state: State<'_, AppState>,
     id: &str,
+    format: export::TranscriptFormat,
 ) -> Result<Option<export::Report>, String> {
     let metadata = state.library.load(id).map_err(|error| error.to_string())?;
+    let filter = match format {
+        export::TranscriptFormat::Markdown => "Markdown",
+        export::TranscriptFormat::Text => "Text",
+    };
     let chosen = window
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title(tr().markdown_choose_file)
-        .set_file_name(export::markdown_file_name(&metadata.title, id))
-        .add_filter("Markdown", &["md"])
+        .set_title(tr().transcript_choose_file)
+        .set_file_name(export::transcript_file_name(&metadata.title, id, format))
+        .add_filter(filter, &[format.extension()])
         .blocking_save_file()
         .map(|file| file.into_path())
         .transpose()
@@ -877,12 +882,12 @@ pub fn save_markdown(
     let Some(file) = chosen else {
         return Ok(None);
     };
-    export::save_markdown(&state.library, id, &file).map_err(|error| match error {
-        LibraryError::Io(error) => fill(tr().markdown_not_saved, &[("error", &error)]),
+    export::save_transcript(&state.library, id, format, &file).map_err(|error| match error {
+        LibraryError::Io(error) => fill(tr().transcript_not_saved, &[("error", &error)]),
         other => other.to_string(),
     })?;
     Ok(Some(export::Report {
-        message: fill(tr().markdown_saved, &[("file", &file.display())]),
+        message: fill(tr().transcript_saved, &[("file", &file.display())]),
         is_complete: true,
     }))
 }

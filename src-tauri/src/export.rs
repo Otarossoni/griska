@@ -8,7 +8,7 @@ use std::{
 };
 
 use chrono::DateTime;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::i18n::{fill, tr};
 use crate::{
@@ -182,17 +182,43 @@ fn export_one(
     Ok(result?)
 }
 
+/// How the transcript alone is saved.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TranscriptFormat {
+    Markdown,
+    Text,
+}
+
+impl TranscriptFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Markdown => "md",
+            Self::Text => "txt",
+        }
+    }
+}
+
 /// Writes the transcript of `id` to `file`, which the user chose.
-pub fn save_markdown(library: &Library, id: &str, file: &Path) -> Result<(), LibraryError> {
+pub fn save_transcript(
+    library: &Library,
+    id: &str,
+    format: TranscriptFormat,
+    file: &Path,
+) -> Result<(), LibraryError> {
     let metadata = library.load(id)?;
     let transcript = library.load_transcript(id)?;
-    fs::write(file, as_markdown(&metadata, &transcript))?;
+    let text = match format {
+        TranscriptFormat::Markdown => as_markdown(&metadata, &transcript),
+        TranscriptFormat::Text => as_text(&metadata, &transcript),
+    };
+    fs::write(file, text)?;
     Ok(())
 }
 
-/// The name suggested when saving the Markdown of a recording.
-pub fn markdown_file_name(title: &str, id: &str) -> String {
-    format!("{}.md", folder_name(title, id))
+/// The name suggested when saving the transcript of a recording.
+pub fn transcript_file_name(title: &str, id: &str, format: TranscriptFormat) -> String {
+    format!("{}.{}", folder_name(title, id), format.extension())
 }
 
 /// Every audio file, even of a recording whose metadata is damaged.
@@ -479,7 +505,7 @@ mod tests {
             .unwrap();
         let file = destination.join("Reunião.md");
 
-        save_markdown(&library, &id, &file).unwrap();
+        save_transcript(&library, &id, TranscriptFormat::Markdown, &file).unwrap();
 
         assert_eq!(
             fs::read_to_string(file).unwrap(),
@@ -487,7 +513,44 @@ mod tests {
              ## Transcrição\n\n**[0:05] Você:** Bom dia.\n\n\
              **[1:02:05] Participantes:** Até mais.\n"
         );
-        assert_eq!(markdown_file_name("a/b: c", "id"), "a-b- c.md");
+        assert_eq!(
+            transcript_file_name("a/b: c", "id", TranscriptFormat::Markdown),
+            "a-b- c.md"
+        );
+    }
+
+    #[test]
+    fn saves_the_transcript_as_text() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 18, "A", RecordingState::Ready);
+        let transcript = Transcript {
+            version: 1,
+            model: "test".into(),
+            lines: vec![Line {
+                kind: TrackKind::Microphone,
+                start: 5.4,
+                end: 6.4,
+                text: "Bom dia.".into(),
+            }],
+        };
+        library.save_transcript(&id, &transcript).unwrap();
+        let file = destination.join("A.txt");
+
+        save_transcript(&library, &id, TranscriptFormat::Text, &file).unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            as_text(&metadata, &transcript)
+        );
+        assert_eq!(
+            transcript_file_name("A", "id", TranscriptFormat::Text),
+            "A.txt"
+        );
     }
 
     #[test]
@@ -499,7 +562,8 @@ mod tests {
         } = setup();
         let id = add(&library, 18, "A", RecordingState::Ready);
 
-        assert!(save_markdown(&library, &id, &destination.join("A.md")).is_err());
+        let file = destination.join("A.md");
+        assert!(save_transcript(&library, &id, TranscriptFormat::Markdown, &file).is_err());
         assert!(names(&destination).is_empty());
     }
 

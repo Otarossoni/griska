@@ -94,9 +94,9 @@ pub const CATALOG: Catalog = Catalog {
     markdown_date: "Date",
     markdown_duration: "Duration",
     markdown_transcript: "Transcript",
-    markdown_choose_file: "Choose where to save the transcript",
-    markdown_saved: "Transcript saved as Markdown: {file}.",
-    markdown_not_saved: "Couldn't save the transcript: {error}.",
+    transcript_choose_file: "Choose where to save the transcript",
+    transcript_saved: "Transcript saved: {file}.",
+    transcript_not_saved: "Couldn't save the transcript: {error}.",
 
     recording_while_dictating: "Finish the current dictation to record.",
     shortcuts_not_available: "Global shortcuts aren't available on this system.",
