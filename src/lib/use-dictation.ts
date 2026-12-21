@@ -7,7 +7,10 @@ import type { AudioSource } from "./use-audio-sources";
 import { useDictationHistory, type DictatedText } from "./use-dictation-history";
 import { useTauriEvent } from "./use-tauri-event";
 
-/** How long after the last change the text goes to the history. */
+/**
+ * How long after the last typed change the text goes to the history. A phrase from Rust, or the
+ * window losing the focus, saves it at once: quitting from the tray takes the focus first.
+ */
 const SAVE_DELAY_MS = 500;
 
 /** Mirrors `DictationState` in src-tauri/src/dictation/mod.rs. */
@@ -165,6 +168,8 @@ export function useDictation(
     const separator = current === "" || /\s$/.test(current) ? "" : " ";
     // At once: a key pressed before the phrase is on the screen would erase it.
     flushSync(() => setText(current + separator + phrase));
+    // Dictated with the window out of sight, the app may be quit right after.
+    saveNow();
   });
   // Not when a recording or a failure ends it, to leave the clipboard alone.
   useTauriEvent("dictation-completed", () => {
@@ -172,6 +177,20 @@ export function useDictation(
   });
   useEffect(() => {
     if (isTauri()) void invoke<DictationState>("get_dictation_state").then(setState);
+  }, []);
+  const latestSaveNow = useRef(saveNow);
+  useEffect(() => {
+    latestSaveNow.current = saveNow;
+  });
+  useEffect(() => {
+    const save = () => latestSaveNow.current();
+    const saveIfHidden = () => document.visibilityState === "hidden" && save();
+    window.addEventListener("blur", save);
+    document.addEventListener("visibilitychange", saveIfHidden);
+    return () => {
+      window.removeEventListener("blur", save);
+      document.removeEventListener("visibilitychange", saveIfHidden);
+    };
   }, []);
 
   return {
