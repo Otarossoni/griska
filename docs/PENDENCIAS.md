@@ -64,9 +64,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Testar os botões de ligar e desligar cada fonte no Windows**
   - O quê: desligar e ligar cada fonte pela pílula, deitada e em pé, e pela bandeja. Conferir que os itens da bandeja aparecem e somem com a gravação.
   - Por quê: a pílula e o menu da bandeja funcionam de outra forma no Windows.
-- [ ] **Reconectar um dispositivo durante a gravação**
-  - O quê: voltar a gravar um dispositivo que foi desconectado e reapareceu.
-  - Por quê: hoje, a faixa dele segue em silêncio até o fim.
+- [x] **Reconectar um dispositivo durante a gravação**
+  - O quê: voltar a gravar um dispositivo que foi desconectado e reapareceu. Se todos caírem, a gravação espera 1 minuto antes de parar.
+  - Por quê: antes, a faixa dele seguia em silêncio até o fim.
+- [ ] **Testar a reconexão no Windows e com Bluetooth**
+  - O quê: durante a gravação, desconectar e reconectar o microfone e a saída, e conferir que as duas faixas voltam. Repetir sem reconectar, e conferir que a gravação para depois de 1 minuto.
+  - Por quê: o áudio funciona de outra forma no Windows. Um aparelho Bluetooth pode voltar com outro identificador, e aí não é reconhecido.
 - [x] **Mostrar o formato e o tamanho estimado durante a gravação**
   - O quê: exibir, no banner do Início, o formato e o espaço ocupado até o momento.
   - Por quê: ajuda a decidir se há disco para uma reunião longa.
