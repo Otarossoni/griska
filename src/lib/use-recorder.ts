@@ -66,6 +66,14 @@ export type Recorder = {
 };
 
 type Question = { isOpen: boolean; confirm: () => void; cancel: () => void };
+
+/** A recording that has just been saved, however it ended. */
+export type SavedRecording = {
+  id: string;
+  title: string;
+  /** Whether the user stopped it in this window. */
+  wasStoppedHere: boolean;
+};
 type Ending = "stop" | "discard";
 
 /** State of the recording, owned by Rust. Failures are texts for the user. */
@@ -73,12 +81,22 @@ export function useRecorder(
   audioSources: AudioSources,
   mustConfirmStop: boolean,
   onError: (message: string) => void,
+  onSaved: (saved: SavedRecording) => void,
 ): Recorder {
   const [state, setState] = useState<RecorderState>({ status: "idle" });
   const [pending, setPending] = useState<"start" | Ending>();
   /** What is waiting for an answer. */
   const [asked, setAsked] = useState<Ending>();
   const levels = useRef(NO_LEVELS);
+  /** Of the last recording, which is idle by the time it is saved. */
+  const last = useRef({ id: "", title: "" });
+  const wasStoppedHere = useRef(false);
+
+  function follow(next: RecorderState) {
+    if (next.status !== "recording") return;
+    if (next.id !== last.current.id) wasStoppedHere.current = false;
+    last.current = { id: next.id, title: next.title };
+  }
 
   useTauriEvent<RecorderState>("recorder-state", (next) => {
     if (next.status === "idle") {
@@ -86,7 +104,14 @@ export function useRecorder(
       // It may have ended by itself, and the question must not come back in the next one.
       setAsked(undefined);
     }
+    follow(next);
     setState(next);
+  });
+  // Not when it was discarded.
+  useTauriEvent<[id: string, seconds: number]>("recording-saved", ([id]) => {
+    const title = id === last.current.id ? last.current.title : "";
+    onSaved({ id, title, wasStoppedHere: wasStoppedHere.current });
+    wasStoppedHere.current = false;
   });
   // From the tray.
   useTauriEvent("stop-requested", () => ask("stop"));
@@ -97,7 +122,11 @@ export function useRecorder(
     };
   });
   useEffect(() => {
-    if (isTauri()) void invoke<RecorderState>("get_recorder_state").then(setState);
+    if (!isTauri()) return;
+    void invoke<RecorderState>("get_recorder_state").then((next) => {
+      follow(next);
+      setState(next);
+    });
   }, []);
 
   async function run(action: "start" | Ending, command: () => Promise<unknown>) {
@@ -116,7 +145,11 @@ export function useRecorder(
     if (state.status === "recording" && !pending) setAsked(ending);
   }
 
-  const stopNow = () => void run("stop", () => invoke("stop_recording"));
+  const stopNow = () =>
+    void run("stop", () => {
+      wasStoppedHere.current = true;
+      return invoke("stop_recording");
+    });
   const discardNow = () => void run("discard", () => invoke("discard_recording"));
   /** The new state arrives as an event. */
   const request = (command: string, args?: Record<string, unknown>) =>

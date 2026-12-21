@@ -38,7 +38,16 @@ export function App() {
     notify(message);
     if (isTauri()) void invoke("show_failure", { message });
   }
-  const ownRecorder = useRecorder(audioSources, settings?.confirmStop ?? false, report);
+  const ownRecorder = useRecorder(
+    audioSources,
+    settings?.confirmStop ?? false,
+    report,
+    ({ id, title, wasStoppedHere }) => {
+      notify(title ? t.home.saved(title) : t.home.savedUntitled, "success");
+      // Stopped from elsewhere, the window stays as it is: the user may be reading something in it.
+      if (wasStoppedHere) setOpenId(id);
+    },
+  );
   /** A recording is followed on the home, from whatever screen it was started. */
   const recorder = {
     ...ownRecorder,

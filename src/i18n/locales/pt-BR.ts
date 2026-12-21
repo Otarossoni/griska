@@ -157,6 +157,8 @@ export const ptBR = {
     },
     action: "gravar",
     recording: "Gravando",
+    saved: (title: string) => `“${title}” foi salva.`,
+    savedUntitled: "Gravação salva.",
     sizeHelp: {
       wav: "Espaço ocupado até agora.",
       flac: "Espaço ocupado até agora. Ao terminar, o arquivo em FLAC fica menor.",

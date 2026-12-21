@@ -151,6 +151,8 @@ export const de: Messages = {
     },
     action: "Aufnehmen",
     recording: "Aufnahme läuft",
+    saved: (title: string) => `„${title}“ wurde gespeichert.`,
+    savedUntitled: "Aufnahme gespeichert.",
     sizeHelp: {
       wav: "Bisher belegter Speicher.",
       flac: "Bisher belegter Speicher. Am Ende wird die FLAC-Datei kleiner.",

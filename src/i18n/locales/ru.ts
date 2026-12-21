@@ -159,6 +159,8 @@ export const ru: Messages = {
     },
     action: "записи",
     recording: "Идёт запись",
+    saved: (title: string) => `«${title}» сохранена.`,
+    savedUntitled: "Запись сохранена.",
     sizeHelp: {
       wav: "Занято на диске на данный момент.",
       flac: "Занято на диске на данный момент. По окончании файл FLAC станет меньше.",

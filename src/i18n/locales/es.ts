@@ -150,6 +150,8 @@ export const es: Messages = {
     },
     action: "grabar",
     recording: "Grabando",
+    saved: (title: string) => `«${title}» se guardó.`,
+    savedUntitled: "Grabación guardada.",
     sizeHelp: {
       wav: "Espacio ocupado hasta ahora.",
       flac: "Espacio ocupado hasta ahora. Al terminar, el archivo FLAC ocupa menos.",

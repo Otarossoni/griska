@@ -2,8 +2,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke, handlers } = vi.hoisted(() => ({
+const { invoke, handlers, onSaved } = vi.hoisted(() => ({
   invoke: vi.fn(),
+  onSaved: vi.fn(),
   handlers: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
@@ -43,7 +44,12 @@ async function mount(mustConfirmStop: boolean, state = recording()) {
   );
   let hook!: ReturnType<typeof useRecorder>;
   function Probe() {
-    hook = useRecorder({ microphone: source, system: source }, mustConfirmStop, () => {});
+    hook = useRecorder(
+      { microphone: source, system: source },
+      mustConfirmStop,
+      () => {},
+      onSaved,
+    );
     return null;
   }
   await act(async () => createRoot(document.createElement("div")).render(<Probe />));
@@ -56,6 +62,7 @@ const stops = () => calls("stop_recording");
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   invoke.mockReset();
+  onSaved.mockReset();
   handlers.clear();
 });
 
@@ -138,5 +145,38 @@ describe("discarding", () => {
     await emit("recorder-state", { status: "idle" });
     await emit("recorder-state", recording());
     expect(recorder().discardQuestion.isOpen).toBe(false);
+  });
+});
+
+describe("a saved recording", () => {
+  it("says whether it was stopped in this window", async () => {
+    const recorder = await mount(false);
+    await act(async () => recorder().stop());
+    await emit("recorder-state", { status: "idle" });
+    await emit("recording-saved", ["1", 60]);
+    expect(onSaved).toHaveBeenLastCalledWith({ id: "1", title: "Sprint", wasStoppedHere: true });
+  });
+
+  it("was stopped elsewhere when the tray or the pill stopped it", async () => {
+    await mount(false);
+    await emit("recorder-state", { status: "idle" });
+    await emit("recording-saved", ["1", 60]);
+    expect(onSaved).toHaveBeenLastCalledWith({ id: "1", title: "Sprint", wasStoppedHere: false });
+  });
+
+  it("keeps the name given during the recording", async () => {
+    await mount(false);
+    await emit("recorder-state", { ...recording(), title: "Sprint 48" });
+    await emit("recorder-state", { status: "idle" });
+    await emit("recording-saved", ["1", 60]);
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Sprint 48" }));
+  });
+
+  it("forgets a stop asked for the previous recording", async () => {
+    const recorder = await mount(false);
+    await act(async () => recorder().stop());
+    await emit("recorder-state", { ...recording(), id: "2" });
+    await emit("recording-saved", ["2", 60]);
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ wasStoppedHere: false }));
   });
 });

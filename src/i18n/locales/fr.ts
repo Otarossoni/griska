@@ -150,6 +150,8 @@ export const fr: Messages = {
     },
     action: "enregistrer",
     recording: "Enregistrement",
+    saved: (title: string) => `« ${title} » a été sauvegardé.`,
+    savedUntitled: "Enregistrement sauvegardé.",
     sizeHelp: {
       wav: "Espace occupé jusqu’ici.",
       flac: "Espace occupé jusqu’ici. À la fin, le fichier FLAC devient plus petit.",
