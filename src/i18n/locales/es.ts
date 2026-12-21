@@ -436,6 +436,8 @@ export const es: Messages = {
       press: "Pulsa las teclas…",
       pressHelp: "Usa Ctrl, Alt o Meta con una letra, o una tecla de función. Esc cancela.",
       repeated: "Esta combinación ya es de otro atajo de Griska.",
+      notReceived:
+        "Solo llegaron Ctrl, Alt o Meta. Si pulsaste otra tecla a la vez, es posible que otro programa ya use la combinación.",
       remove: "Quitar atajo",
       openSystem: "Abrir en el sistema",
     },

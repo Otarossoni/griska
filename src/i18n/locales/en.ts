@@ -426,6 +426,8 @@ export const en: Messages = {
       press: "Press the keys…",
       pressHelp: "Use Ctrl, Alt or Meta with a letter, or a function key. Esc cancels.",
       repeated: "This combination already belongs to another Griska shortcut.",
+      notReceived:
+        "Only Ctrl, Alt or Meta arrived. If you pressed another key with them, the combination may be in use by another program.",
       remove: "Remove shortcut",
       openSystem: "Open in the system",
     },

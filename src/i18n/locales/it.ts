@@ -439,6 +439,8 @@ export const it: Messages = {
       pressHelp:
         "Usa Ctrl, Alt o Meta con una lettera, oppure un tasto funzione. Esc annulla.",
       repeated: "Questa combinazione è già di un’altra scorciatoia di Griska.",
+      notReceived:
+        "Sono arrivati solo Ctrl, Alt o Meta. Se hai premuto anche un altro tasto, la combinazione potrebbe essere già usata da un altro programma.",
       remove: "Rimuovi scorciatoia",
       openSystem: "Apri nel sistema",
     },

@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { isMetaKey, shortcutOf } from "@/lib/shortcut-keys";
+import { isMetaKey, isModifier, shortcutOf } from "@/lib/shortcut-keys";
 import type { ShortcutAction } from "@/lib/use-shortcuts";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
@@ -23,10 +23,13 @@ export function ShortcutField({ action, name, label, onChange, onError, disabled
   const texts = useI18n().t.settings.shortcuts;
   const [isCapturing, setIsCapturing] = useState(false);
   const isMetaHeld = useRef(false);
+  /** Ctrl, Alt or Meta went down, and no other key came after it. */
+  const isMissingKey = useRef(false);
 
   useEffect(() => {
     if (!isCapturing) return;
     isMetaHeld.current = false;
+    isMissingKey.current = false;
     // Otherwise, the keys already chosen would start something.
     void invoke("capture_shortcut", { isCapturing: true });
     return () => void invoke("capture_shortcut", { isCapturing: false });
@@ -65,6 +68,7 @@ export function ShortcutField({ action, name, label, onChange, onError, disabled
           event.preventDefault();
           event.stopPropagation();
           if (isMetaKey(event)) isMetaHeld.current = true;
+          if (event.key !== "Shift") isMissingKey.current = isModifier(event);
           if (event.key === "Escape") return setIsCapturing(false);
           const trigger = shortcutOf(event, isMetaHeld.current);
           if (!trigger) return;
@@ -73,8 +77,14 @@ export function ShortcutField({ action, name, label, onChange, onError, disabled
         }}
         onKeyUp={(event) => {
           if (isMetaKey(event)) isMetaHeld.current = false;
+          if (!isCapturing) return;
           // Space would press the button again.
-          if (isCapturing) event.preventDefault();
+          event.preventDefault();
+          const isHeld = event.ctrlKey || event.altKey || event.metaKey || isMetaHeld.current;
+          if (!isMissingKey.current || isHeld) return;
+          isMissingKey.current = false;
+          // The system gives the keys of another program only to it.
+          onError(texts.notReceived);
         }}
         className={cn(
           "h-8.5 min-w-44 rounded-md border bg-surface px-3 text-center text-md transition-colors duration-120 disabled:opacity-50",

@@ -20,6 +20,10 @@ type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shi
 export const isMetaKey = ({ key, code }: Pick<KeyPress, "key" | "code">): boolean =>
   ["Meta", "Super", "Hyper", "OS"].includes(key) || /^(Meta|OS)(Left|Right)$/.test(code);
 
+/** Whether it only makes a shortcut with another key. Shift alone is left out, because it types. */
+export const isModifier = (event: Pick<KeyPress, "key" | "code">): boolean =>
+  ["Control", "Alt", "AltGraph"].includes(event.key) || isMetaKey(event);
+
 /**
  * The keys of a global shortcut, as in `Meta+Alt+R`. `undefined` while only modifiers are held, or
  * for keys that would get in the way of typing. The letter is the one written on the key.

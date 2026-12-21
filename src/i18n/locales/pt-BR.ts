@@ -438,6 +438,8 @@ export const ptBR = {
       press: "Pressione as teclas…",
       pressHelp: "Use Ctrl, Alt ou Meta com uma letra, ou uma tecla de função. Esc cancela.",
       repeated: "Esta combinação já é de outro atalho do Griska.",
+      notReceived:
+        "Só chegaram Ctrl, Alt ou Meta. Se você pressionou outra tecla junto, a combinação pode estar em uso por outro programa.",
       remove: "Remover atalho",
       openSystem: "Abrir no sistema",
     },

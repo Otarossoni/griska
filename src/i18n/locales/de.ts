@@ -440,6 +440,8 @@ export const de: Messages = {
       pressHelp:
         "Verwenden Sie Strg, Alt oder Meta mit einem Buchstaben oder eine Funktionstaste. Esc bricht ab.",
       repeated: "Diese Kombination gehört bereits zu einem anderen Tastenkürzel von Griska.",
+      notReceived:
+        "Nur Strg, Alt oder Meta kam an. Falls du dazu eine weitere Taste gedrückt hast, wird die Kombination vielleicht schon von einem anderen Programm verwendet.",
       remove: "Tastenkürzel entfernen",
       openSystem: "Im System öffnen",
     },

@@ -440,6 +440,8 @@ export const fr: Messages = {
       pressHelp:
         "Utilisez Ctrl, Alt ou Meta avec une lettre, ou une touche de fonction. Échap annule.",
       repeated: "Cette combinaison est déjà celle d’un autre raccourci de Griska.",
+      notReceived:
+        "Seules les touches Ctrl, Alt ou Meta ont été reçues. Si vous avez appuyé sur une autre touche en même temps, la combinaison est peut-être utilisée par un autre programme.",
       remove: "Supprimer le raccourci",
       openSystem: "Ouvrir dans le système",
     },
