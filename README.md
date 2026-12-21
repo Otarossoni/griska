@@ -68,6 +68,8 @@ cd src-tauri
 cargo test
 ```
 
+Para testar o app de verdade, com áudio, transcrição e a pílula, num Ubuntu 24.04 isolado, veja [`e2e/README.md`](e2e/README.md).
+
 ## 📄 Licença
 
 [GPL-3.0-or-later](LICENSE). Você pode usar, modificar e distribuir o Griska. Quem distribuir uma versão modificada precisa publicar o código dela sob a mesma licença.
