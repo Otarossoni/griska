@@ -86,8 +86,11 @@ fn open_source(
     let to_f32 = converter(format)?;
     let on_error = {
         let events = events.clone();
+        let mut has_logged_xrun = false;
         move |error: cpal::Error| {
-            eprintln!("Audio stream error: {error}");
+            if must_log(error.kind(), &mut has_logged_xrun) {
+                eprintln!("Audio stream error: {error}");
+            }
             if is_fatal(error.kind()) {
                 let _ = events.try_send(SourceEvent::Lost { kind });
             }
@@ -111,6 +114,15 @@ fn open_source(
         channels: config.channels,
     };
     Ok((source, stream))
+}
+
+/// On Windows, only the first xrun of each stream. They are frequent there even when the recording
+/// is whole, and would hide the other errors.
+fn must_log(kind: ErrorKind, has_logged_xrun: &mut bool) -> bool {
+    if !cfg!(target_os = "windows") || kind != ErrorKind::Xrun {
+        return true;
+    }
+    !std::mem::replace(has_logged_xrun, true)
 }
 
 /// Never waits, because it runs in the audio callback.
@@ -267,6 +279,17 @@ mod tests {
         }
         assert_eq!(received.try_iter().count(), 1);
         assert_eq!(dropped.load(Ordering::Relaxed), 2);
+    }
+
+    #[test]
+    fn repeats_an_xrun_in_the_log_except_on_windows() {
+        let mut has_logged_xrun = false;
+        let mut logs = |kind| must_log(kind, &mut has_logged_xrun);
+        assert!(logs(ErrorKind::Xrun));
+        assert_eq!(logs(ErrorKind::Xrun), !cfg!(target_os = "windows"));
+        for _ in 0..2 {
+            assert!(logs(ErrorKind::DeviceNotAvailable));
+        }
     }
 
     #[test]
