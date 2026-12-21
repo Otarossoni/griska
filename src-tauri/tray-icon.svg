@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 120 120">
+  <!-- Dark edge, to be seen on a light taskbar -->
+  <g fill="none" stroke="#1B2426">
+    <path stroke-width="40" stroke-linecap="square" d="M86.87 33.13A38 38 0 1 0 98 60"/>
+    <path stroke-width="16" stroke-linejoin="round" d="M80 48H108.54A50 50 0 0 1 108.54 72H80Z"/>
+  </g>
   <path fill="none" stroke="#EEF3F3" stroke-width="24" d="M86.87 33.13A38 38 0 1 0 98 60"/>
   <path fill="#EEF3F3" d="M80 48H108.54A50 50 0 0 1 108.54 72H80Z"/>
   <circle cx="60" cy="60" r="13" fill="#F05261"/>
