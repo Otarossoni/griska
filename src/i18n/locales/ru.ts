@@ -128,6 +128,7 @@ export const ru: Messages = {
       unavailable: "Хранилище недоступно",
       usedSuffix: " занято",
       used: "Занято",
+      recordings: "Записи",
       free: "Свободно",
     },
   },

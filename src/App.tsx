@@ -6,7 +6,7 @@ import { Home } from "@/features/home/Home";
 import { RecordingDetail } from "@/features/recordings/RecordingDetail";
 import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
-import { Settings } from "@/features/settings/Settings";
+import { Settings, type Category } from "@/features/settings/Settings";
 import { useI18n } from "@/i18n/i18n";
 import { useClock } from "@/lib/clock";
 import { addNotice, type Notice, type Notify } from "@/lib/notices";
@@ -23,6 +23,7 @@ export function App() {
   const { t, language } = useI18n();
   useClock();
   const [screen, setScreen] = useState<Screen>("home");
+  const [settingsCategory, setSettingsCategory] = useState<Category>("general");
   const [notices, setNotices] = useState<Notice[]>([]);
   const notify: Notify = useCallback(
     (message, kind = "problem") => setNotices((notices) => addNotice(notices, message, kind)),
@@ -81,6 +82,13 @@ export function App() {
   function navigate(next: Screen) {
     setOpenId(undefined);
     setScreen(next);
+    // Out of the settings, they start over the next time.
+    if (next !== "settings") setSettingsCategory("general");
+  }
+
+  function openStorage() {
+    navigate("settings");
+    setSettingsCategory("storage");
   }
 
   function handleQueryChange(query: string) {
@@ -100,6 +108,7 @@ export function App() {
       openTitle={openRecording?.title}
       onNavigate={navigate}
       onOpenRecording={setOpenId}
+      onOpenStorage={openStorage}
       query={library.query}
       onQueryChange={handleQueryChange}
     >
@@ -136,6 +145,8 @@ export function App() {
         />
       ) : (
         <Settings
+          category={settingsCategory}
+          onCategoryChange={setSettingsCategory}
           settings={settings}
           save={save}
           defaultSources={defaultSources}

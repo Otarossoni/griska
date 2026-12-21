@@ -8,7 +8,7 @@ export type DiskUsage = {
   availableBytes: number;
 };
 
-/** Usage of the disk where recordings will be stored. */
+/** Usage of the disk with the recordings. Read again when they change, to match their total. */
 export function useDiskUsage() {
-  return usePolledCommand<DiskUsage>("get_disk_usage", REFRESH_INTERVAL_MS);
+  return usePolledCommand<DiskUsage>("get_disk_usage", REFRESH_INTERVAL_MS, "library-changed");
 }

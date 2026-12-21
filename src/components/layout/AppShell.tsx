@@ -32,6 +32,7 @@ type AppShellProps = {
   openTitle: string | undefined;
   onNavigate: (screen: Screen) => void;
   onOpenRecording: (id: string) => void;
+  onOpenStorage: () => void;
   query: string;
   onQueryChange: (query: string) => void;
   children: ReactNode;
@@ -48,6 +49,7 @@ export function AppShell({
   openTitle,
   onNavigate,
   onOpenRecording,
+  onOpenStorage,
   query,
   onQueryChange,
   children,
@@ -83,6 +85,7 @@ export function AppShell({
           screen={screen}
           onNavigate={onNavigate}
           onOpenRecording={onOpenRecording}
+          onOpenStorage={onOpenStorage}
         />
         {isSidebarExpanded && (
           <SidebarResizer

@@ -119,6 +119,7 @@ export const es: Messages = {
       unavailable: "Almacenamiento no disponible",
       usedSuffix: " usados",
       used: "Usado",
+      recordings: "Grabaciones",
       free: "Libre",
     },
   },

@@ -42,6 +42,7 @@ type SidebarProps = {
   screen: Screen;
   onNavigate: (screen: Screen) => void;
   onOpenRecording: (id: string) => void;
+  onOpenStorage: () => void;
 };
 
 const isMissing = ({ isLoading, isOff, selected }: AudioSource) =>
@@ -58,6 +59,7 @@ export function Sidebar({
   screen,
   onNavigate,
   onOpenRecording,
+  onOpenStorage,
 }: SidebarProps) {
   const { t } = useI18n();
   /** Collapsed, the devices are hidden, so the home warns that one is missing. */
@@ -150,7 +152,11 @@ export function Sidebar({
       </div>
 
       <ModelDownloadIndicator isExpanded={isExpanded} />
-      <StorageIndicator isExpanded={isExpanded} />
+      <StorageIndicator
+        isExpanded={isExpanded}
+        recordingsBytes={recordings.reduce((total, { sizeBytes }) => total + sizeBytes, 0)}
+        onOpen={onOpenStorage}
+      />
     </aside>
   );
 }

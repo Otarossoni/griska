@@ -119,6 +119,7 @@ export const it: Messages = {
       unavailable: "Spazio non disponibile",
       usedSuffix: " usati",
       used: "Usato",
+      recordings: "Registrazioni",
       free: "Libero",
     },
   },

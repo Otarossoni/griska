@@ -119,6 +119,7 @@ export const fr: Messages = {
       unavailable: "Stockage indisponible",
       usedSuffix: " utilisés",
       used: "Utilisé",
+      recordings: "Enregistrements",
       free: "Libre",
     },
   },

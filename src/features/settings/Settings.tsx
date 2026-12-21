@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { AudioSources } from "@/lib/use-audio-sources";
@@ -28,9 +27,11 @@ const categories = [
   "licenses",
 ] as const;
 
-type Category = (typeof categories)[number];
+export type Category = (typeof categories)[number];
 
 type SettingsProps = {
+  category: Category;
+  onCategoryChange: (category: Category) => void;
   /** `undefined` while loading. */
   settings: SavedSettings | undefined;
   save: (change: Partial<SavedSettings>) => void;
@@ -42,6 +43,8 @@ type SettingsProps = {
 };
 
 export function Settings({
+  category,
+  onCategoryChange,
   settings,
   save,
   defaultSources,
@@ -49,7 +52,6 @@ export function Settings({
   isDictating,
   onError,
 }: SettingsProps) {
-  const [category, setCategory] = useState<Category>("general");
   const { t } = useI18n();
   const { title, description } = t.settings.categories[category];
 
@@ -63,7 +65,7 @@ export function Settings({
               key={key}
               type="button"
               aria-current={isCurrent ? "page" : undefined}
-              onClick={() => setCategory(key)}
+              onClick={() => onCategoryChange(key)}
               className={cn(
                 "flex h-8.5 items-center rounded-md px-3 text-left text-base -outline-offset-2 transition-colors duration-120",
                 isCurrent

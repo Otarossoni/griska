@@ -531,6 +531,40 @@ describe("the settings", () => {
     expect(categories()).not.toBeNull();
   });
 
+  it("opens the storage from the sidebar, with the size of the recordings", async () => {
+    const indicator = () => buttons().find((element) => element.title.startsWith("Storage:"));
+    const current = () =>
+      document.querySelector('nav[aria-label="Categories"] [aria-current="page"]')?.textContent;
+    state.recordings = [recording(), recording({ id: "r2" })];
+    await act(async () => libraryChanged());
+    await settle();
+    expect(indicator()?.textContent).toContain("Recordings1.91 MB");
+    expect(indicator()?.textContent).toContain("Used465.7 GB");
+
+    // From another category, from another screen and over a recording.
+    expect(current()).toBe("General");
+    await click(indicator());
+    expect(current()).toBe("Storage");
+    await goTo("Home");
+    await click(indicator());
+    expect(current()).toBe("Storage");
+    await act(async () => emit("open-recording-requested", "r1"));
+    await click(indicator());
+    expect(current()).toBe("Storage");
+
+    await goTo("Home");
+    await goTo("Settings");
+    expect(current()).toBe("General");
+  });
+
+  it("measures the disk again when the library changes", async () => {
+    const reads = () => state.calls.filter(([command]) => command === "get_disk_usage").length;
+    const before = reads();
+    await act(async () => libraryChanged());
+    await settle();
+    expect(reads()).toBe(before + 1);
+  });
+
   it("opens every category", async () => {
     for (const name of ["General", "Controls", "Audio", "Recording", "Storage", "Integrations", "About", "Licenses"]) {
       await category(name);

@@ -89,9 +89,9 @@ Do protótipo, ainda não feitas.
   - O quê: um botão de tocar e pausar em cada gravação, sem sair da tela.
   - Por quê: facilita achar a gravação certa.
 - [x] Atalhos de teclado: F2 para renomear e Del para excluir
-- [ ] **Mostrar quanto do disco as gravações ocupam**
+- [x] **Mostrar quanto do disco as gravações ocupam**
   - O quê: separar as gravações dos outros arquivos no indicador da barra lateral. Clicar nele abre Configurações › Armazenamento.
-  - Por quê: hoje, só aparece o total usado e livre.
+  - Por quê: antes, só aparecia o total usado e livre.
 
 ## Sobre e licenças
 

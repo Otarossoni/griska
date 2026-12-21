@@ -125,6 +125,7 @@ export const ptBR = {
       unavailable: "Armazenamento indisponível",
       usedSuffix: " usado",
       used: "Usado",
+      recordings: "Gravações",
       free: "Livre",
     },
   },

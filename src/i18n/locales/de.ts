@@ -120,6 +120,7 @@ export const de: Messages = {
       unavailable: "Speicher nicht verfügbar",
       usedSuffix: " belegt",
       used: "Belegt",
+      recordings: "Aufnahmen",
       free: "Frei",
     },
   },
