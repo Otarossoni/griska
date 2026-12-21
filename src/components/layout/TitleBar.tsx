@@ -2,6 +2,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, PanelLeft, Square, X } from "lucide-react";
 import { useI18n } from "@/i18n/i18n";
+import { cn } from "@/lib/cn";
+import { hasNativeControls } from "@/lib/native-controls";
 import { GriskaMark } from "./GriskaMark";
 
 type TitleBarProps = {
@@ -27,7 +29,14 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
   const toggleLabel = isSidebarExpanded ? t.window.collapseSidebar : t.window.expandSidebar;
 
   return (
-    <div data-tauri-drag-region className="flex h-8.5 shrink-0 items-center pl-3">
+    <div
+      data-tauri-drag-region
+      className={cn(
+        "flex h-8.5 shrink-0 items-center",
+        // Room for the buttons of macOS.
+        hasNativeControls() ? "pl-20" : "pl-3",
+      )}
+    >
       <GriskaMark />
       <button
         type="button"
@@ -40,32 +49,34 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
         <PanelLeft size={15} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <div className="ml-auto flex h-full">
-        <button
-          type="button"
-          aria-label={t.window.minimize}
-          onClick={minimize}
-          className={controlClass}
-        >
-          <Minus size={13} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label={t.window.maximize}
-          onClick={() => controlWindow("toggleMaximize")}
-          className={controlClass}
-        >
-          <Square size={11} strokeWidth={2} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label={t.window.close}
-          onClick={() => controlWindow("close")}
-          className="grid h-full w-11 place-items-center text-window-control -outline-offset-2 hover:bg-danger hover:text-white"
-        >
-          <X size={13} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      </div>
+      {!hasNativeControls() && (
+        <div className="ml-auto flex h-full">
+          <button
+            type="button"
+            aria-label={t.window.minimize}
+            onClick={minimize}
+            className={controlClass}
+          >
+            <Minus size={13} strokeWidth={1.6} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t.window.maximize}
+            onClick={() => controlWindow("toggleMaximize")}
+            className={controlClass}
+          >
+            <Square size={11} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t.window.close}
+            onClick={() => controlWindow("close")}
+            className="grid h-full w-11 place-items-center text-window-control -outline-offset-2 hover:bg-danger hover:text-white"
+          >
+            <X size={13} strokeWidth={1.6} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

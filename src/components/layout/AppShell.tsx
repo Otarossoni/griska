@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import { hasNativeControls } from "@/lib/native-controls";
 import type { Notice } from "@/lib/notices";
 import type { Recording } from "@/lib/recording";
 import type { Screen } from "@/lib/screens";
@@ -62,7 +63,8 @@ export function AppShell({
     <div
       className={cn(
         "flex h-full flex-col overflow-hidden bg-background bg-window bg-origin-border",
-        !isMaximized && "rounded-window border border-window-edge",
+        // macOS draws the edge and the corners of its windows.
+        !isMaximized && !hasNativeControls() && "rounded-window border border-window-edge",
       )}
     >
       <TitleBar
