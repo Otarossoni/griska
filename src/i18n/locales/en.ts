@@ -390,6 +390,9 @@ export const en: Messages = {
     startupHelp: "Opens Griska minimized when you log in.",
     tray: "Minimize to the system tray",
     trayHelp: "Keeps the app within reach from the tray icon.",
+    notifiesRecording: "Notify about recordings",
+    notifiesRecordingHelp:
+      "Tells when one starts and is saved, if neither the window nor the pill is in sight. A recording that stops by itself always notifies.",
     onClose: "When closing the window",
     onCloseWithoutTray: "Without the tray icon, closing the window quits Griska.",
     closeActions: {

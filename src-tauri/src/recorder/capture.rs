@@ -244,7 +244,7 @@ mod tests {
     use super::*;
     use crate::{
         library::Library,
-        recorder::{session::Levels, Recorder, RecorderObserver, RecorderState},
+        recorder::{session::Levels, Ending, Recorder, RecorderObserver, RecorderState},
         settings::AudioFormat,
     };
 
@@ -260,8 +260,11 @@ mod tests {
         fn notice(&self, message: &str) {
             println!("notice: {message}");
         }
-        fn finished(&self, id: &str) {
-            println!("finished {id}");
+        fn started(&self, title: &str) {
+            println!("started {title}");
+        }
+        fn finished(&self, id: &str, ending: Ending) {
+            println!("finished {id}: {ending:?}");
         }
     }
 

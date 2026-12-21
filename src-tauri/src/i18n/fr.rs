@@ -54,6 +54,10 @@ pub const CATALOG: Catalog = Catalog {
     stopped_write_failed: "L’enregistrement s’est arrêté car l’audio n’a pas pu être sauvegardé \
                            sur le disque.",
     stopped_internal_error: "L’enregistrement s’est arrêté à cause d’une erreur interne.",
+    notification_started: "Enregistrement démarré",
+    notification_saved: "Enregistrement sauvegardé",
+    notification_interrupted: "Enregistrement interrompu",
+    notification_open: "Ouvrir",
     already_recording: "Un enregistrement est déjà en cours.",
     recording_not_started: "Impossible de démarrer l’enregistrement.",
     low_disk_to_start: "Il faut au moins 1 Go d’espace libre sur le disque pour enregistrer.",

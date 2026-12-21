@@ -8,6 +8,7 @@ mod export;
 mod i18n;
 mod json_file;
 mod library;
+mod notifications;
 #[cfg(target_os = "linux")]
 mod nvidia;
 mod pill;

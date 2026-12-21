@@ -109,6 +109,14 @@ export function GeneralSettings({ settings, save, onError }: GeneralSettingsProp
               disabled={!hasTray || settings === undefined}
             />
           </SettingRow>
+          <SettingRow label={texts.notifiesRecording} help={texts.notifiesRecordingHelp}>
+            <Switch
+              label={texts.notifiesRecording}
+              isOn={settings?.notifiesRecording ?? true}
+              onChange={(notifiesRecording) => save({ notifiesRecording })}
+              disabled={settings === undefined}
+            />
+          </SettingRow>
         </SettingsCard>
       </SettingsGroup>
     </>

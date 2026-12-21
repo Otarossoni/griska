@@ -402,6 +402,9 @@ export const it: Messages = {
     startupHelp: "Apre Griska ridotto a icona quando accedi.",
     tray: "Riduci nell’area di notifica",
     trayHelp: "Tiene l’app a portata di mano dall’icona nell’area di notifica.",
+    notifiesRecording: "Notifica le registrazioni",
+    notifiesRecordingHelp:
+      "Avvisa all’inizio e al salvataggio, se non si vedono né la finestra né la pillola. Una registrazione che si interrompe da sola avvisa sempre.",
     onClose: "Alla chiusura della finestra",
     onCloseWithoutTray: "Senza l’icona nell’area di notifica, chiudere la finestra chiude Griska.",
     closeActions: {

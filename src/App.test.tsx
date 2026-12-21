@@ -106,6 +106,7 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
         pillMode: "busy",
         pillPosition: "bottom-right",
         opensRecording: true,
+        notifiesRecording: true,
         shortcuts: false,
         recordShortcut: null,
         pauseShortcut: null,
@@ -681,6 +682,11 @@ describe("the settings", () => {
     expect(saved().language).toBe("pt-BR");
     expect(text()).toContain("Gravações");
     expect(text()).toContain("Configurações");
+  });
+
+  it("turns the notifications off", async () => {
+    await click(buttons().find((element) => element.getAttribute("aria-label") === "Notify about recordings"));
+    expect(saved().notifiesRecording).toBe(false);
   });
 
   it("asks before the next recording stops, once turned on", async () => {

@@ -26,15 +26,18 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa e reabrir o app. No GNOME, também recusar a confirmação e conferir que as teclas anteriores continuam. No Windows, escolher uma tecla já usada por outro programa.
   - Por quê: só foram testados no KDE com Wayland, e em parte no X11. No GNOME, as teclas são pedidas de outra forma.
 - [x] Mostrar no ícone da bandeja se o app está gravando, pausado ou ditando
-- [ ] **Notificar ao iniciar e finalizar uma gravação**
+- [x] **Notificar ao iniciar e finalizar uma gravação**
   - O quê: enviar uma notificação do sistema operacional a cada mudança, com uma opção em Configurações para desligar.
   - Por quê: confirma o que aconteceu quando a gravação é controlada pela bandeja, com a janela escondida.
 - [ ] **Testar a bandeja no Windows**
   - O quê: fechar a janela, reabrir pelo ícone, pausar e retomar uma gravação e sair pelo menu. Conferir também o ícone em uma barra de tarefas clara.
   - Por quê: só foi testada no Linux, com o KDE. O ícone é quase branco e pode sumir em um fundo claro.
-- [ ] **Notificar quando a gravação parar por falta de espaço**
+- [x] **Notificar quando a gravação parar por falta de espaço**
   - O quê: enviar uma notificação do sistema operacional quando o app parar e salvar a gravação porque o disco está quase cheio.
   - Por quê: durante a reunião, a janela do Griska costuma estar escondida. O aviso dentro do app pode passar despercebido.
+- [ ] **Testar as notificações no Windows, no macOS e no GNOME**
+  - O quê: com a janela fechada para a bandeja e a pílula desligada, iniciar e parar uma gravação. Com outro programa na frente, desconectar os dispositivos durante uma gravação. Clicar em cada notificação e conferir que o app abre. No Windows, usar o app instalado, porque só o instalador registra o nome dele. No GNOME, também minimizar a janela pelo sistema.
+  - Por quê: só foram testadas no KDE com Wayland. O GNOME não mostra a pílula, e lá o app não percebe quando é o sistema que minimiza a janela: as de início e fim podem faltar.
 
 ## Gravação
 

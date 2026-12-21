@@ -55,6 +55,8 @@ struct State {
     #[cfg(target_os = "linux")]
     is_watching: bool,
     was_busy: bool,
+    /// Where the main window was when the last recording or dictation ended.
+    ended_out_of_sight: bool,
     lingers_until: Option<Instant>,
     is_creating: bool,
     is_pointer_inside: bool,
@@ -136,6 +138,9 @@ fn update(app: &AppHandle) {
         has_just_ended
     });
     if has_just_ended {
+        // Before `watch_main`, which forgets that the system minimized it.
+        let is_out_of_sight = is_main_out_of_sight(app);
+        with_state(app, |state| state.ended_out_of_sight = is_out_of_sight);
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(LINGER);
@@ -172,6 +177,17 @@ fn update(app: &AppHandle) {
         }
         _ => {}
     }
+}
+
+/// Whether the pill shows what is in progress and how it ended, when the main window is out of
+/// sight.
+pub fn is_in_use(app: &AppHandle, mode: PillMode) -> bool {
+    mode != PillMode::Off && is_supported(app)
+}
+
+/// Whether the main window was out of sight when the last recording ended.
+pub fn ended_out_of_sight(app: &AppHandle) -> bool {
+    with_state(app, |state| state.ended_out_of_sight)
 }
 
 pub fn is_main_out_of_sight(app: &AppHandle) -> bool {

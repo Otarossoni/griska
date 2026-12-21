@@ -31,10 +31,12 @@ use crate::{
         title_date, title_for, title_time, Library, LibraryError, RecordingState, RecordingSummary,
         TrackKind, TranscriptionState,
     },
+    notifications::{self, Event},
     pill,
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
-        capture::open_sources, session::Levels, Recorder, RecorderObserver, RecorderState, Request,
+        capture::open_sources, session::Levels, Ending, Recorder, RecorderObserver, RecorderState,
+        Request,
     },
     recovery,
     settings::{self, CloseAction, Settings, TranscriptionMode},
@@ -258,6 +260,11 @@ pub fn save_first_settings(app: &AppHandle, has_shortcuts: bool) {
 pub fn open_recording(app: &AppHandle, id: &str) {
     emit(app, "open-recording-requested", id);
     tray::show_window_later(app);
+}
+
+/// Whether it is still in the library.
+pub fn has_recording(app: &AppHandle, id: &str) -> bool {
+    app.state::<AppState>().library.load(id).is_ok()
 }
 
 pub fn open_dictation(app: &AppHandle) {
@@ -552,7 +559,11 @@ impl RecorderObserver for Events {
         emit(&self.app, "notice", message);
     }
 
-    fn finished(&self, id: &str) {
+    fn started(&self, title: &str) {
+        notifications::notify(&self.app, Event::Started(title.to_owned()));
+    }
+
+    fn finished(&self, id: &str, ending: Ending) {
         let opens_recording = pill::takes_recording(&self.app);
         let metadata = self.library.load(id).ok();
         let is_in = |state| metadata.as_ref().is_some_and(|it| it.state == state);
@@ -576,6 +587,26 @@ impl RecorderObserver for Events {
         notify_library(&self.app);
         if is_saved && opens_recording {
             open_recording(&self.app, id);
+        }
+        match (ending, metadata.filter(|_| is_saved)) {
+            (Ending::Interrupted(message), saved) => notifications::notify(
+                &self.app,
+                Event::Interrupted {
+                    id: saved.map(|_| id.to_owned()),
+                    message,
+                },
+            ),
+            // The window comes to the front with it.
+            (Ending::Stopped, Some(_)) if opens_recording => {}
+            (Ending::Stopped, Some(metadata)) => notifications::notify(
+                &self.app,
+                Event::Saved {
+                    id: id.to_owned(),
+                    title: metadata.title,
+                    seconds: metadata.duration_seconds,
+                },
+            ),
+            (Ending::Stopped, None) | (Ending::Discarded, _) => {}
         }
         self.automatic.request(id);
     }

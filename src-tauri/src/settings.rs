@@ -126,6 +126,9 @@ pub struct Settings {
     pub pill_position: PillPosition,
     /// Shows a recording in the window when the pill, the tray or a shortcut ends it out of sight.
     pub opens_recording: bool,
+    /// Whether the system notifies when a recording starts and when it is saved, if nothing on the
+    /// screen says so. One that stops by itself always notifies.
+    pub notifies_recording: bool,
     /// Whether keys start, pause and stop a recording or a dictation from any program.
     pub shortcuts: bool,
     /// As in `Meta+Alt+R`. `None` for no keys. On Wayland, the desktop has the last word.
@@ -153,6 +156,7 @@ impl Default for Settings {
             pill_mode: PillMode::default(),
             pill_position: PillPosition::default(),
             opens_recording: true,
+            notifies_recording: true,
             shortcuts: true,
             record_shortcut: Some(default_shortcut('G')),
             pause_shortcut: Some(default_shortcut('P')),
@@ -215,6 +219,7 @@ mod tests {
             pill_mode: PillMode::Always,
             pill_position: PillPosition::Right,
             opens_recording: false,
+            notifies_recording: false,
             shortcuts: true,
             record_shortcut: Some("Ctrl+Alt+F9".to_owned()),
             pause_shortcut: Some("F8".to_owned()),
@@ -260,6 +265,7 @@ mod tests {
             pill_mode: PillMode::Always,
             pill_position: PillPosition::Right,
             opens_recording: true,
+            notifies_recording: true,
             shortcuts: true,
             record_shortcut: keys('G'),
             pause_shortcut: keys('P'),

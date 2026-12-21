@@ -402,6 +402,9 @@ export const ptBR = {
     startupHelp: "Abre o Griska minimizado ao entrar na sua sessão.",
     tray: "Minimizar para a bandeja do sistema",
     trayHelp: "Mantém o aplicativo acessível pelo ícone na bandeja.",
+    notifiesRecording: "Notificar sobre gravações",
+    notifiesRecordingHelp:
+      "Avisa ao iniciar e ao salvar, se nem a janela nem a pílula estiverem à vista. Uma gravação que para sozinha sempre avisa.",
     onClose: "Ao fechar a janela",
     onCloseWithoutTray: "Sem o ícone na bandeja, fechar a janela encerra o Griska.",
     closeActions: {

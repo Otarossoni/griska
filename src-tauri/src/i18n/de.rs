@@ -56,6 +56,10 @@ pub const CATALOG: Catalog = Catalog {
     stopped_write_failed: "Die Aufnahme wurde beendet, weil das Audio nicht auf dem Datenträger \
                            gespeichert werden konnte.",
     stopped_internal_error: "Die Aufnahme wurde wegen eines internen Fehlers beendet.",
+    notification_started: "Aufnahme gestartet",
+    notification_saved: "Aufnahme gespeichert",
+    notification_interrupted: "Aufnahme unterbrochen",
+    notification_open: "Öffnen",
     already_recording: "Es läuft bereits eine Aufnahme.",
     recording_not_started: "Die Aufnahme konnte nicht gestartet werden.",
     low_disk_to_start: "Zum Aufnehmen brauchen Sie mindestens 1 GB freien Speicherplatz.",

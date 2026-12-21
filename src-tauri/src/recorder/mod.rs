@@ -99,7 +99,18 @@ pub trait RecorderObserver: Send + Sync {
     fn state_changed(&self, state: &RecorderState);
     fn levels(&self, levels: &Levels);
     fn notice(&self, message: &str);
-    fn finished(&self, id: &str);
+    /// Once for each recording. Changes to it only reach `state_changed`.
+    fn started(&self, title: &str);
+    fn finished(&self, id: &str, ending: Ending);
+}
+
+/// Why a recording is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    Stopped,
+    Discarded,
+    /// It stopped by itself. The text for the user was already sent to `notice`.
+    Interrupted(&'static str),
 }
 
 pub struct Recorder {
@@ -312,6 +323,7 @@ impl Shared {
 
         self.publish(&live);
         let _ = ready.send(Ok(()));
+        self.observer.started(&live.title);
         for kind in &opened.failed {
             self.observer.notice(failed_source_message(*kind));
         }
@@ -344,11 +356,15 @@ impl Shared {
             }
         }
 
-        if let Some(message) = reason.message() {
-            self.observer.notice(message);
-        }
+        let ending = match reason.message() {
+            Some(message) => {
+                self.observer.notice(message);
+                Ending::Interrupted(message)
+            }
+            None => Ending::Stopped,
+        };
         self.set_state(RecorderState::Idle);
-        self.observer.finished(&id);
+        self.observer.finished(&id, ending);
     }
 
     fn publish(&self, live: &Live) {
@@ -380,7 +396,7 @@ impl Shared {
             }
         }
         self.set_state(RecorderState::Idle);
-        self.observer.finished(&id);
+        self.observer.finished(&id, Ending::Discarded);
     }
 
     /// Ends the recording that `run` left behind. Its files are already closed.
@@ -395,9 +411,10 @@ impl Shared {
             Ok(Err(error)) => eprintln!("Could not recover {id}: {error}"),
             Err(_) => eprintln!("Could not recover {id}: panicked again"),
         }
-        self.observer.notice(tr().stopped_internal_error);
+        let message = tr().stopped_internal_error;
+        self.observer.notice(message);
         self.set_state(RecorderState::Idle);
-        self.observer.finished(&id);
+        self.observer.finished(&id, Ending::Interrupted(message));
     }
 
     fn prepare(
@@ -585,7 +602,9 @@ mod tests {
     #[derive(Default)]
     struct Log {
         notices: Mutex<Vec<String>>,
+        started: Mutex<Vec<String>>,
         finished: Mutex<Vec<String>>,
+        endings: Mutex<Vec<Ending>>,
         levels: Mutex<usize>,
         last_state: Mutex<Option<RecorderState>>,
     }
@@ -600,7 +619,11 @@ mod tests {
         fn notice(&self, message: &str) {
             self.notices.lock().unwrap().push(message.to_owned());
         }
-        fn finished(&self, id: &str) {
+        fn started(&self, title: &str) {
+            self.started.lock().unwrap().push(title.to_owned());
+        }
+        fn finished(&self, id: &str, ending: Ending) {
+            self.endings.lock().unwrap().push(ending);
             self.finished.lock().unwrap().push(id.to_owned());
         }
     }
@@ -850,6 +873,10 @@ mod tests {
             assert_eq!(left, 0);
         }
         assert_eq!(setup.log.finished.lock().unwrap().len(), 2);
+        assert_eq!(
+            *setup.log.endings.lock().unwrap(),
+            [Ending::Discarded, Ending::Discarded]
+        );
         assert!(setup.log.notices.lock().unwrap().is_empty());
         // Nothing to act on.
         recorder.discard();
@@ -857,6 +884,46 @@ mod tests {
         recorder.resume();
         recorder.rename("Nobody");
         assert_eq!(recorder.state(), RecorderState::Idle);
+    }
+
+    #[test]
+    fn says_once_that_it_started_and_that_the_user_stopped_it() {
+        let setup = setup(BOTH, u64::MAX);
+        let recorder = &setup.recorder;
+        recorder
+            .start(request(), AudioFormat::Wav, "Daily")
+            .unwrap();
+        recorder.pause();
+        recorder.resume();
+        recorder.rename("Retro");
+        recorder.stop();
+        assert_eq!(*setup.log.started.lock().unwrap(), ["Daily"]);
+        assert_eq!(*setup.log.endings.lock().unwrap(), [Ending::Stopped]);
+    }
+
+    #[test]
+    fn a_full_disk_interrupts_the_recording() {
+        let mut setup = setup(BOTH, u64::MAX);
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        Arc::get_mut(&mut setup.recorder.shared).unwrap().free_space = Box::new(move |_| {
+            // The first call is the one before starting.
+            Ok(match calls.fetch_add(1, Ordering::Relaxed) {
+                0 => u64::MAX,
+                _ => 0,
+            })
+        });
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
+
+        // Nobody calls `stop`.
+        wait_until(|| !setup.log.finished.lock().unwrap().is_empty());
+
+        assert_eq!(
+            *setup.log.endings.lock().unwrap(),
+            [Ending::Interrupted(tr().stopped_low_disk)]
+        );
     }
 
     #[test]
@@ -932,6 +999,10 @@ mod tests {
         assert_eq!(
             *setup.log.notices.lock().unwrap(),
             ["A gravação parou por causa de um erro interno."]
+        );
+        assert_eq!(
+            *setup.log.endings.lock().unwrap(),
+            [Ending::Interrupted(tr().stopped_internal_error)]
         );
         let metadata = setup.library.load(&id).unwrap();
         assert_eq!(metadata.state, RecordingState::Ready);

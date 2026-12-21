@@ -400,6 +400,9 @@ export const es: Messages = {
     startupHelp: "Abre Griska minimizada cuando inicias sesión.",
     tray: "Minimizar a la bandeja del sistema",
     trayHelp: "Mantiene la aplicación al alcance desde el icono de la bandeja.",
+    notifiesRecording: "Notificar las grabaciones",
+    notifiesRecordingHelp:
+      "Avisa al iniciar y al guardar, si no se ven ni la ventana ni la píldora. Una grabación que se detiene sola siempre avisa.",
     onClose: "Al cerrar la ventana",
     onCloseWithoutTray: "Sin el icono en la bandeja, cerrar la ventana cierra Griska.",
     closeActions: {

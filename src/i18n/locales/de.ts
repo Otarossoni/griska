@@ -403,6 +403,9 @@ export const de: Messages = {
     startupHelp: "Öffnet Griska minimiert, wenn Sie sich anmelden.",
     tray: "In den Infobereich minimieren",
     trayHelp: "Hält die App über das Symbol im Infobereich griffbereit.",
+    notifiesRecording: "Bei Aufnahmen benachrichtigen",
+    notifiesRecordingHelp:
+      "Meldet Beginn und Ende, wenn weder Fenster noch Pille zu sehen sind. Stoppt eine Aufnahme von selbst, kommt die Meldung immer.",
     onClose: "Beim Schließen des Fensters",
     onCloseWithoutTray: "Ohne Symbol im Infobereich beendet das Schließen des Fensters Griska.",
     closeActions: {

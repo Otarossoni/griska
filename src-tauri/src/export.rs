@@ -388,7 +388,7 @@ fn speaker(kind: TrackKind) -> &'static str {
 }
 
 /// `m:ss`, or `h:mm:ss` from one hour on. Mirrors src/lib/format-duration.ts.
-fn format_duration(seconds: f64) -> String {
+pub fn format_duration(seconds: f64) -> String {
     let total = seconds as u64;
     let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
     if hours > 0 {

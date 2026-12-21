@@ -403,6 +403,9 @@ export const fr: Messages = {
     startupHelp: "Ouvre Griska en arrière-plan à l’ouverture de session.",
     tray: "Réduire dans la zone de notification",
     trayHelp: "Garde l’application à portée de main depuis l’icône de notification.",
+    notifiesRecording: "Notifier les enregistrements",
+    notifiesRecordingHelp:
+      "Prévient au début et à la fin, si ni la fenêtre ni la pastille ne sont visibles. Un enregistrement qui s’arrête tout seul prévient toujours.",
     onClose: "À la fermeture de la fenêtre",
     onCloseWithoutTray: "Sans l’icône de notification, fermer la fenêtre quitte Griska.",
     closeActions: {

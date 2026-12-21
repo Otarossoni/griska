@@ -57,6 +57,10 @@ pub const CATALOG: Catalog = Catalog {
     stopped_write_failed: "La registrazione si è interrotta perché non è stato possibile \
                            salvare l’audio sul disco.",
     stopped_internal_error: "La registrazione si è interrotta a causa di un errore interno.",
+    notification_started: "Registrazione avviata",
+    notification_saved: "Registrazione salvata",
+    notification_interrupted: "Registrazione interrotta",
+    notification_open: "Apri",
     already_recording: "È già in corso una registrazione.",
     recording_not_started: "Impossibile avviare la registrazione.",
     low_disk_to_start: "Per registrare serve almeno 1 GB di spazio libero su disco.",
