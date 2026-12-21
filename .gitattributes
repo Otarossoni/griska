@@ -1,0 +1,10 @@
+# LF in the repository and in every checkout, also on Windows: the shell scripts stop
+# working with CRLF, and a converted file would change every line in a diff.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.onnx binary
+*.wav binary
+*.flac binary
