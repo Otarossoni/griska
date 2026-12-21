@@ -59,6 +59,31 @@
   mask-image: linear-gradient(200deg, #000, transparent 65%);
 }
 
+/* Registered, so that the opening is animated. */
+@property --cover-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The bars open around the button that plays, and take the full color while it does. */
+@utility cover-wave {
+  color: color-mix(in srgb, var(--tone-highlight) 55%, transparent);
+  mask-image: radial-gradient(circle, transparent var(--cover-gap), #000 calc(var(--cover-gap) * 1.6));
+  transition:
+    --cover-gap 200ms ease-out,
+    color 200ms ease-out;
+
+  :hover:has(> [data-cover-play]) &,
+  :has(> [data-cover-play]:focus-visible) &,
+  :has(> [data-cover-play="playing"]) & {
+    --cover-gap: 25px;
+  }
+  :has(> [data-cover-play="playing"]) & {
+    color: var(--tone-highlight);
+  }
+}
+
 @utility hero-dots {
   background-image: radial-gradient(var(--color-dots) 1px, transparent 1.3px);
   background-size: 5px 5px;

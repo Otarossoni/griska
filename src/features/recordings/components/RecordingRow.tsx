@@ -15,11 +15,20 @@ type RecordingRowProps = {
   onOpen: (id: string, event: MouseEvent) => void;
   /** Shown over the thumbnail. */
   checkbox: ReactNode;
+  /** Shown at the end, before the menu. */
+  playButton: ReactNode;
   /** Shown at the end. */
   menu: ReactNode;
 };
 
-export function RecordingRow({ recording, isSelected, onOpen, checkbox, menu }: RecordingRowProps) {
+export function RecordingRow({
+  recording,
+  isSelected,
+  onOpen,
+  checkbox,
+  playButton,
+  menu,
+}: RecordingRowProps) {
   const badge = recordingBadge(recording);
 
   return (
@@ -32,7 +41,7 @@ export function RecordingRow({ recording, isSelected, onOpen, checkbox, menu }: 
         onClick={(event) => onOpen(recording.id, event)}
         data-tone={recordingTone(recording.id)}
         className={cn(
-          "flex w-full items-center gap-3.5 py-2 pr-13 pl-2.5 text-left text-sm -outline-offset-2",
+          "flex w-full items-center gap-3.5 py-2 pr-21 pl-2.5 text-left text-sm -outline-offset-2",
           isSelected ? "bg-surface-active" : "hover:bg-surface-hover",
         )}
       >
@@ -62,6 +71,7 @@ export function RecordingRow({ recording, isSelected, onOpen, checkbox, menu }: 
       <span className="w-10 text-right text-2xs text-faint uppercase">{recording.format}</span>
       </button>
       {checkbox}
+      {playButton}
       {menu}
     </li>
   );

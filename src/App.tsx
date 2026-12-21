@@ -128,12 +128,14 @@ export function App() {
           recordings={recordings}
           onShowAllRecordings={() => navigate("recordings")}
           onOpenRecording={setOpenId}
+          onError={notify}
         />
       ) : screen === "recordings" ? (
         <Recordings
           library={library}
           recorder={recorder}
           isLoading={isLoading}
+          isPlayerLocked={isRecording || isDictating}
           onOpen={setOpenId}
           onError={notify}
         />

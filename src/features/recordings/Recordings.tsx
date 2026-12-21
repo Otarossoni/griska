@@ -2,12 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PlayButton } from "@/components/ui/PlayButton";
 import { RecordingCard } from "@/components/ui/RecordingCard";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
 import type { Recording } from "@/lib/recording";
+import { useLibraryPlayer, type LibraryPlayer } from "@/lib/use-player";
 import type { Recorder } from "@/lib/use-recorder";
 import { EmptyLibrary } from "./components/EmptyLibrary";
 import { LibraryToolbar } from "./components/LibraryToolbar";
@@ -25,16 +27,26 @@ type RecordingsProps = {
   library: Library;
   recorder: Recorder;
   isLoading: boolean;
+  /** Whether nothing can be played, because the microphone is in use. */
+  isPlayerLocked: boolean;
   onOpen: (id: string) => void;
   /** A problem, unless a copy says it worked. */
   onError: Notify;
 };
 
-type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen" | "onError"> & {
+type LibraryContentProps = Pick<RecordingsProps, "library" | "isPlayerLocked" | "onOpen" | "onError"> & {
   selection: Selection;
+  player: LibraryPlayer;
 };
 
-function LibraryContent({ library, selection, onOpen, onError }: LibraryContentProps) {
+function LibraryContent({
+  library,
+  selection,
+  player,
+  isPlayerLocked,
+  onOpen,
+  onError,
+}: LibraryContentProps) {
   const { items, view, reset } = library;
   const { t } = useI18n();
 
@@ -56,6 +68,22 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
         className={cn("absolute", className)}
       />
     );
+
+  /** While selecting, only the one that is playing keeps it, to be paused. */
+  function playButtonOf(recording: Recording, variant: "cover" | "row", className?: string) {
+    const isPlaying = player.playingId === recording.id;
+    if (recording.state === "failed" || (selection.isSelecting && !isPlaying)) return null;
+    return (
+      <PlayButton
+        recording={recording}
+        isPlaying={isPlaying}
+        isLocked={isPlayerLocked}
+        onToggle={player.toggle}
+        variant={variant}
+        className={className}
+      />
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -85,6 +113,7 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
                 className="top-1/2 left-4.5 -translate-y-1/2"
               />
             }
+            playButton={playButtonOf(recording, "row", "top-1/2 right-12.5 -translate-y-1/2")}
             menu={menuOf(
               recording,
               "end",
@@ -117,6 +146,7 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
               selection={selection}
               className="top-2 right-2"
             />
+            {playButtonOf(recording, "cover")}
             {menuOf(
               recording,
               "start",
@@ -184,9 +214,20 @@ function KeyDialogs({ request, onClose, selection, onError }: KeyDialogsProps) {
   );
 }
 
-export function Recordings({ library, recorder, isLoading, onOpen, onError }: RecordingsProps) {
+export function Recordings({
+  library,
+  recorder,
+  isLoading,
+  isPlayerLocked,
+  onOpen,
+  onError,
+}: RecordingsProps) {
   const { items, totalCount } = library;
   const selection = useSelection(items);
+  const player = useLibraryPlayer(
+    items.map(({ id }) => id),
+    onError,
+  );
   const keys = useLibraryKeys(items, selection);
   const { t } = useI18n();
   // Loading takes a few milliseconds; nothing is better than flashing an empty library.
@@ -210,6 +251,8 @@ export function Recordings({ library, recorder, isLoading, onOpen, onError }: Re
           <LibraryContent
             library={library}
             selection={selection}
+            player={player}
+            isPlayerLocked={isPlayerLocked}
             onOpen={onOpen}
             onError={onError}
           />

@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AudioSources } from "./use-audio-sources";
 import { useTauriEvent } from "./use-tauri-event";
 
@@ -71,4 +71,52 @@ export function usePlayer(id: string, onError: (message: string) => void) {
     toggleMuted: (kind: keyof AudioSources) =>
       void run("player_set_muted", { kind, muted: !muted.includes(kind) }),
   };
+}
+
+export type LibraryPlayer = ReturnType<typeof useLibraryPlayer>;
+
+/**
+ * Plays any of `ids`, one at a time, and stops one that leaves them: its button is gone. Leaves
+ * the position out, or the whole library would render again 10 times per second.
+ */
+export function useLibraryPlayer(ids: string[], onError: (message: string) => void) {
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const isMounted = useRef(false);
+  useTauriEvent<PlayerState>("player-state", (state) => {
+    setLoadedId(state.id);
+    setIsPlaying(state.isPlaying);
+  });
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      void invoke("player_close");
+    };
+  }, []);
+
+  const playingId = isPlaying ? loadedId : null;
+  const isGone = playingId !== null && !ids.includes(playingId);
+  useEffect(() => {
+    if (isGone) void invoke("player_pause");
+  }, [isGone]);
+
+  async function toggle(id: string) {
+    try {
+      if (id === playingId) {
+        await invoke("player_pause");
+        return;
+      }
+      if (id !== loadedId) await invoke("player_load", { id });
+      // The screen may have closed the player while the files were opening.
+      if (isMounted.current) await invoke("player_play");
+      else await invoke("player_close");
+    } catch (error) {
+      onError(String(error));
+    }
+  }
+
+  return { playingId, toggle: (id: string) => void toggle(id) };
 }

@@ -318,6 +318,92 @@ describe("a recording", () => {
   });
 });
 
+describe("playing from the library", () => {
+  const playerCalls = () =>
+    state.calls.filter(([command]) => command.startsWith("player_")).map(([command, args]) =>
+      args === undefined ? command : [command, args],
+    );
+  const playing = (id: string | null, isPlaying = true) =>
+    act(async () =>
+      emit("player-state", { id, isPlaying, positionSeconds: 0, durationSeconds: 1, muted: [], volume: 1, trackVolumes: [], speed: 1 }),
+    );
+
+  beforeEach(async () => {
+    state.recordings = [
+      recording(),
+      recording({ id: "r2", title: "Planning" }),
+      recording({ id: "r3", title: "Broken", state: "failed" }),
+    ];
+    await act(async () => libraryChanged());
+    await goTo("Recordings");
+    state.calls = [];
+  });
+
+  it.each(["Grid", "List"])("plays, pauses and changes recordings in the %s", async (view) => {
+    await click(button(view));
+    await click(button("Play: Planning"));
+    await playing("r2");
+    await click(button("Pause: Planning"));
+    await playing("r2", false);
+    // Goes on from where it was.
+    await click(button("Play: Planning"));
+    await playing("r2");
+    await click(button("Play: Sprint review"));
+
+    expect(playerCalls()).toEqual([
+      ["player_load", { id: "r2" }],
+      "player_play",
+      "player_pause",
+      "player_play",
+      ["player_load", { id: "r1" }],
+      "player_play",
+    ]);
+    // Still in the library.
+    expect(card("Planning")).toBeDefined();
+    expect(button("Play: Broken")).toBeUndefined();
+  });
+
+  it("pauses when the search hides the recording, and stops when leaving", async () => {
+    await click(button("Play: Planning"));
+    await playing("r2");
+    await typeInto(document.querySelector<HTMLInputElement>("input[type=search], header input, input")!, "Sprint");
+    await settle();
+    expect(card("Planning")).toBeUndefined();
+    expect(playerCalls().at(-1)).toBe("player_pause");
+
+    await goTo("Home");
+    expect(playerCalls().at(-1)).toBe("player_close");
+  });
+
+  it("plays the recent ones from the home", async () => {
+    await goTo("Home");
+    state.calls = [];
+    await click(button("Play: Planning"));
+    await playing("r2");
+    expect(button("Pause: Planning")).toBeDefined();
+    expect(button("Play: Broken")).toBeUndefined();
+    expect(playerCalls()).toEqual([["player_load", { id: "r2" }], "player_play"]);
+
+    await goTo("Recordings");
+    expect(playerCalls().at(-1)).toBe("player_close");
+  });
+
+  it("only keeps the button of the one that plays while selecting", async () => {
+    await click(button("Play: Planning"));
+    await playing("r2");
+    await click(button("Select Sprint review"));
+    expect(button("Pause: Planning")).toBeDefined();
+    expect(button("Play: Sprint review")).toBeUndefined();
+  });
+
+  it("cannot play while recording", async () => {
+    state.recorder = active();
+    await act(async () => emit("recorder-state", state.recorder));
+    await settle();
+    expect(button("Play: Planning")?.disabled).toBe(true);
+  });
+});
+
 describe("the keys of the library", () => {
   beforeEach(async () => {
     state.recordings = [recording(), recording({ id: "r2", title: "Planning" })];

@@ -22,7 +22,7 @@ export function RecordingCard({ recording, onOpen }: RecordingCardProps) {
         <div className="cover-dots absolute inset-0" />
         <Waveform
           levels={recording.waveform}
-          className="absolute top-[24%] left-[14%] h-[38%] w-[72%] text-(--tone-highlight)/55"
+          className="cover-wave absolute top-[24%] left-[14%] h-[38%] w-[72%]"
         />
       </div>
       {badge && (
