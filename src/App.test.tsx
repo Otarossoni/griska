@@ -13,8 +13,10 @@ const backend = vi.hoisted(() => {
     recordings: [] as unknown[],
     recorder: { status: "idle" } as unknown,
     calls: [] as [string, unknown][],
-    confirmStop: false,
     startError: undefined as string | undefined,
+    settings: undefined as Record<string, unknown> | undefined,
+    dictated: [] as { id: string; text: string; isPinned: boolean; updatedAt: string }[],
+    clipboard: "",
   };
   const emit = (name: string, payload?: unknown) => {
     for (const handler of handlers.get(name) ?? []) handler({ payload });
@@ -39,6 +41,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 }));
 
 import { App } from "./App";
+import { setLanguage } from "./i18n/i18n";
 
 const { state, emit } = backend;
 
@@ -87,7 +90,7 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
   const input = (args ?? {}) as Record<string, unknown>;
   switch (command) {
     case "get_settings":
-      return {
+      return (state.settings ??= {
         audioFormat: "flac",
         transcription: "manual",
         tray: true,
@@ -99,7 +102,7 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
         systemId: null,
         captureSystem: false,
         titlePattern: "",
-        confirmStop: state.confirmStop,
+        confirmStop: false,
         pillMode: "busy",
         pillPosition: "bottom-right",
         opensRecording: true,
@@ -108,9 +111,48 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
         pauseShortcut: null,
         dictateShortcut: null,
         corrections: [],
-      };
+      });
+    case "save_settings":
+      state.settings = structuredClone(input.settings) as Record<string, unknown>;
+      return null;
     case "get_language":
-      return "en";
+      return state.settings?.language ?? "en";
+    case "preview_title":
+      return { title: "Recording Dec 21, 10:00", defaultPattern: "Recording {date}, {time}", date: "Dec 21", time: "10:00" };
+    case "get_shortcuts":
+      return {
+        support: "app",
+        keys: Object.fromEntries(["record", "pause", "dictate"].map((key) => [key, { label: null, problem: null }])),
+      };
+    case "get_startup":
+      return false;
+    case "start_dictation":
+      emit("dictation-state", { status: "listening", sinceMs: Date.now() - 5_000, recordedMs: 0 });
+      return null;
+    case "finish_dictation":
+      emit("dictation-state", { status: "idle" });
+      emit("dictation-completed");
+      return null;
+    case "copy_text":
+      state.clipboard = String(input.text);
+      return null;
+    case "list_dictated_texts":
+      return structuredClone(state.dictated);
+    case "save_dictated_text": {
+      const entry = state.dictated.find(({ id }) => id === input.id);
+      if (entry) entry.text = String(input.text);
+      else state.dictated.unshift({ id: String(input.id), text: String(input.text), isPinned: false, updatedAt: new Date().toISOString() });
+      return structuredClone(state.dictated);
+    }
+    case "pin_dictated_text":
+      state.dictated = state.dictated.map((entry) => entry.id === input.id ? { ...entry, isPinned: Boolean(input.isPinned) } : entry);
+      return structuredClone(state.dictated);
+    case "delete_dictated_text":
+      state.dictated = state.dictated.filter(({ id }) => id !== input.id);
+      return structuredClone(state.dictated);
+    case "clear_dictated_texts":
+      state.dictated = state.dictated.filter(({ isPinned }) => isPinned);
+      return structuredClone(state.dictated);
     case "get_clock":
       return "24h";
     case "list_audio_devices":
@@ -131,7 +173,6 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
       return true;
     case "get_waveforms":
     case "get_transcript":
-    case "list_dictated_texts":
       return [];
     case "start_recording":
       if (state.startError) throw state.startError;
@@ -201,7 +242,8 @@ const card = (title: string) =>
   [...document.querySelectorAll<HTMLElement>("[data-recording-id] button")].find(
     (element) => element.querySelector("h3")?.textContent === title,
   );
-const notices = () => [...document.querySelectorAll('[role="status"], [role="alert"]')].map((n) => n.textContent);
+/** The toasts in the corner. */
+const notices = () => [...document.querySelectorAll("li[role=status], li[role=alert]")].map((n) => n.textContent);
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -220,8 +262,10 @@ beforeEach(async () => {
   state.recordings = [recording()];
   state.recorder = { status: "idle" };
   state.calls = [];
-  state.confirmStop = false;
   state.startError = undefined;
+  state.settings = undefined;
+  state.dictated = [];
+  state.clipboard = "";
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(async () => root.render(<App />));
@@ -230,6 +274,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  setLanguage("en");
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -358,7 +403,7 @@ describe("the keys of a recording", () => {
 
 describe("less common paths", () => {
   it("opens the recording after the stop is confirmed", async () => {
-    state.confirmStop = true;
+    state.settings = { ...saved(), confirmStop: true };
     await act(async () => root.render(<App key="again" />));
     await settle();
     await click(button("Start recording"));
@@ -405,5 +450,132 @@ describe("less common paths", () => {
     expect(dialog()?.textContent).toContain("Delete this recording?");
     await click([...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
     expect((state.recordings as Recording[]).map(({ title }) => title)).toEqual(["Sprint review"]);
+  });
+});
+
+const saved = () => state.settings as Record<string, unknown>;
+const calls = (command: string) => state.calls.filter(([name]) => name === command);
+const textArea = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Dictated text"]');
+const typeText = async (field: HTMLTextAreaElement, value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const phrase = async (words: string) => {
+  await act(async () => emit("dictation-text", words));
+  await settle();
+};
+
+describe("a dictation", () => {
+  beforeEach(() => goTo("Dictation"));
+
+  it("writes each phrase, saves it at once and copies the text at the end", async () => {
+    await click(button("Start dictation"));
+    await phrase("Hello team.");
+    // Not after a delay: the app may be quit right after, from the tray.
+    expect(state.dictated.map(({ text }) => text)).toEqual(["Hello team."]);
+
+    await phrase("See you tomorrow.");
+    expect(textArea()?.value).toBe("Hello team. See you tomorrow.");
+
+    await click(button("Finish"));
+    expect(state.clipboard).toBe("Hello team. See you tomorrow.");
+    expect(text()).toContain("Text copied");
+  });
+
+  it("saves a correction when the window loses the focus", async () => {
+    await click(button("Start dictation"));
+    await phrase("Meeting with Ana.");
+    await click(button("Finish"));
+    await typeText(textArea()!, "Meeting with Anna.");
+    expect(state.dictated[0]?.text).toBe("Meeting with Ana.");
+
+    await act(async () => window.dispatchEvent(new Event("blur")));
+    await settle();
+    expect(state.dictated[0]?.text).toBe("Meeting with Anna.");
+  });
+
+  it("keeps the previous text in the history when a new one starts", async () => {
+    await click(button("Start dictation"));
+    await phrase("First text.");
+    await click(button("Finish"));
+    await click(button("New dictation"));
+    await phrase("Second text.");
+
+    expect(textArea()?.value).toBe("Second text.");
+    const history = document.querySelector('[aria-label="Dictation history"]');
+    expect(history?.textContent).toContain("First text.");
+    expect(history?.textContent).not.toContain("Second text.");
+  });
+});
+
+describe("the settings", () => {
+  const category = async (name: string) => {
+    await click(
+      [...document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Categories"] button')].find(
+        (element) => element.textContent === name,
+      ),
+    );
+  };
+
+  beforeEach(() => goTo("Settings"));
+
+  it("opens every category", async () => {
+    for (const name of ["General", "Controls", "Audio", "Recording", "Transcription", "Storage", "Integrations", "About", "Licenses"]) {
+      await category(name);
+      expect(document.querySelector("h1, h2")).not.toBeNull();
+      expect(text()).toContain(name);
+    }
+    expect(notices()).toEqual([]);
+  });
+
+  it("saves the format, which the next recordings use", async () => {
+    await category("Recording");
+    await click(button("WAV"));
+    expect(saved().audioFormat).toBe("wav");
+    expect(text()).toContain("no conversion when stopping");
+  });
+
+  it("changes the language of the whole app", async () => {
+    const trigger = buttons().find((element) => element.getAttribute("aria-label")?.startsWith("Language:"));
+    await act(async () => {
+      trigger!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    });
+    await settle();
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((element) =>
+      element.textContent?.includes("Português"),
+    );
+    await click(option);
+
+    expect(saved().language).toBe("pt-BR");
+    expect(text()).toContain("Gravações");
+    expect(text()).toContain("Configurações");
+  });
+
+  it("keeps a correction", async () => {
+    await category("Transcription");
+    await click(button("Add correction"));
+    const [from, to] = [...document.querySelectorAll<HTMLInputElement>("main input, input")].filter(
+      (field) => field.closest("li"),
+    );
+    await typeInto(from!, "Griska");
+    await typeInto(to!, "Griska");
+    await typeInto(from!, "grisca");
+    await press("Enter", to!);
+
+    expect(saved().corrections).toEqual([{ from: "grisca", to: "Griska" }]);
+  });
+
+  it("asks before the next recording stops, once turned on", async () => {
+    await category("Recording");
+    await click(button("Ask before stopping") ?? buttons().find((b) => b.getAttribute("role") === "switch" && b.getAttribute("aria-label")?.toLowerCase().includes("stop")));
+    expect(saved().confirmStop).toBe(true);
+
+    await goTo("Home");
+    await click(button("Start recording"));
+    await click(button("Stop recording"));
+    expect(dialog()).not.toBeNull();
+    expect(calls("stop_recording")).toHaveLength(0);
   });
 });
