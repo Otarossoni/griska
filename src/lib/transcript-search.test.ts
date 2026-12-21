@@ -32,6 +32,15 @@ it("counts a character once, even when it becomes several", () => {
   expect(findHits(["Wait…"], ".")).toEqual([{ line: 0, start: 4, end: 5 }]);
 });
 
+it("keeps letters of their own, such as й", () => {
+  expect(findHits(["мой мои"], "мой")).toEqual([{ line: 0, start: 0, end: 3 }]);
+  expect(findHits(["ёж"], "еж")).toEqual([]);
+});
+
+it("keeps a separate accent inside the hit", () => {
+  expect(findHits(["cafe\u0301 x"], "cafe")).toEqual([{ line: 0, start: 0, end: 5 }]);
+});
+
 it("finds nothing without a term", () => {
   expect(findHits(["a"], "")).toEqual([]);
   expect(findHits(["a b"], "  ")).toEqual([]);

@@ -93,6 +93,7 @@ pub const CATALOG: Catalog = Catalog {
     markdown_duration: "Duração",
     markdown_transcript: "Transcrição",
     transcript_choose_file: "Escolha onde salvar a transcrição",
+    transcript_filter_text: "Texto",
     transcript_saved: "Transcrição salva: {file}.",
     transcript_not_saved: "Não foi possível salvar a transcrição: {error}.",
 

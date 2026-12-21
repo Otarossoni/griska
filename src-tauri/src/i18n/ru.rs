@@ -95,6 +95,7 @@ pub const CATALOG: Catalog = Catalog {
     markdown_duration: "Длительность",
     markdown_transcript: "Расшифровка",
     transcript_choose_file: "Выберите, куда сохранить расшифровку",
+    transcript_filter_text: "Текст",
     transcript_saved: "Расшифровка сохранена: {file}.",
     transcript_not_saved: "Не удалось сохранить расшифровку: {error}.",
 

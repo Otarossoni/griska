@@ -5,6 +5,8 @@ export type Hit = { line: number; start: number; end: number };
 
 /** Without accents or capitals. NFKD also splits letters such as "ﬁ". */
 function simplify(text: string): string {
+  // In Cyrillic, й and ё are letters of their own, not и and е with a mark.
+  if (/\p{Script=Cyrillic}/u.test(text)) return text.toLowerCase();
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
@@ -31,7 +33,10 @@ export function findHits(texts: string[], term: string): Hit[] {
       // A character that becomes several, such as "…", is one hit at most.
       if (previous?.line === line && start < previous.end) continue;
       const last = origins[at + wanted.length - 1]!;
-      hits.push({ line, start, end: last + (text.codePointAt(last)! > 0xffff ? 2 : 1) });
+      let end = last + (text.codePointAt(last)! > 0xffff ? 2 : 1);
+      // An accent written apart belongs to its letter.
+      while (end < text.length && /\p{M}/u.test(text[end]!)) end += 1;
+      hits.push({ line, start, end });
     }
   });
   return hits;

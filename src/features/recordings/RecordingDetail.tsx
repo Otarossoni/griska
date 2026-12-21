@@ -78,7 +78,8 @@ export function RecordingDetail({
     if (!hasTranscript) return undefined;
     function handleKey(event: KeyboardEvent) {
       const isFind = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f";
-      if (!isFind) return;
+      // A dialog on top keeps its keys.
+      if (!isFind || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       event.preventDefault();
       setTab("transcript");
       setFindRequests((count) => count + 1);
@@ -228,7 +229,7 @@ export function RecordingDetail({
             )}
           </div>
           <Tabs.List className="flex gap-1 border-b border-line">
-            {(["transcript", "audio"] as const).map((value) => (
+            {(state === "failed" ? (["transcript"] as const) : (["transcript", "audio"] as const)).map((value) => (
               <Tabs.Trigger
                 key={value}
                 value={value}

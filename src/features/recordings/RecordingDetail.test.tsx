@@ -205,3 +205,21 @@ it("plays from a line that was found", async () => {
 
   expect(invoke).toHaveBeenCalledWith("player_seek", { seconds: 65 });
 });
+
+it("leaves Ctrl+F to an open dialog", async () => {
+  await show();
+  await choose(tab("Audio")!);
+  document.body.appendChild(document.createElement("div")).setAttribute("role", "dialog");
+  const event = new KeyboardEvent("keydown", { key: "f", ctrlKey: true, cancelable: true });
+  await act(async () => window.dispatchEvent(event));
+
+  expect(event.defaultPrevented).toBe(false);
+  expect(tab("Audio")?.getAttribute("aria-selected")).toBe("true");
+});
+
+it("offers no audio tab when the recording failed", async () => {
+  await show({ state: "failed" });
+
+  expect(tab("Transcript")).toBeDefined();
+  expect(tab("Audio")).toBeUndefined();
+});

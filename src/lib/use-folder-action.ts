@@ -9,13 +9,13 @@ export type FolderCommand =
   | "import_backup"
   | "save_transcript";
 
+/** What Rust says about a copy. */
+type Report = { message: string; isComplete: boolean };
+
 /**
  * Copies recordings to or from a folder that the user chooses, or saves a file there. `onNotice` receives the result,
  * which may arrive after the component is gone.
  */
-/** What Rust says about a copy. */
-type Report = { message: string; isComplete: boolean };
-
 export function useFolderAction(command: FolderCommand, onNotice: Notify) {
   const [isRunning, setIsRunning] = useState(false);
 

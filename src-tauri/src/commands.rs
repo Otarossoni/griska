@@ -866,7 +866,7 @@ pub fn save_transcript(
     let metadata = state.library.load(id).map_err(|error| error.to_string())?;
     let filter = match format {
         export::TranscriptFormat::Markdown => "Markdown",
-        export::TranscriptFormat::Text => "Text",
+        export::TranscriptFormat::Text => tr().transcript_filter_text,
     };
     let chosen = window
         .dialog()

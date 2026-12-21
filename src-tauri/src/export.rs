@@ -358,12 +358,15 @@ fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
     text
 }
 
-/// So that the text shows as it was said. `#` is left out: neither the title nor what was said
-/// starts a line of the file.
+/// So that the text shows as it was said: `#` would close a title, `&` start an entity and `~`
+/// strike the text.
 fn escape_markdown(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
-        if matches!(character, '\\' | '*' | '_' | '`' | '[' | ']' | '<') {
+        if matches!(
+            character,
+            '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '#' | '&' | '~'
+        ) {
             escaped.push('\\');
         }
         escaped.push(character);
@@ -594,6 +597,7 @@ mod tests {
             r"a\*b\_c\`d\[e\]f\<g\\h"
         );
         assert_eq!(escape_markdown("Até 22 vezes."), "Até 22 vezes.");
+        assert_eq!(escape_markdown("a & b ~x~ #1"), r"a \& b \~x\~ \#1");
     }
 
     #[test]
