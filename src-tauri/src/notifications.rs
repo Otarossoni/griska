@@ -154,7 +154,10 @@ fn show(app: &AppHandle, event: &Event) -> notify_rust::error::Result<()> {
             notification.urgency(Urgency::Critical);
         }
     }
-    #[cfg(not(target_os = "linux"))]
+    // Windows leaves an empty line where the subtitle would be.
+    #[cfg(target_os = "windows")]
+    notification.subtitle(&event.body());
+    #[cfg(target_os = "macos")]
     notification.body(&event.body());
     // Only the installer registers this name. Windows shows nothing from an unknown one.
     #[cfg(target_os = "windows")]

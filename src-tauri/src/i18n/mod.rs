@@ -258,6 +258,8 @@ pub struct Catalog {
     pub notification_started: &'static str,
     pub notification_saved: &'static str,
     pub notification_interrupted: &'static str,
+    /// Only Linux asks for it.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub notification_open: &'static str,
     pub already_recording: &'static str,
     pub recording_not_started: &'static str,
