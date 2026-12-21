@@ -25,14 +25,20 @@ import type { PillPosition, Settings } from "@/lib/use-settings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 import { PillMeter } from "./PillMeter";
 
+/**
+ * On Linux, the window is larger than the pill and lets the clicks around it through. Elsewhere it
+ * would take them, so it has the size of the pill, without room for the shadow.
+ */
+const isLinux = navigator.userAgent.includes("Linux");
+
 /** Where the pill is in its window, so that it grows away from the edge of the screen. */
 const alignments: Record<PillPosition, string> = {
-  "top-left": "items-start justify-start px-5",
-  top: "items-start justify-center px-5",
-  "top-right": "items-start justify-end px-5",
-  "bottom-left": "items-end justify-start px-5",
-  bottom: "items-end justify-center px-5",
-  "bottom-right": "items-end justify-end px-5",
+  "top-left": "items-start justify-start",
+  top: "items-start justify-center",
+  "top-right": "items-start justify-end",
+  "bottom-left": "items-end justify-start",
+  bottom: "items-end justify-center",
+  "bottom-right": "items-end justify-end",
   left: "items-center justify-start",
   right: "items-center justify-end",
 };
@@ -52,7 +58,7 @@ const PointerContext = createContext<{ isInside: boolean; follow: (isInside: boo
  * On Linux, the system tells when the pointer comes and goes. The page misses it leaving, and may
  * even see it come back when the content changes.
  */
-const isPointerFromSystem = navigator.userAgent.includes("Linux");
+const isPointerFromSystem = isLinux;
 
 /** How long it waits for something to say after the end. */
 const EMPTY_MS = 500;
@@ -433,7 +439,16 @@ export function Pill() {
   return (
     <SideContext value={side}>
       <PointerContext value={{ isInside: isPointerInside, follow: setIsPointerInside }}>
-        <main className={cn("flex h-full py-5", alignments[position])}>{content}</main>
+        <main
+          className={cn(
+            "flex h-full",
+            alignments[position],
+            isLinux && "py-5",
+            isLinux && !side && "px-5",
+          )}
+        >
+          {content}
+        </main>
       </PointerContext>
     </SideContext>
   );
@@ -520,7 +535,8 @@ function PillShell({ dotClassName, controls, className, children }: PillShellPro
       onPointerEnter={() => followPointer(true)}
       onPointerLeave={() => followPointer(false)}
       className={cn(
-        "flex shrink-0 items-center gap-2.25 rounded-[18px] border border-foreground/10 bg-background/94 text-sm whitespace-nowrap text-foreground shadow-pill",
+        "flex shrink-0 items-center gap-2.25 rounded-[18px] border border-foreground/10 bg-background/94 text-sm whitespace-nowrap text-foreground",
+        isLinux && "shadow-pill",
         isStanding ? "w-10 flex-col py-3" : "h-9 w-max pr-3 pl-2.5",
         side === "left" && "rounded-l-none border-l-0",
         side === "right" && "rounded-r-none border-r-0",

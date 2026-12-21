@@ -16,13 +16,20 @@ use crate::{
 
 pub const LABEL: &str = "pill";
 
-/// Of the window, with room for the pill lying or standing. The rest is transparent.
-const WIDTH: f64 = 480.0;
-const HEIGHT: f64 = 320.0;
-
-/// Around the pill, for its shadow. None on the side of the screen that it touches.
+/// Of the window, with room for the pill lying or standing. The rest is transparent, and lets the
+/// clicks through.
+#[cfg(target_os = "linux")]
+const WINDOW: (f64, f64) = (480.0, 320.0);
+/// Elsewhere a window takes every click, so it is as small as the pill. The page tells its size.
 #[cfg(not(target_os = "linux"))]
+const WINDOW: (f64, f64) = (SMALLEST, SMALLEST);
+
+/// Around the pill, except on the side of the screen that it touches. On Linux it is inside the
+/// window, as in `Pill.tsx`.
 const MARGIN: f64 = 20.0;
+
+/// The side of the smallest pill, until the page tells its size.
+const SMALLEST: f64 = 36.0;
 
 /// The longest that it stays after the end. The page dismisses it earlier, once it was read.
 const LINGER: Duration = Duration::from_secs(30);
@@ -268,7 +275,7 @@ fn create(app: &AppHandle) {
     std::thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::default())
             .title("Griska")
-            .inner_size(WIDTH, HEIGHT)
+            .inner_size(WINDOW.0, WINDOW.1)
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -362,17 +369,34 @@ fn place(app: &AppHandle, window: &WebviewWindow, position: PillPosition) {
     let area = monitor.work_area();
     let free_width = area.size.width.saturating_sub(size.width) as i32;
     let free_height = area.size.height.saturating_sub(size.height) as i32;
-    let place = |is_start: bool, is_end: bool, free: i32| match (is_start, is_end) {
-        (true, _) => 0,
-        (_, true) => free,
-        _ => free / 2,
+    let gap = if cfg!(target_os = "linux") {
+        0
+    } else {
+        (MARGIN * monitor.scale_factor()).round() as i32
     };
-    let x = place(position.is_left(), position.is_right(), free_width);
-    let y = place(position.is_top(), position.is_bottom(), free_height);
+    let (x, y) = corner(position, (free_width, free_height), gap);
     let _ = window.set_position(tauri::PhysicalPosition::new(
         area.position.x + x,
         area.position.y + y,
     ));
+}
+
+/// How far the window is from the left and from the top, given the space around it.
+fn corner(position: PillPosition, (width, height): (i32, i32), gap: i32) -> (i32, i32) {
+    let place = |is_start: bool, is_end: bool, free: i32, gap: i32| match (is_start, is_end) {
+        (true, _) => gap,
+        (_, true) => free - gap,
+        _ => free / 2,
+    };
+    let side_gap = if touches_side(position) { 0 } else { gap };
+    (
+        place(position.is_left(), position.is_right(), width, side_gap),
+        place(position.is_top(), position.is_bottom(), height, gap),
+    )
+}
+
+fn touches_side(position: PillPosition) -> bool {
+    matches!(position, PillPosition::Left | PillPosition::Right)
 }
 
 /// Whether this desktop can show the pill.
@@ -399,14 +423,12 @@ pub fn set_pill_area(app: AppHandle, area: Area) {
         {
             let settings = commands::load_settings(&current);
             if settings.pill_mode != PillMode::Off {
-                let position = settings.pill_position;
-                let touches_side = matches!(position, PillPosition::Left | PillPosition::Right);
-                let margins = if touches_side { 1.0 } else { 2.0 };
+                // Rounded up, or the edge of the pill could be cut.
                 let _ = window.set_size(tauri::LogicalSize::new(
-                    area.width + margins * MARGIN,
-                    area.height + 2.0 * MARGIN,
+                    area.width.ceil(),
+                    area.height.ceil(),
                 ));
-                place(&current, &window, position);
+                place(&current, &window, settings.pill_position);
             }
         }
     });
@@ -430,22 +452,17 @@ fn accept_pointer(window: &gtk::ApplicationWindow, area: Area) {
 /// the clicks of everything around it.
 #[cfg(target_os = "linux")]
 fn first_area(position: PillPosition) -> Area {
-    const SIZE: f64 = 36.0;
-    /// The same as around the pill in `Pill.tsx`.
-    const MARGIN: f64 = 20.0;
-
     let place = |is_start: bool, is_end: bool, length: f64, margin: f64| match (is_start, is_end) {
         (true, _) => margin,
-        (_, true) => length - margin - SIZE,
-        _ => (length - SIZE) / 2.0,
+        (_, true) => length - margin - SMALLEST,
+        _ => (length - SMALLEST) / 2.0,
     };
-    let touches_side = matches!(position, PillPosition::Left | PillPosition::Right);
-    let margin = if touches_side { 0.0 } else { MARGIN };
+    let margin = if touches_side(position) { 0.0 } else { MARGIN };
     Area {
-        x: place(position.is_left(), position.is_right(), WIDTH, margin),
-        y: place(position.is_top(), position.is_bottom(), HEIGHT, MARGIN),
-        width: SIZE,
-        height: SIZE,
+        x: place(position.is_left(), position.is_right(), WINDOW.0, margin),
+        y: place(position.is_top(), position.is_bottom(), WINDOW.1, MARGIN),
+        width: SMALLEST,
+        height: SMALLEST,
     }
 }
 
@@ -632,7 +649,7 @@ mod layer_shell {
             (shell.set_layer)(pointer(window), LAYER_OVERLAY);
             (shell.set_keyboard_mode)(pointer(window), KEYBOARD_NONE);
         }
-        window.set_size_request(super::WIDTH as i32, super::HEIGHT as i32);
+        window.set_size_request(super::WINDOW.0 as i32, super::WINDOW.1 as i32);
     }
 
     /// An edge without its opposite pulls the window. Without either, it stays in the middle.
@@ -772,5 +789,20 @@ mod frames {
         if let Some(app) = APP.get() {
             super::set_main_suspended(app, false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_a_gap_except_on_the_side_that_it_touches() {
+        let at = |position| corner(position, (1000, 600), 20);
+        assert_eq!(at(PillPosition::TopLeft), (20, 20));
+        assert_eq!(at(PillPosition::Bottom), (500, 580));
+        assert_eq!(at(PillPosition::BottomRight), (980, 580));
+        assert_eq!(at(PillPosition::Left), (0, 300));
+        assert_eq!(at(PillPosition::Right), (1000, 300));
     }
 }
