@@ -10,6 +10,8 @@ import {
   Square,
   SquareArrowOutUpRight,
   TriangleAlert,
+  Volume2,
+  VolumeOff,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -20,7 +22,7 @@ import { syncLanguage, useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import { applyTheme } from "@/lib/theme";
 import type { DictationState } from "@/lib/use-dictation";
-import type { ActiveRecording, RecorderState } from "@/lib/use-recorder";
+import type { ActiveRecording, RecorderState, SourceStatus } from "@/lib/use-recorder";
 import type { PillPosition, Settings } from "@/lib/use-settings";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 import { PillMeter } from "./PillMeter";
@@ -179,8 +181,8 @@ export function Pill() {
   }
 
   /** For what may fail. The main window does not know of it. */
-  function ask(command: string) {
-    invoke(command).catch((error: unknown) => failNow(String(error)));
+  function ask(command: string, args?: Record<string, unknown>) {
+    invoke(command, args).catch((error: unknown) => failNow(String(error)));
   }
 
   function renderOpen(action: () => void) {
@@ -286,6 +288,22 @@ export function Pill() {
           dotClassName={isPaused ? "fill-warning" : "animate-record fill-record"}
           controls={
             <>
+              {recorder.sources
+                .filter(({ isLost }) => !isLost)
+                .map(({ kind, isMuted }) => {
+                  const { name } = t.audioSources[kind];
+                  return (
+                    <PillButton
+                      key={kind}
+                      icon={(isMuted ? sourceOffIcons : sourceIcons)[kind]}
+                      label={isMuted ? t.recordingBar.turnOn(name) : t.recordingBar.turnOff(name)}
+                      onClick={unlessDoubleClick(() =>
+                        ask("mute_source", { kind, muted: !isMuted }),
+                      )}
+                      className={isMuted ? "text-warning" : undefined}
+                    />
+                  );
+                })}
               <PillButton
                 icon={isPaused ? Play : Pause}
                 isFilled
@@ -454,6 +472,9 @@ export function Pill() {
   );
 }
 
+const sourceIcons = { microphone: Mic, system: Volume2 };
+const sourceOffIcons = { microphone: MicOff, system: VolumeOff };
+
 function clockClass(isPaused: boolean): string {
   return cn(
     "text-md font-medium tabular-nums",
@@ -465,7 +486,8 @@ function RecordingLevels({ recording }: { recording: ActiveRecording }) {
   const { t } = useI18n();
   const side = useContext(SideContext);
   const microphone = recording.sources.find(({ kind }) => kind === "microphone");
-  const kind = microphone && !microphone.isLost ? "microphone" : "system";
+  const canHear = (source: SourceStatus) => !source.isLost && !source.isMuted;
+  const kind = microphone && canHear(microphone) ? "microphone" : "system";
   return (
     <>
       {microphone?.isLost && (
@@ -477,6 +499,18 @@ function RecordingLevels({ recording }: { recording: ActiveRecording }) {
           <span className={cn(side && "sr-only")}>{t.pill.noMicrophone}</span>
         </span>
       )}
+      {recording.sources
+        .filter(({ isLost, isMuted }) => isMuted && !isLost)
+        .map((source) => {
+          const Icon = sourceOffIcons[source.kind];
+          const label = `${t.audioSources[source.kind].name}: ${t.common.off}`;
+          return (
+            <span key={source.kind} title={label} className="text-warning">
+              <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span className="sr-only">{label}</span>
+            </span>
+          );
+        })}
       <PillMeter<Record<"microphone" | "system", number | null>>
         key={kind}
         event="recorder-levels"

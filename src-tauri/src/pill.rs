@@ -19,7 +19,7 @@ pub const LABEL: &str = "pill";
 /// Of the window, with room for the pill lying or standing. The rest is transparent, and lets the
 /// clicks through.
 #[cfg(target_os = "linux")]
-const WINDOW: (f64, f64) = (480.0, 320.0);
+const WINDOW: (f64, f64) = (480.0, 400.0);
 /// Elsewhere a window takes every click, so it is as small as the pill. The page tells its size.
 #[cfg(not(target_os = "linux"))]
 const WINDOW: (f64, f64) = (SMALLEST, SMALLEST);
