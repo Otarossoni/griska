@@ -10,9 +10,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Iniciar, pausar e finalizar o ditado pelo menu da bandeja
 - [x] Abrir as Configurações pelo menu da bandeja
 - [x] Inicializar junto ao sistema, escondido na bandeja
-- [ ] **Testar a inicialização junto ao sistema no Windows**
-  - O quê: ligar a opção, reiniciar o computador e conferir que o app abre só na bandeja.
-  - Por quê: desligar pelo Windows já funcionou. O comando de inicialização só foi executado à mão, sem reiniciar.
+- [x] Testar a inicialização junto ao sistema no Windows
 - [x] Mostrar a gravação ou o ditado em uma pílula no canto da tela, com a janela fora de vista
 - [x] Gravar e ditar pela pílula, que pode ficar sempre na tela, e abrir a gravação ao terminar pela pílula ou pela bandeja
 - [x] Declarar a `gtk-layer-shell`, usada pela pílula, nos pacotes do Linux
@@ -20,30 +18,28 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: desenhar a janela inteira no X11 com o driver da NVIDIA, no AppImage e nos outros pacotes.
   - Por quê: nesse modo, o WebKitGTK 2.54 não desenhava a janela (`Failed to create GBM buffer`). O AppImage, com o 2.52 do Ubuntu 24.04, já abria bem em uma RTX 5070, mas as atualizações do Ubuntu podem trazer a versão com o problema.
 - [ ] **Testar a pílula no Windows**
-  - O quê: conferir que os cliques em volta dela chegam ao programa de trás, também quando ela aparece, e que ela abre, fecha e muda de tamanho sem cortes nas oito posições. Testar também com dois monitores e com a escala da tela em 125% ou 150%.
-  - Por quê: os botões, os modos e as posições funcionaram. Ela pegava os cliques em uma faixa de 20 px em volta, e a correção, que também tirou a sombra dela no Windows, ainda não foi testada lá.
-- [ ] **Testar os atalhos globais no Windows e no GNOME**
-  - O quê: no Windows, escolher uma tecla já usada por outro programa e conferir que um aviso aparece ao soltar as teclas. No GNOME, ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa, reabrir o app, recusar a confirmação e conferir que as teclas anteriores continuam.
-  - Por quê: no Windows, o resto funcionou, mas faltava esse aviso, e a correção ainda não foi testada lá. No GNOME, as teclas são pedidas de outra forma.
+  - O quê: conferir que ela abre e fecha com o mouse sem pontas cortadas. Testar também com dois monitores.
+  - Por quê: o resto funcionou, também com a escala da tela em 125%. As pontas apareciam cortadas por até 0,2 s, e a correção, que tirou a animação de tamanho no Windows, ainda não foi testada lá.
+- [x] Testar os atalhos globais no Windows
+- [ ] **Testar os atalhos globais no GNOME**
+  - O quê: ligar a opção, trocar as teclas, gravar, pausar e ditar a partir de outro programa, reabrir o app, recusar a confirmação e conferir que as teclas anteriores continuam.
+  - Por quê: no GNOME, as teclas são pedidas de outra forma.
 - [x] Mostrar no ícone da bandeja se o app está gravando, pausado ou ditando
 - [x] **Notificar ao iniciar e finalizar uma gravação**
   - O quê: enviar uma notificação do sistema operacional a cada mudança, com uma opção em Configurações para desligar.
   - Por quê: confirma o que aconteceu quando a gravação é controlada pela bandeja, com a janela escondida.
-- [ ] **Testar a bandeja no Windows**
-  - O quê: pelo menu, ditar, abrir as configurações e sair, também durante uma gravação. Conferir o ícone em uma barra de tarefas clara.
-  - Por quê: gravar, pausar, fechar e reabrir a janela funcionaram. O ícone, quase branco, ganhou um contorno escuro, que ainda não foi visto no Windows.
+- [x] Testar a bandeja no Windows
 - [x] **Notificar quando a gravação parar por falta de espaço**
   - O quê: enviar uma notificação do sistema operacional quando o app parar e salvar a gravação porque o disco está quase cheio.
   - Por quê: durante a reunião, a janela do Griska costuma estar escondida. O aviso dentro do app pode passar despercebido.
-- [ ] **Testar as notificações no Windows, no macOS e no GNOME**
-  - O quê: no Windows, clicar na de início e desconectar todos os dispositivos durante uma gravação, com outro programa na frente. Conferir que não há mais uma linha vazia no texto. No macOS e no GNOME, com a janela fechada para a bandeja e a pílula desligada, iniciar e parar uma gravação, desconectar os dispositivos e clicar em cada notificação. No GNOME, também minimizar a janela pelo sistema.
-  - Por quê: no Windows, as de início e fim apareceram, e clicar na de gravação salva funcionou. O GNOME não mostra a pílula, e lá o app não percebe quando é o sistema que minimiza a janela: as de início e fim podem faltar.
+- [x] Testar as notificações no Windows
+- [ ] **Testar as notificações no macOS e no GNOME**
+  - O quê: com a janela fechada para a bandeja e a pílula desligada, iniciar e parar uma gravação, desconectar os dispositivos e clicar em cada notificação. No GNOME, também minimizar a janela pelo sistema.
+  - Por quê: o GNOME não mostra a pílula, e lá o app não percebe quando é o sistema que minimiza a janela: as de início e fim podem faltar.
 
 ## Gravação
 
-- [ ] **Testar a gravação em um computador com Windows**
-  - O quê: desconectar o microfone e a saída de áudio durante uma gravação.
-  - Por quê: o resto funcionou, incluindo a recuperação depois de encerrar o app à força.
+- [x] Testar a gravação em um computador com Windows
 - [x] Escolher os dispositivos e testá-los em Configurações
 - [x] Testar as configurações de áudio no Windows
 - [x] Pausar e retomar
