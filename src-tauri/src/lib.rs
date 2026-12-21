@@ -11,6 +11,8 @@ mod json_file;
 mod library;
 mod pill;
 mod player;
+#[cfg(target_os = "linux")]
+mod pulse_cookie;
 mod recorder;
 mod recovery;
 mod resample;
@@ -32,6 +34,9 @@ pub fn run() {
     // packages install it as `Griska.desktop`, after `productName`.
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some("Griska"));
+    // Before any thread, because it may change the environment.
+    #[cfg(target_os = "linux")]
+    pulse_cookie::ensure();
 
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.
