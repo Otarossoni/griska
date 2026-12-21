@@ -5,6 +5,7 @@ import type { Language } from "@/i18n/languages";
 import { type ClockChoice, syncClock } from "./clock";
 import type { AudioFormat } from "./recording";
 import { applyTheme, storedTheme, type Theme } from "./theme";
+import { useTauriEvent } from "./use-tauri-event";
 
 export type TranscriptionMode = "manual" | "automatic";
 
@@ -84,7 +85,7 @@ export function useSettings(onError: (message: string) => void) {
     else
       load({
         audioFormat: "flac",
-        transcription: "manual",
+        transcription: "automatic",
         tray: true,
         onClose: "tray",
         theme: storedTheme(),
@@ -94,11 +95,11 @@ export function useSettings(onError: (message: string) => void) {
         systemId: null,
         captureSystem: true,
         titlePattern: "",
-        confirmStop: false,
-        pillMode: "busy",
-        pillPosition: "bottom-right",
+        confirmStop: true,
+        pillMode: "always",
+        pillPosition: "right",
         opensRecording: true,
-        shortcuts: false,
+        shortcuts: true,
         recordShortcut: "Meta+Ctrl+Alt+G",
         pauseShortcut: "Meta+Ctrl+Alt+P",
         dictateShortcut: "Meta+Ctrl+Alt+D",
@@ -134,6 +135,9 @@ export function useSettings(onError: (message: string) => void) {
     // A failure in one save must not keep the next ones from running.
     queue.current = queue.current.then(saveLatest).catch(console.error);
   }
+
+  // In a new installation, the system did not take them.
+  useTauriEvent("shortcuts-refused", () => save({ shortcuts: false }));
 
   return { settings, save };
 }

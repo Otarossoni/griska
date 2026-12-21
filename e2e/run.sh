@@ -25,6 +25,11 @@ if [[ -d $MODEL_CACHE ]]; then
   cp -al "$MODEL_CACHE/." "$XDG_DATA_HOME/com.otarossoni.griska/models/"
 fi
 
+# The tests stop at once, transcribe when they ask and turn the pill on themselves.
+mkdir -p "$XDG_CONFIG_HOME/com.otarossoni.griska"
+echo '{"confirmStop":false,"transcription":"manual","pillMode":"busy","pillPosition":"bottom-right","shortcuts":false}' \
+  >"$XDG_CONFIG_HOME/com.otarossoni.griska/settings.json"
+
 PIDS=()
 cleanup() {
   for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done

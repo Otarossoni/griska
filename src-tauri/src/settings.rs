@@ -18,9 +18,9 @@ pub enum AudioFormat {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TranscriptionMode {
-    #[default]
     Manual,
     /// Starts as soon as the audio of a new recording is final.
+    #[default]
     Automatic,
 }
 
@@ -56,9 +56,9 @@ pub enum Theme {
 #[serde(rename_all = "kebab-case")]
 pub enum PillMode {
     /// Also with nothing in progress, to start from it.
+    #[default]
     Always,
     /// While something is in progress and the window is out of sight.
-    #[default]
     Busy,
     Off,
 }
@@ -72,10 +72,10 @@ pub enum PillPosition {
     TopRight,
     BottomLeft,
     Bottom,
-    #[default]
     BottomRight,
     /// In the middle of the side, touching it.
     Left,
+    #[default]
     Right,
 }
 
@@ -149,11 +149,11 @@ impl Default for Settings {
             system_id: None,
             capture_system: true,
             title_pattern: String::new(),
-            confirm_stop: false,
+            confirm_stop: true,
             pill_mode: PillMode::default(),
             pill_position: PillPosition::default(),
             opens_recording: true,
-            shortcuts: false,
+            shortcuts: true,
             record_shortcut: Some(default_shortcut('G')),
             pause_shortcut: Some(default_shortcut('P')),
             dictate_shortcut: Some(default_shortcut('D')),
@@ -228,59 +228,43 @@ mod tests {
     }
 
     #[test]
-    fn old_settings_are_manual() {
+    fn what_is_not_in_the_file_follows_the_defaults() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
+        std::fs::write(&path, r#"{"audioFormat":"wav","confirmStop":false}"#).unwrap();
 
-        let settings = load(&path);
-
-        assert_eq!(settings.audio_format, AudioFormat::Wav);
-        assert_eq!(settings.transcription, TranscriptionMode::Manual);
+        let expected = Settings {
+            audio_format: AudioFormat::Wav,
+            confirm_stop: false,
+            ..Settings::default()
+        };
+        assert_eq!(load(&path), expected);
     }
 
     #[test]
-    fn old_settings_capture_the_system_from_the_default_devices() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
-
-        let settings = load(&path);
-
-        assert!(settings.capture_system);
-        assert_eq!((settings.microphone_id, settings.system_id), (None, None));
-    }
-
-    #[test]
-    fn old_settings_keep_the_title_and_stop_at_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
-
-        let settings = load(&path);
-
-        assert_eq!(settings.title_pattern, "");
-        assert!(!settings.confirm_stop);
-    }
-
-    #[test]
-    fn old_settings_keep_the_tray() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(&path, r#"{"audioFormat":"wav","transcription":"manual"}"#).unwrap();
-
-        let settings = load(&path);
-
-        assert!(settings.tray);
-        assert_eq!(settings.pill_mode, PillMode::Busy);
-        assert_eq!(settings.pill_position, PillPosition::BottomRight);
-        assert!(settings.opens_recording);
-        assert!(!settings.shortcuts);
-        assert!(settings.pause_shortcut.is_some());
-        assert!(settings.record_shortcut.is_some() && settings.dictate_shortcut.is_some());
-        assert_eq!(settings.on_close, CloseAction::Tray);
-        assert_eq!(settings.theme, Theme::System);
-        assert_eq!(settings.language, None);
-        assert_eq!(settings.clock, Clock::System);
+    fn starts_with_everything_within_reach() {
+        let keys = |letter: char| Some(format!("Meta+Ctrl+Alt+{letter}"));
+        let expected = Settings {
+            audio_format: AudioFormat::Flac,
+            transcription: TranscriptionMode::Automatic,
+            tray: true,
+            on_close: CloseAction::Tray,
+            theme: Theme::System,
+            language: None,
+            clock: Clock::System,
+            microphone_id: None,
+            system_id: None,
+            capture_system: true,
+            title_pattern: String::new(),
+            confirm_stop: true,
+            pill_mode: PillMode::Always,
+            pill_position: PillPosition::Right,
+            opens_recording: true,
+            shortcuts: true,
+            record_shortcut: keys('G'),
+            pause_shortcut: keys('P'),
+            dictate_shortcut: keys('D'),
+        };
+        assert_eq!(Settings::default(), expected);
     }
 }

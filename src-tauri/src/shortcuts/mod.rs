@@ -182,7 +182,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         };
         #[cfg(target_os = "linux")]
         if let Some(portal) = &app.state::<Shortcuts>().portal {
-            portal.restore(triggers);
+            if commands::has_no_settings(app) {
+                turn_on_first(app.clone(), triggers);
+            } else {
+                portal.restore(triggers);
+            }
             return Ok(());
         }
         for action in Action::ALL {
@@ -201,6 +205,22 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         }
     }
     Ok(())
+}
+
+/// In a new installation the desktop does not know the keys yet, and `restore` would take that as the
+/// user having removed them. Without waiting, because the desktop may ask the user.
+#[cfg(target_os = "linux")]
+fn turn_on_first(app: AppHandle, triggers: Triggers) {
+    std::thread::spawn(move || {
+        let Some(portal) = &app.state::<Shortcuts>().portal else {
+            return;
+        };
+        let result = portal.turn_on(triggers);
+        if let Err(failure) = &result {
+            eprintln!("Could not turn on the first shortcuts: {failure:?}");
+        }
+        commands::save_first_settings(&app, result.is_ok());
+    });
 }
 
 /// What is not valid counts as no keys, as in a file edited by hand.

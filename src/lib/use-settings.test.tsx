@@ -2,7 +2,16 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+const { invoke, handlers } = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  handlers: new Map<string, (event: { payload: unknown }) => void>(),
+}));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
+    handlers.set(name, handler);
+    return () => {};
+  },
+}));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
 vi.mock("./theme", () => ({ applyTheme: () => {}, storedTheme: () => "dark" }));
 
@@ -62,5 +71,11 @@ describe("useSettings", () => {
     expect(onError).toHaveBeenCalledWith("disk");
     await act(async () => current().save({ transcription: "automatic" }));
     expect(files).toEqual([{ ...stored, transcription: "automatic" }]);
+  });
+
+  it("turns the shortcuts off when the system refuses them in a new installation", async () => {
+    const { files } = await mount();
+    await act(async () => handlers.get("shortcuts-refused")?.({ payload: null }));
+    expect(files).toEqual([{ ...stored, shortcuts: false }]);
   });
 });

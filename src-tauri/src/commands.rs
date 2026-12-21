@@ -234,6 +234,26 @@ pub fn load_settings(app: &AppHandle) -> Settings {
     settings::load(&app.state::<AppState>().settings_path)
 }
 
+/// Whether nothing was ever saved, as in a new installation.
+#[cfg(target_os = "linux")]
+pub fn has_no_settings(app: &AppHandle) -> bool {
+    !app.state::<AppState>().settings_path.exists()
+}
+
+/// Ends the first run. The shortcuts stay on only if the system took them, so that it does not ask
+/// about them again at each start.
+#[cfg(target_os = "linux")]
+pub fn save_first_settings(app: &AppHandle, has_shortcuts: bool) {
+    let mut settings = load_settings(app);
+    settings.shortcuts &= has_shortcuts;
+    if let Err(error) = settings::save(&app.state::<AppState>().settings_path, &settings) {
+        eprintln!("Could not save the first settings: {error}");
+    }
+    if !has_shortcuts {
+        emit(app, "shortcuts-refused", ());
+    }
+}
+
 /// Shows a recording that has just ended. The library of the interface must know it already.
 pub fn open_recording(app: &AppHandle, id: &str) {
     emit(app, "open-recording-requested", id);
