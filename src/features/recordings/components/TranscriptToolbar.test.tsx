@@ -90,7 +90,14 @@ it("counts the hits, and moves with the buttons", async () => {
   expect(search.previous).toHaveBeenCalledOnce();
 });
 
-it("says when nothing was found, without buttons to move", async () => {
+it("shows no count nor buttons before a search", async () => {
+  await show();
+
+  expect(container.querySelector('button[aria-label="Next result"]')).toBeNull();
+  expect(container.querySelector('button[aria-label="Previous result"]')).toBeNull();
+});
+
+it("says when nothing was found, without moving", async () => {
   await show({ term: "xyz" });
 
   expect(container.textContent).toContain("No results");

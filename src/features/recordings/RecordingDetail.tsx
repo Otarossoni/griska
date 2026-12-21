@@ -260,7 +260,7 @@ export function RecordingDetail({
               current={search.current}
             />
           </Tabs.Content>
-          <Tabs.Content value="audio" className="outline-none">
+          <Tabs.Content value="audio" className="pt-3.5 outline-none">
             {state !== "failed" && trackList}
           </Tabs.Content>
         </Tabs.Root>
