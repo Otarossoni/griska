@@ -18,6 +18,8 @@ const recording = (recordedMs: number, sinceMs: number | null): ActiveRecording 
   recordedMs,
   sinceMs,
   sources: [],
+  format: "wav",
+  bytesPerSecond: 96_000,
 });
 
 it("leaves the pauses out", async () => {

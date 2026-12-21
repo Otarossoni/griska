@@ -159,6 +159,10 @@ export const ru: Messages = {
     },
     action: "записи",
     recording: "Идёт запись",
+    sizeHelp: {
+      wav: "Занято на диске на данный момент.",
+      flac: "Занято на диске на данный момент. По окончании файл FLAC станет меньше.",
+    },
     stopRecording: "Остановить запись",
     discardRecording: "Удалить запись",
     startRecording: "Начать запись",

@@ -10,6 +10,7 @@ use crate::{
     library::{Library, LibraryError, RecordingState, Track, TrackKind},
     recovery::WAVEFORM_BARS,
     settings::AudioFormat,
+    wav::BYTES_PER_SECOND,
 };
 
 pub const MIN_FREE_TO_START: u64 = 1024 * 1024 * 1024;
@@ -127,6 +128,11 @@ impl Session {
             tracks,
             has_gaps: false,
         })
+    }
+
+    /// How fast the files grow, while not paused. A lost source keeps growing, with silence.
+    pub fn bytes_per_second(&self) -> u64 {
+        self.tracks.len() as u64 * BYTES_PER_SECOND
     }
 
     pub fn sources(&self) -> Vec<SourceStatus> {

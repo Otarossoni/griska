@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { DOUBLE_CLICK_MS } from "./double-click";
+import type { AudioFormat } from "./recording";
 import { addPeak } from "./loudness";
 import { requestedDevices, type AudioSources } from "./use-audio-sources";
 import { useTauriEvent } from "./use-tauri-event";
@@ -25,6 +26,10 @@ export type RecorderState =
       /** `null` while paused. */
       sinceMs: number | null;
       sources: SourceStatus[];
+      /** Final format. Until the end, the tracks are WAV. */
+      format: AudioFormat;
+      /** How fast the files grow while recording. */
+      bytesPerSecond: number;
     };
 
 export type ActiveRecording = Extract<RecorderState, { status: "recording" }>;

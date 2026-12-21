@@ -88,6 +88,10 @@ pub enum RecorderState {
         /// Unix time in milliseconds. `None` while paused.
         since_ms: Option<i64>,
         sources: Vec<SourceStatus>,
+        /// Final format. Until the end, the tracks are WAV.
+        format: AudioFormat,
+        /// How fast the files grow while recording.
+        bytes_per_second: u64,
     },
 }
 
@@ -136,6 +140,7 @@ struct Live {
     started_at_ms: i64,
     clock: Clock,
     session: Session,
+    format: AudioFormat,
 }
 
 /// Marks a start or a stop, however it ends.
@@ -355,6 +360,8 @@ impl Shared {
             recorded_ms: recorded.as_millis() as u64,
             since_ms: (!live.clock.is_paused()).then(|| Local::now().timestamp_millis()),
             sources: live.session.sources(),
+            format: live.format,
+            bytes_per_second: live.session.bytes_per_second(),
         });
     }
 
@@ -435,6 +442,7 @@ impl Shared {
                     started_at_ms: Local::now().timestamp_millis(),
                     clock: Clock::new(Instant::now()),
                     session,
+                    format,
                 };
                 Ok((live, opened))
             }
@@ -664,6 +672,27 @@ mod tests {
             assert!(start.elapsed() < Duration::from_secs(5), "timed out");
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn says_the_format_and_how_fast_the_files_grow() {
+        let setup = setup(BOTH, u64::MAX);
+        setup
+            .recorder
+            .start(request(), AudioFormat::Flac, "")
+            .unwrap();
+        let RecorderState::Recording {
+            format,
+            bytes_per_second,
+            ..
+        } = setup.recorder.state()
+        else {
+            panic!("not recording");
+        };
+        assert_eq!(format, AudioFormat::Flac);
+        // Two mono tracks of 16 bits at 48 kHz.
+        assert_eq!(bytes_per_second, 2 * 96_000);
+        setup.recorder.discard();
     }
 
     #[test]

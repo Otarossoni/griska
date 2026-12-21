@@ -9,6 +9,8 @@ use std::{
 pub const SAMPLE_RATE: u32 = 48_000;
 const HEADER_LEN: u64 = 44;
 const FRAME_LEN: u64 = 2;
+/// Of one track, without the header.
+pub const BYTES_PER_SECOND: u64 = SAMPLE_RATE as u64 * FRAME_LEN;
 
 pub struct WavWriter {
     file: BufWriter<File>,

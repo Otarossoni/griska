@@ -157,6 +157,10 @@ export const ptBR = {
     },
     action: "gravar",
     recording: "Gravando",
+    sizeHelp: {
+      wav: "Espaço ocupado até agora.",
+      flac: "Espaço ocupado até agora. Ao terminar, o arquivo em FLAC fica menor.",
+    },
     stopRecording: "Parar gravação",
     discardRecording: "Descartar gravação",
     startRecording: "Iniciar gravação",

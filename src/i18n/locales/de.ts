@@ -151,6 +151,10 @@ export const de: Messages = {
     },
     action: "Aufnehmen",
     recording: "Aufnahme läuft",
+    sizeHelp: {
+      wav: "Bisher belegter Speicher.",
+      flac: "Bisher belegter Speicher. Am Ende wird die FLAC-Datei kleiner.",
+    },
     stopRecording: "Aufnahme beenden",
     discardRecording: "Aufnahme verwerfen",
     startRecording: "Aufnahme starten",

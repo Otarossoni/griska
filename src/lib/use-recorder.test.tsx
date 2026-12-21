@@ -30,6 +30,8 @@ const recording = (startedAtMs = 0): RecorderState => ({
   recordedMs: 0,
   sinceMs: startedAtMs,
   sources: [],
+  format: "wav",
+  bytesPerSecond: 96_000,
 });
 
 const emit = (name: string, payload?: unknown) =>

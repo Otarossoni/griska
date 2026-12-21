@@ -5,8 +5,10 @@ import { EditableTitle } from "@/components/ui/EditableTitle";
 import { RecordingClock } from "@/components/ui/RecordingClock";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import { formatBytes } from "@/lib/format-bytes";
 import type { AudioSources } from "@/lib/use-audio-sources";
-import type { Recorder } from "@/lib/use-recorder";
+import type { ActiveRecording, Recorder } from "@/lib/use-recorder";
+import { useRecordedMs } from "@/lib/use-recorded-ms";
 import { HeroSource } from "./HeroSource";
 
 const displayClass = "font-extrabold tracking-[-0.05em] text-hero-title text-shadow-hero";
@@ -62,6 +64,20 @@ function ActionSlot({ children }: { children: ReactNode }) {
   );
 }
 
+/** Its own component, because it changes 4 times per second. */
+export function RecordingSize({ recording }: { recording: ActiveRecording }) {
+  const { t } = useI18n();
+  const bytes = (useRecordedMs(recording) / 1000) * recording.bytesPerSecond;
+  const help = t.home.sizeHelp[recording.format];
+  return (
+    <span title={help} className="flex items-center gap-2 text-hero-eyebrow/70 tabular-nums">
+      <span aria-hidden="true">·</span>
+      {recording.format.toUpperCase()} · {formatBytes(bytes)}
+      <span className="sr-only">{help}</span>
+    </span>
+  );
+}
+
 type HeroProps = {
   headline: string;
   audioSources: AudioSources;
@@ -105,21 +121,24 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
               <>
                 <div className="flex flex-col gap-0.5">
                   <div className={nameClass}>
-                    <h1
-                      className={cn(
-                        "flex items-center gap-2 text-xs leading-4",
-                        isPaused ? "text-warning" : "text-hero-eyebrow",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
+                    <div className="flex items-center gap-2 text-xs leading-4">
+                      <h1
                         className={cn(
-                          "size-2 rounded-full",
-                          isPaused ? "bg-warning" : "animate-record bg-record",
+                          "flex items-center gap-2",
+                          isPaused ? "text-warning" : "text-hero-eyebrow",
                         )}
-                      />
-                      {isPaused ? t.recordingBar.paused : t.home.recording}
-                    </h1>
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-2 rounded-full",
+                            isPaused ? "bg-warning" : "animate-record bg-record",
+                          )}
+                        />
+                        {isPaused ? t.recordingBar.paused : t.home.recording}
+                      </h1>
+                      <RecordingSize recording={state} />
+                    </div>
                     <EditableTitle
                       key={`${state.id} ${state.title}`}
                       title={state.title}

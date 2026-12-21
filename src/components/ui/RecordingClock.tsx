@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { formatDuration } from "@/lib/format-duration";
 import type { ActiveRecording } from "@/lib/use-recorder";
+import { useRecordedMs } from "@/lib/use-recorded-ms";
 
 type RecordingClockProps = {
   recording: Pick<ActiveRecording, "recordedMs" | "sinceMs">;
@@ -19,19 +19,8 @@ export function RecordingClock({
   isStacked = false,
   className,
 }: RecordingClockProps) {
-  const { recordedMs, sinceMs } = recording;
-  const [now, setNow] = useState(Date.now);
   const { t } = useI18n();
-  const isPaused = sinceMs === null;
-
-  useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(interval);
-  }, [isPaused]);
-
-  const current = isPaused ? 0 : Math.max(0, now - sinceMs);
-  const time = formatDuration((recordedMs + current) / 1000);
+  const time = formatDuration(useRecordedMs(recording) / 1000);
   return (
     <span role="timer" aria-label={label ?? t.recordingBar.clock} className={className}>
       {isStacked

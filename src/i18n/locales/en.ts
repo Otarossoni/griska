@@ -150,6 +150,10 @@ export const en: Messages = {
     },
     action: "record",
     recording: "Recording",
+    sizeHelp: {
+      wav: "Space taken so far.",
+      flac: "Space taken so far. When it ends, the FLAC file gets smaller.",
+    },
     stopRecording: "Stop recording",
     discardRecording: "Discard recording",
     startRecording: "Start recording",
