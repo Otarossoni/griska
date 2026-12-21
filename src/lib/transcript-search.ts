@@ -26,8 +26,12 @@ export function findHits(texts: string[], term: string): Hit[] {
     }
     origins.push(index);
     for (let at = simple.indexOf(wanted); at !== -1; at = simple.indexOf(wanted, at + wanted.length)) {
+      const start = origins[at]!;
+      const previous = hits.at(-1);
+      // A character that becomes several, such as "…", is one hit at most.
+      if (previous?.line === line && start < previous.end) continue;
       const last = origins[at + wanted.length - 1]!;
-      hits.push({ line, start: origins[at]!, end: last + (text.codePointAt(last)! > 0xffff ? 2 : 1) });
+      hits.push({ line, start, end: last + (text.codePointAt(last)! > 0xffff ? 2 : 1) });
     }
   });
   return hits;

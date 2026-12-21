@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditableTitle } from "@/components/ui/EditableTitle";
 import { Waveform } from "@/components/ui/Waveform";
 import { useI18n } from "@/i18n/i18n";
+import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
@@ -51,6 +52,7 @@ export function RecordingDetail({
   const transcription = useTranscription(recording, onError);
   const transcriptRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState("transcript");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const lineTexts = useMemo(() => transcription.lines?.map(({ text }) => text) ?? [], [transcription.lines]);
   const search = useTranscriptSearch(lineTexts);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -93,9 +95,12 @@ export function RecordingDetail({
 
   function showTranscript() {
     setTab("transcript");
-    const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    transcriptRef.current?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
-    transcriptRef.current?.focus({ preventScroll: true });
+    // After the tab shows the transcript. From the tabs, so that the bar on top does not cover it.
+    requestAnimationFrame(() => {
+      const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      tabsRef.current?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
+      transcriptRef.current?.focus({ preventScroll: true });
+    });
   }
 
   async function rename(next: string) {
@@ -203,7 +208,20 @@ export function RecordingDetail({
       )}
       {!transcription.lines && state !== "failed" && trackList}
       {transcription.lines && (
-        <Tabs.Root value={tab} onValueChange={setTab} className="flex flex-col">
+        <Tabs.Root ref={tabsRef} value={tab} onValueChange={setTab} className="flex flex-col">
+          {/* Takes no room, so that nothing jumps when the small player comes. */}
+          <div className="sticky top-0 z-30 h-0">
+            {!isPlayerInView && state !== "failed" && (
+              <div className="absolute inset-x-0 top-0 bg-background pt-3">
+                <MiniPlayer
+                  player={player}
+                  levels={mixedLevels ?? recording.waveform}
+                  durationSeconds={recording.durationSeconds}
+                  isLocked={isPlayerLocked}
+                />
+              </div>
+            )}
+          </div>
           <Tabs.List className="flex gap-1 border-b border-line">
             {(["transcript", "audio"] as const).map((value) => (
               <Tabs.Trigger
@@ -215,22 +233,20 @@ export function RecordingDetail({
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          {/* Stays on top while scrolling, with the small player once the big one is gone. */}
-          <div className="sticky top-0 z-20 -mx-1 flex flex-col gap-2 bg-background px-1 pt-3 pb-3">
-            {!isPlayerInView && state !== "failed" && (
-              <MiniPlayer
-                player={player}
-                levels={mixedLevels ?? recording.waveform}
-                durationSeconds={recording.durationSeconds}
-                isLocked={isPlayerLocked}
-              />
+          {/* Stays on top while scrolling, under the small player once the big one is gone. */}
+          <div
+            className={cn(
+              "sticky z-20 bg-background",
+              !isPlayerInView && state !== "failed" ? "top-15.5" : "top-0",
             )}
+          >
             {tab === "transcript" && (
               <TranscriptToolbar
                 search={search}
                 isExporting={exporting.isRunning}
                 onExport={(format) => exporting.start({ id, format })}
                 inputRef={searchRef}
+                className="py-3"
               />
             )}
           </div>

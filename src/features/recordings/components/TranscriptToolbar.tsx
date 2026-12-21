@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, FileDown, Search } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/i18n/i18n";
+import { cn } from "@/lib/cn";
 import type { useTranscriptSearch } from "@/lib/transcript-search";
 
 export type TranscriptFormat = "markdown" | "text";
@@ -12,6 +13,7 @@ type TranscriptToolbarProps = {
   isExporting: boolean;
   onExport: (format: TranscriptFormat) => void;
   inputRef: Ref<HTMLInputElement>;
+  className?: string;
 };
 
 const moveClass =
@@ -23,6 +25,7 @@ export function TranscriptToolbar({
   isExporting,
   onExport,
   inputRef,
+  className,
 }: TranscriptToolbarProps) {
   const texts = useI18n().t.recording.transcript;
   const { term, hits, current } = search;
@@ -41,7 +44,7 @@ export function TranscriptToolbar({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex items-center gap-2", className)}>
       <label className="flex h-8 max-w-90 min-w-0 flex-1 items-center gap-2 rounded-md border border-line-control bg-surface px-2.5 focus-within:border-primary">
         <Search size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-faint" />
         <input

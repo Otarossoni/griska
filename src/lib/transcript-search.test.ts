@@ -28,6 +28,10 @@ it("keeps the place of letters that become two", () => {
   ]);
 });
 
+it("counts a character once, even when it becomes several", () => {
+  expect(findHits(["Wait…"], ".")).toEqual([{ line: 0, start: 4, end: 5 }]);
+});
+
 it("finds nothing without a term", () => {
   expect(findHits(["a"], "")).toEqual([]);
   expect(findHits(["a b"], "  ")).toEqual([]);
