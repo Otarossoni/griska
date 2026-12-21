@@ -367,10 +367,6 @@ export const ptBR = {
         description: "Dispositivos usados para capturar sua voz e o som do computador.",
       },
       recording: { title: "Gravação", description: "Formato, transcrição e o que acontece ao terminar." },
-      transcription: {
-        title: "Transcrição",
-        description: "Ajustes do texto do ditado e das gravações.",
-      },
       storage: {
         title: "Armazenamento",
         description: "Onde as gravações ficam salvas neste computador.",
@@ -481,16 +477,6 @@ export const ptBR = {
       help: "Clique para inserir no nome.",
       date: "Dia em que a gravação começou",
       time: "Hora em que a gravação começou",
-    },
-    corrections: {
-      title: "Correções",
-      help: "Troca palavras que o modelo escreve errado, no ditado e nas gravações novas.",
-      from: "Como sai",
-      to: "Como deve ficar",
-      add: "Adicionar correção",
-      remove: "Excluir correção",
-      repeated: "Já existe uma correção para esta palavra. Vale a primeira.",
-      empty: "Nenhuma correção.",
     },
     autoTranscribe: "Transcrever automaticamente",
     autoTranscribeHelp: "Começa quando a gravação termina de ser salva.",

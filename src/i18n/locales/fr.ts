@@ -369,10 +369,6 @@ export const fr: Messages = {
         title: "Enregistrement",
         description: "Format, transcription et ce qui se passe à la fin.",
       },
-      transcription: {
-        title: "Transcription",
-        description: "Réglages du texte des dictées et des enregistrements.",
-      },
       storage: {
         title: "Stockage",
         description: "Où les enregistrements sont sauvegardés sur cet ordinateur.",
@@ -484,16 +480,6 @@ export const fr: Messages = {
       help: "Cliquez pour insérer dans le nom.",
       date: "Jour où l’enregistrement a commencé",
       time: "Heure à laquelle l’enregistrement a commencé",
-    },
-    corrections: {
-      title: "Corrections",
-      help: "Remplace les mots que le modèle écrit mal, dans les dictées et les nouveaux enregistrements.",
-      from: "Tel qu’écrit",
-      to: "Ce qu’il faut",
-      add: "Ajouter une correction",
-      remove: "Supprimer la correction",
-      repeated: "Une correction existe déjà pour ce mot. La première s’applique.",
-      empty: "Aucune correction.",
     },
     autoTranscribe: "Transcrire automatiquement",
     autoTranscribeHelp: "Commence dès que l’enregistrement a fini d’être sauvegardé.",

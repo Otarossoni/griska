@@ -5,7 +5,6 @@ import type { AudioSources } from "@/lib/use-audio-sources";
 import type { Settings as SavedSettings } from "@/lib/use-settings";
 import { AboutSettings } from "./components/AboutSettings";
 import { AudioSettings } from "./components/AudioSettings";
-import { CorrectionSettings } from "./components/CorrectionSettings";
 import { ControlSettings } from "./components/ControlSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
 import { LicensesSettings } from "./components/LicensesSettings";
@@ -23,7 +22,6 @@ const categories = [
   "controls",
   "audio",
   "recording",
-  "transcription",
   "storage",
   "integrations",
   "about",
@@ -100,11 +98,6 @@ export function Settings({
           />
         ) : category === "recording" ? (
           <RecordingSettings settings={settings} save={save} />
-        ) : category === "transcription" ? (
-          <CorrectionSettings
-            corrections={settings?.corrections}
-            onChange={(corrections) => save({ corrections })}
-          />
         ) : category === "storage" ? (
           <StorageSettings onError={onError} />
         ) : category === "about" ? (

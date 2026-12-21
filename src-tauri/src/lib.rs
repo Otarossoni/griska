@@ -2,7 +2,6 @@ mod audio;
 mod backup;
 mod commands;
 mod convert;
-mod corrections;
 mod device_test;
 mod dictation;
 mod export;

@@ -19,7 +19,6 @@ use serde::Serialize;
 
 use crate::i18n::tr;
 use crate::{
-    corrections::{self, LoadCorrections},
     recorder::{OpenSources, Opened, Request, SourceEvent},
     transcription::{engine::Engine, transcript::plain_text},
 };
@@ -76,7 +75,6 @@ struct Shared {
     open: Box<OpenSources>,
     load: Box<LoadEngine>,
     is_recording: Box<dyn Fn() -> bool + Send + Sync>,
-    corrections: Box<LoadCorrections>,
     state: Mutex<DictationState>,
     is_active: AtomicBool,
 }
@@ -105,7 +103,6 @@ impl Dictation {
         open: Box<OpenSources>,
         load: Box<LoadEngine>,
         is_recording: Box<dyn Fn() -> bool + Send + Sync>,
-        corrections: Box<LoadCorrections>,
     ) -> Self {
         Self {
             shared: Arc::new(Shared {
@@ -113,7 +110,6 @@ impl Dictation {
                 open,
                 load,
                 is_recording,
-                corrections,
                 state: Mutex::new(DictationState::Idle),
                 is_active: AtomicBool::new(false),
             }),
@@ -366,9 +362,7 @@ impl Shared {
             // A noise may have no words.
             if !text.is_empty() {
                 has_text = true;
-                // Read for each phrase, so that a change counts from the next one.
-                self.observer
-                    .text(&corrections::apply(text, &(self.corrections)()));
+                self.observer.text(text);
             }
         }
         Ok(has_text)
@@ -619,7 +613,6 @@ mod tests {
                 Box::new(open),
                 Box::new(load),
                 Box::new(move || recording.load(Ordering::SeqCst)),
-                Box::new(griska),
             )),
             log,
             microphone,
@@ -698,24 +691,6 @@ mod tests {
     }
 
     use Event::{Completed, Finishing, Idle, Listening, Paused};
-
-    fn griska() -> Vec<crate::corrections::Correction> {
-        vec![crate::corrections::Correction {
-            from: "Grisca".to_owned(),
-            to: "Griska".to_owned(),
-        }]
-    }
-
-    #[test]
-    fn corrects_each_phrase() {
-        let setup = setup(|| Ok("Grisca.".to_owned()));
-        setup.start().unwrap();
-        setup.speak();
-        setup.dictation.finish();
-        setup.wait_idle();
-
-        assert!(setup.events().contains(&text("Griska.")));
-    }
 
     #[test]
     fn writes_phrases_in_order() {

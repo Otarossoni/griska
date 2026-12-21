@@ -3,7 +3,6 @@ use std::{io, path::Path};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    corrections::Correction,
     i18n::{Clock, Language},
     json_file,
 };
@@ -134,8 +133,6 @@ pub struct Settings {
     /// For the recording or the dictation in progress.
     pub pause_shortcut: Option<String>,
     pub dictate_shortcut: Option<String>,
-    /// Words that the model gets wrong, replaced in new dictations and transcripts.
-    pub corrections: Vec<Correction>,
 }
 
 impl Default for Settings {
@@ -160,7 +157,6 @@ impl Default for Settings {
             record_shortcut: Some(default_shortcut('G')),
             pause_shortcut: Some(default_shortcut('P')),
             dictate_shortcut: Some(default_shortcut('D')),
-            corrections: Vec::new(),
         }
     }
 }
@@ -223,42 +219,12 @@ mod tests {
             record_shortcut: Some("Ctrl+Alt+F9".to_owned()),
             pause_shortcut: Some("F8".to_owned()),
             dictate_shortcut: None,
-            corrections: vec![Correction {
-                from: "Grisca".to_owned(),
-                to: "Griska".to_owned(),
-            }],
         };
 
         save(&path, &settings).unwrap();
 
         assert_eq!(load(&path), settings);
         assert_eq!(path.parent().unwrap().read_dir().unwrap().count(), 1);
-    }
-
-    #[test]
-    fn old_settings_have_no_corrections() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(&path, r#"{"audioFormat":"wav"}"#).unwrap();
-
-        assert!(load(&path).corrections.is_empty());
-    }
-
-    #[test]
-    fn a_correction_without_a_side_keeps_the_other_settings() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(
-            &path,
-            r#"{"audioFormat":"wav","corrections":[{"from":"Grisca"}]}"#,
-        )
-        .unwrap();
-
-        let settings = load(&path);
-
-        assert_eq!(settings.audio_format, AudioFormat::Wav);
-        assert_eq!(settings.corrections[0].from, "Grisca");
-        assert_eq!(settings.corrections[0].to, "");
     }
 
     #[test]

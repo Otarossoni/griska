@@ -18,7 +18,6 @@ use serde::Serialize;
 use crate::i18n::{fill, tr};
 use crate::{
     convert::with_retries,
-    corrections::{self, LoadCorrections},
     library::{Library, LibraryError, RecordingState, TrackKind, TranscriptionState},
     player::TrackReader,
 };
@@ -106,7 +105,6 @@ struct Shared {
     prepare: Prepare,
     repair: Box<dyn Fn() + Send + Sync>,
     is_recording: Box<dyn Fn() -> bool + Send + Sync>,
-    corrections: Box<LoadCorrections>,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -164,7 +162,6 @@ impl Transcriber {
         prepare: Prepare,
         repair: Box<dyn Fn() + Send + Sync>,
         is_recording: Box<dyn Fn() -> bool + Send + Sync>,
-        corrections: Box<LoadCorrections>,
     ) -> Self {
         let shared = Arc::new(Shared {
             library,
@@ -173,7 +170,6 @@ impl Transcriber {
             prepare,
             repair,
             is_recording,
-            corrections,
             state: Mutex::default(),
             changed: Condvar::new(),
         });
@@ -486,16 +482,10 @@ impl Shared {
         if self.lock().is_cancelled {
             return Err(Failure::Cancelled);
         }
-        // After `merge`, which compares the words of the model to find echoes.
-        let list = (self.corrections)();
-        let mut lines = merge(&microphone, &system);
-        for line in &mut lines {
-            line.text = corrections::apply(&line.text, &list);
-        }
         let transcript = Transcript {
             version: TRANSCRIPT_VERSION,
             model: model::NAME.to_owned(),
-            lines,
+            lines: merge(&microphone, &system),
         };
         with_retries(id, || self.library.save_transcript(id, &transcript))?;
         Ok(())
@@ -708,12 +698,6 @@ mod tests {
                     check_counter.fetch_add(1, Ordering::SeqCst);
                     flag.load(Ordering::SeqCst)
                 }),
-                Box::new(|| {
-                    vec![crate::corrections::Correction {
-                        from: "Grisca".to_owned(),
-                        to: "Griska".to_owned(),
-                    }]
-                }),
             ),
             _temp: temp,
             library,
@@ -809,19 +793,6 @@ mod tests {
         let phases = setup.log.phases.lock().unwrap();
         assert!(phases.contains(&Some(Phase::Downloading)));
         assert!(phases.contains(&Some(Phase::Transcribing)));
-    }
-
-    #[test]
-    fn corrects_the_lines() {
-        let setup = setup(|| Ok("Grisca."));
-        let id = setup.ready();
-
-        setup.transcriber.request(&id).unwrap();
-        setup.wait_idle();
-
-        let texts: Vec<_> = setup.lines(&id).into_iter().map(|line| line.text).collect();
-        assert!(!texts.is_empty());
-        assert!(texts.iter().all(|text| text == "Griska."), "{texts:?}");
     }
 
     #[test]

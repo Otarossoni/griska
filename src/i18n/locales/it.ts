@@ -368,10 +368,6 @@ export const it: Messages = {
         title: "Registrazione",
         description: "Formato, trascrizione e cosa succede alla fine.",
       },
-      transcription: {
-        title: "Trascrizione",
-        description: "Regolazioni del testo di dettature e registrazioni.",
-      },
       storage: {
         title: "Spazio",
         description: "Dove vengono salvate le registrazioni su questo computer.",
@@ -483,16 +479,6 @@ export const it: Messages = {
       help: "Fai clic per inserire nel nome.",
       date: "Giorno di inizio della registrazione",
       time: "Ora di inizio della registrazione",
-    },
-    corrections: {
-      title: "Correzioni",
-      help: "Sostituisce le parole che il modello scrive male, nelle dettature e nelle nuove registrazioni.",
-      from: "Come esce",
-      to: "Come deve essere",
-      add: "Aggiungi correzione",
-      remove: "Elimina correzione",
-      repeated: "Esiste già una correzione per questa parola. Vale la prima.",
-      empty: "Nessuna correzione.",
     },
     autoTranscribe: "Trascrivi automaticamente",
     autoTranscribeHelp: "Inizia quando la registrazione ha finito di essere salvata.",

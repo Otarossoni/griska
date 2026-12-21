@@ -25,9 +25,6 @@ export type PillPosition =
   | "left"
   | "right";
 
-/** A word that the model gets wrong. Mirrors `Correction` in src-tauri/src/corrections.rs. */
-export type Correction = { from: string; to: string };
-
 /** Mirrors `Settings` in src-tauri/src/settings.rs. */
 export type Settings = {
   audioFormat: AudioFormat;
@@ -61,8 +58,6 @@ export type Settings = {
   /** For the recording or the dictation in progress. */
   pauseShortcut: string | null;
   dictateShortcut: string | null;
-  /** Replaced in new dictations and transcripts. A pair with an empty side does nothing. */
-  corrections: Correction[];
 };
 
 /** Settings are saved as soon as they change. */
@@ -107,7 +102,6 @@ export function useSettings(onError: (message: string) => void) {
         recordShortcut: "Meta+Ctrl+Alt+G",
         pauseShortcut: "Meta+Ctrl+Alt+P",
         dictateShortcut: "Meta+Ctrl+Alt+D",
-        corrections: [],
       });
   }, []);
 

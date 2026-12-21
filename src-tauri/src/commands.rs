@@ -77,7 +77,6 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (repaired_dir, dictated_dir) = (model_dir.clone(), model_dir.clone());
     let recording_app = app.clone();
     let dictation_app = app.clone();
-    let (transcribed_settings, dictated_settings) = (settings_path.clone(), settings_path.clone());
     let transcriber = Arc::new(Transcriber::new(
         library.clone(),
         Arc::new(TranscriptionEvents(app.clone())),
@@ -90,7 +89,6 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 .try_state::<AppState>()
                 .is_some_and(|state| state.recorder.is_busy() || state.dictation.is_active())
         }),
-        Box::new(move || settings::load(&transcribed_settings).corrections),
     ));
     let test_app = app.clone();
     let device_test = Arc::new(DeviceTest::new(
@@ -127,7 +125,6 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 .try_state::<AppState>()
                 .is_some_and(|state| state.recorder.is_busy())
         }),
-        Box::new(move || settings::load(&dictated_settings).corrections),
     ));
     let automatic = AutomaticTranscription {
         library: library.clone(),

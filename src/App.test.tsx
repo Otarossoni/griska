@@ -110,7 +110,6 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
         recordShortcut: null,
         pauseShortcut: null,
         dictateShortcut: null,
-        corrections: [],
       });
     case "save_settings":
       state.settings = structuredClone(input.settings) as Record<string, unknown>;
@@ -533,7 +532,7 @@ describe("the settings", () => {
   });
 
   it("opens every category", async () => {
-    for (const name of ["General", "Controls", "Audio", "Recording", "Transcription", "Storage", "Integrations", "About", "Licenses"]) {
+    for (const name of ["General", "Controls", "Audio", "Recording", "Storage", "Integrations", "About", "Licenses"]) {
       await category(name);
       expect(document.querySelector("h1, h2")).not.toBeNull();
       expect(text()).toContain(name);
@@ -562,20 +561,6 @@ describe("the settings", () => {
     expect(saved().language).toBe("pt-BR");
     expect(text()).toContain("Gravações");
     expect(text()).toContain("Configurações");
-  });
-
-  it("keeps a correction", async () => {
-    await category("Transcription");
-    await click(button("Add correction"));
-    const [from, to] = [...document.querySelectorAll<HTMLInputElement>("main input, input")].filter(
-      (field) => field.closest("li"),
-    );
-    await typeInto(from!, "Griska");
-    await typeInto(to!, "Griska");
-    await typeInto(from!, "grisca");
-    await press("Enter", to!);
-
-    expect(saved().corrections).toEqual([{ from: "grisca", to: "Griska" }]);
   });
 
   it("asks before the next recording stops, once turned on", async () => {
