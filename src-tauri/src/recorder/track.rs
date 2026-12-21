@@ -23,6 +23,8 @@ pub struct TrackWriter {
     resampler: Resampler,
     channels: usize,
     level: f32,
+    /// Whether any sample was not zero.
+    has_sound: bool,
     mono: Vec<f32>,
     resampled: Vec<f32>,
     samples: Vec<i16>,
@@ -35,6 +37,7 @@ impl TrackWriter {
             resampler: Resampler::new(input_rate, SAMPLE_RATE)?,
             channels: usize::from(input_channels.max(1)),
             level: 0.0,
+            has_sound: false,
             mono: Vec::new(),
             resampled: Vec::new(),
             samples: Vec::new(),
@@ -43,6 +46,11 @@ impl TrackWriter {
 
     /// `end` is when the last frame was captured, counted from the start of the recording.
     pub fn push(&mut self, interleaved: &[f32], end: Duration) -> io::Result<()> {
+        // Before mixing and rounding, which can turn a faint noise into zeros.
+        self.has_sound = self.has_sound
+            || interleaved
+                .iter()
+                .any(|sample| *sample != 0.0 && !sample.is_nan());
         self.mono.clear();
         self.mono
             .extend(interleaved.chunks_exact(self.channels).map(|frame| {
@@ -93,6 +101,11 @@ impl TrackWriter {
     /// Peak since the last call, from 0 to 1.
     pub fn take_level(&mut self) -> f32 {
         std::mem::take(&mut self.level)
+    }
+
+    /// `false` if the source sent nothing but zeros, or nothing at all. Even a quiet room has noise.
+    pub fn has_sound(&self) -> bool {
+        self.has_sound
     }
 
     pub fn finish(mut self, total: Duration) -> io::Result<()> {
@@ -272,6 +285,22 @@ mod tests {
         assert_eq!(track.take_level(), 0.0);
         track.finish(seconds(3.0 / 48_000.0)).unwrap();
         assert_eq!(read(&path), [i16::MAX, 0, -i16::MAX]);
+    }
+
+    #[test]
+    fn tells_faint_noise_from_digital_silence() {
+        let (_dir, path) = file();
+        let mut track = TrackWriter::create(&path, SAMPLE_RATE, 2).unwrap();
+        track
+            .push(&[0.0, -0.0, f32::NAN, 0.0], seconds(0.1))
+            .unwrap();
+        track.tick(seconds(5.0)).unwrap();
+        assert!(!track.has_sound());
+        // Too low for 16 bits, and opposite in the two channels.
+        track.push(&[1e-7, -1e-7], seconds(5.0)).unwrap();
+        assert!(track.has_sound());
+        track.finish(seconds(5.0)).unwrap();
+        assert!(read(&path).iter().all(|sample| *sample == 0));
     }
 
     #[test]

@@ -41,6 +41,10 @@ pub const CATALOG: Catalog = Catalog {
                     Einige Stellen sind stumm.",
     microphone_not_recorded: "Das Mikrofon konnte nicht aufgenommen werden.",
     system_audio_not_recorded: "Das Systemaudio konnte nicht aufgenommen werden.",
+    microphone_silent: "Das Mikrofon hat keinen Ton aufgenommen. \
+        Prüfen Sie, ob es stummgeschaltet ist und ob Griska es verwenden darf.",
+    system_audio_silent: "Es wurde kein Systemaudio aufgenommen. \
+        Falls etwas abgespielt wurde, prüfen Sie, ob Griska es aufnehmen darf.",
 
     conversion_not_finished: "Die Umwandlung einer Aufnahme konnte nicht abgeschlossen werden. \
                               Das Audio wurde behalten. Schließen und öffnen Sie Griska erneut, \

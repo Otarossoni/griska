@@ -40,6 +40,10 @@ pub const CATALOG: Catalog = Catalog {
                     Some parts are silent.",
     microphone_not_recorded: "Couldn't record the microphone.",
     system_audio_not_recorded: "Couldn't record the system audio.",
+    microphone_silent: "The microphone picked up no sound. \
+        Check whether it is muted and whether Griska is allowed to use it.",
+    system_audio_silent: "No system audio was recorded. \
+        If something was playing, check whether Griska is allowed to record it.",
 
     conversion_not_finished: "Couldn't finish converting a recording. The audio was kept. \
                               Close and reopen Griska to try again.",

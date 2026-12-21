@@ -41,6 +41,10 @@ pub const CATALOG: Catalog = Catalog {
                     Alcune parti sono silenziose.",
     microphone_not_recorded: "Impossibile registrare il microfono.",
     system_audio_not_recorded: "Impossibile registrare l’audio di sistema.",
+    microphone_silent: "Il microfono non ha captato alcun suono. \
+        Controlla se è disattivato e se Griska ha il permesso di usarlo.",
+    system_audio_silent: "Non è stato registrato alcun audio di sistema. \
+        Se era in riproduzione qualcosa, controlla se Griska ha il permesso di registrarlo.",
 
     conversion_not_finished: "Impossibile completare la conversione di una registrazione. \
                               L’audio è stato conservato. Chiudi e riapri Griska per riprovare.",

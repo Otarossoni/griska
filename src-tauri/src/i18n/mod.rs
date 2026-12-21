@@ -242,6 +242,10 @@ pub struct Catalog {
     pub audio_dropped: &'static str,
     pub microphone_not_recorded: &'static str,
     pub system_audio_not_recorded: &'static str,
+    /// It may be muted, or the system may not allow it.
+    pub microphone_silent: &'static str,
+    /// Only on macOS. It may also be that nothing was playing.
+    pub system_audio_silent: &'static str,
 
     // Recording.
     pub conversion_not_finished: &'static str,
@@ -355,7 +359,7 @@ pub struct Catalog {
 
 impl Catalog {
     /// In the same order in every language.
-    fn saved_warnings(&self) -> [&'static str; 9] {
+    fn saved_warnings(&self) -> [&'static str; 11] {
         [
             self.track_not_recovered,
             self.audio_not_recovered,
@@ -366,6 +370,8 @@ impl Catalog {
             self.audio_dropped,
             self.microphone_not_recorded,
             self.system_audio_not_recorded,
+            self.microphone_silent,
+            self.system_audio_silent,
         ]
     }
 }

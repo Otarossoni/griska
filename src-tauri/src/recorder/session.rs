@@ -15,6 +15,8 @@ use crate::{
 
 pub const MIN_FREE_TO_START: u64 = 1024 * 1024 * 1024;
 pub const MIN_FREE_TO_CONTINUE: u64 = 500 * 1024 * 1024;
+/// Shorter recordings may end before a device sends anything.
+const MIN_DURATION_TO_JUDGE_SILENCE: Duration = Duration::from_secs(1);
 /// A longer WAV would go beyond the 4 GB its header can describe.
 pub const MAX_DURATION: Duration = Duration::from_secs(12 * 60 * 60);
 
@@ -39,6 +41,15 @@ impl StopReason {
             Self::AllSourcesLost => Some(tr().stopped_devices_lost),
             Self::WriteFailed => Some(tr().stopped_write_failed),
         }
+    }
+}
+
+/// Text for the user about a track with nothing but zeros.
+fn silence_message(kind: TrackKind, is_macos: bool) -> Option<&'static str> {
+    match kind {
+        TrackKind::Microphone => Some(tr().microphone_silent),
+        // Zeros are normal when nothing plays. On macOS, they may also mean a missing permission.
+        TrackKind::System => is_macos.then_some(tr().system_audio_silent),
     }
 }
 
@@ -221,7 +232,18 @@ impl Session {
     /// Closes the files and publishes the recording in the library.
     pub fn finish(self, total: Duration, reason: StopReason) -> Result<(), LibraryError> {
         let mut paths = Vec::new();
+        let mut silent = Vec::new();
         for track in self.tracks {
+            // The loss of a source was already explained.
+            if total >= MIN_DURATION_TO_JUDGE_SILENCE
+                && !track.status.is_lost
+                && !track.writer.has_sound()
+            {
+                silent.extend(silence_message(
+                    track.status.kind,
+                    cfg!(target_os = "macos"),
+                ));
+            }
             track.writer.finish(total)?;
             paths.push(track.path);
         }
@@ -230,6 +252,9 @@ impl Session {
         self.library.update(&self.id, |metadata| {
             metadata.duration_seconds = total.as_secs_f64();
             metadata.waveform = waveform;
+            metadata
+                .warnings
+                .extend(silent.into_iter().map(str::to_owned));
             metadata
                 .warnings
                 .extend(reason.message().map(str::to_owned));
@@ -411,14 +436,61 @@ mod tests {
 
     #[test]
     fn unplanned_stop_is_explained_in_the_recording() {
-        let (_dir, library, id, session) = session(AudioFormat::Wav, &BOTH);
-        session
-            .finish(Duration::from_secs(1), StopReason::LowDisk)
-            .unwrap();
+        let (_dir, library, id, mut session) = session(AudioFormat::Wav, &BOTH);
+        let one = Duration::from_secs(1);
+        for kind in BOTH {
+            session.audio(kind, &vec![0.5; SECOND], one).unwrap();
+        }
+        session.finish(one, StopReason::LowDisk).unwrap();
         assert_eq!(
             library.load(&id).unwrap().warnings,
             ["A gravação parou porque o disco está quase cheio."]
         );
+    }
+
+    /// Records these samples for this long, and returns the warnings.
+    fn warnings_after(
+        kind: TrackKind,
+        sample: f32,
+        seconds: u64,
+        prepare: impl FnOnce(&mut Session),
+    ) -> Vec<String> {
+        let (_dir, library, id, mut session) = session(AudioFormat::Wav, &[kind]);
+        let end = Duration::from_secs(seconds);
+        let samples = vec![sample; seconds as usize * SECOND];
+        session.audio(kind, &samples, end).unwrap();
+        prepare(&mut session);
+        session.finish(end, StopReason::User).unwrap();
+        library.load(&id).unwrap().warnings
+    }
+
+    #[test]
+    fn digital_silence_of_the_microphone_is_explained() {
+        let microphone = TrackKind::Microphone;
+        assert_eq!(
+            warnings_after(microphone, 0.0, 2, |_| {}),
+            [tr().microphone_silent]
+        );
+        // Faint noise, as in a quiet room.
+        assert!(warnings_after(microphone, 1e-7, 2, |_| {}).is_empty());
+        // Too short to tell.
+        assert!(warnings_after(microphone, 0.0, 0, |_| {}).is_empty());
+        let lost = warnings_after(microphone, 0.0, 2, |session| {
+            session.lose(microphone);
+        });
+        assert_eq!(lost, [tr().microphone_lost]);
+    }
+
+    #[test]
+    fn digital_silence_of_the_computer_is_only_explained_on_macos() {
+        let system = TrackKind::System;
+        assert_eq!(silence_message(system, false), None);
+        assert_eq!(
+            silence_message(system, true),
+            Some(tr().system_audio_silent)
+        );
+        let warnings = warnings_after(system, 0.0, 2, |_| {});
+        assert_eq!(!warnings.is_empty(), cfg!(target_os = "macos"));
     }
 
     #[test]
