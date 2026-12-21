@@ -941,6 +941,8 @@ fn open_folder(dir: &Path) -> Result<(), String> {
 fn open_outside(target: &OsStr) -> std::io::Result<()> {
     let program = if cfg!(target_os = "windows") {
         "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
     } else {
         "xdg-open"
     };
