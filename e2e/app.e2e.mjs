@@ -92,6 +92,25 @@ async function record(seconds) {
   await Promise.all([play(SPEECH, "mic_feed"), play(TONE, "speakers"), sleep(seconds * 1000)]);
 }
 
+/** The peak of a part of a track saved in FLAC, from 0 to 1. */
+function peak(id, track, from, seconds) {
+  const file = `${process.env.XDG_DATA_HOME}/com.otarossoni.griska/recordings/${id}/${track}.flac`;
+  const pcm = execFileSync(
+    "ffmpeg",
+    ["-loglevel", "error", "-ss", `${from}`, "-t", `${seconds}`, "-i", file, "-f", "s16le", "-"],
+    { maxBuffer: 1 << 28 },
+  );
+  const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length));
+  return samples.reduce((loudest, sample) => Math.max(loudest, Math.abs(sample)), 0) / 32768;
+}
+
+/** The last recording, after its conversion. */
+async function converted() {
+  const ready = async () => (await recordings())[0]?.state === "ready";
+  for (let i = 0; i < 60 && !(await ready()); i += 1) await sleep(500);
+  return (await recordings())[0];
+}
+
 before(async () => {
   execFileSync("espeak-ng", [
     "-s", "140", "-w", SPEECH,
@@ -191,47 +210,42 @@ describe("the less common paths of a recording", () => {
     await click("Stop");
     await waitText("was saved.");
 
-    const ready = async () => (await recordings())[0]?.state === "ready";
-    for (let i = 0; i < 60 && !(await ready()); i += 1) await sleep(500);
-    const [{ id, durationSeconds, warnings }] = await recordings();
+    const { id, durationSeconds, warnings } = await converted();
     assert.deepEqual(warnings, []);
-    /** The peak of a part of a track, from 0 to 1. */
-    const peak = (track, from, seconds) => {
-      const file = `${process.env.XDG_DATA_HOME}/com.otarossoni.griska/recordings/${id}/${track}.flac`;
-      const pcm = execFileSync(
-        "ffmpeg",
-        ["-loglevel", "error", "-ss", `${from}`, "-t", `${seconds}`, "-i", file, "-f", "s16le", "-"],
-        { maxBuffer: 1 << 28 },
-      );
-      const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length));
-      return samples.reduce((loudest, sample) => Math.max(loudest, Math.abs(sample)), 0) / 32768;
-    };
     // Far from the middle, where the two sources were changed.
     const end = durationSeconds - 4;
-    assert.equal(peak("microphone", 2, 3), 0, "the microphone was off");
-    assert.ok(peak("system", 2, 3) > 0.01, "the system audio was on");
-    assert.ok(peak("microphone", end, 3) > 0.01, "the microphone is on again");
-    assert.equal(peak("system", end, 3), 0, "the system audio is off");
+    assert.equal(peak(id, "microphone", 2, 3), 0, "the microphone was off");
+    assert.ok(peak(id, "system", 2, 3) > 0.01, "the system audio was on");
+    assert.ok(peak(id, "microphone", end, 3) > 0.01, "the microphone is on again");
+    assert.equal(peak(id, "system", end, 3), 0, "the system audio is off");
 
     await app.invoke("delete_recordings", { ids: [id] });
   });
 
-  test("a microphone unplugged in the middle is shown, and the recording goes on", async () => {
+  test("a microphone unplugged in the middle is recorded again when it returns", async () => {
     const modules = execFileSync("pactl", ["list", "short", "modules"]).toString();
     const remap = modules.split("\n").find((line) => line.includes("source_name=virtual_mic"))?.split("\t")[0];
     await record(1);
     execFileSync("pactl", ["unload-module", remap]);
     await waitText("Disconnected", 15_000);
-    await sleep(1000);
-    await click("Stop recording");
-    await waitText("was saved.");
-    const [saved] = await recordings();
-    assert.ok(saved.durationSeconds >= 2, `duration ${saved.durationSeconds}`);
+    await sleep(3000);
     execFileSync("pactl", [
       "load-module", "module-remap-source", "master=mic_feed.monitor", "source_name=virtual_mic",
       "source_properties=device.description=Virtual_Microphone",
     ]);
     execFileSync("pactl", ["set-default-source", "virtual_mic"]);
+    await waitText("The microphone is back", 15_000);
+    await waitFor(app, () => !document.body.innerText.includes("Disconnected"));
+    await play(SPEECH, "mic_feed");
+    await click("Stop recording");
+    await waitText("was saved.");
+
+    const { id, durationSeconds, warnings } = await converted();
+    assert.deepEqual(warnings, [
+      "The microphone was disconnected. Its track is silent until it returns.",
+    ]);
+    assert.ok(peak(id, "microphone", 0, 3) > 0.01, "recorded before");
+    assert.ok(peak(id, "microphone", durationSeconds - 4, 3) > 0.01, "recorded after");
   });
 });
 
