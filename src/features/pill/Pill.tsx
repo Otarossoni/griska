@@ -486,6 +486,12 @@ function RecordingLevels({ recording }: { recording: ActiveRecording }) {
   const { t } = useI18n();
   const side = useContext(SideContext);
   const microphone = recording.sources.find(({ kind }) => kind === "microphone");
+  const { isInside } = useContext(PointerContext);
+  // Under the pointer, the buttons already tell it. Here it would move them, and a second click
+  // would land on the wrong one.
+  const offSources = isInside
+    ? []
+    : recording.sources.filter(({ isLost, isMuted }) => isMuted && !isLost);
   const canHear = (source: SourceStatus) => !source.isLost && !source.isMuted;
   const kind = microphone && canHear(microphone) ? "microphone" : "system";
   return (
@@ -499,18 +505,16 @@ function RecordingLevels({ recording }: { recording: ActiveRecording }) {
           <span className={cn(side && "sr-only")}>{t.pill.noMicrophone}</span>
         </span>
       )}
-      {recording.sources
-        .filter(({ isLost, isMuted }) => isMuted && !isLost)
-        .map((source) => {
-          const Icon = sourceOffIcons[source.kind];
-          const label = `${t.audioSources[source.kind].name}: ${t.common.off}`;
-          return (
-            <span key={source.kind} title={label} className="text-warning">
-              <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span className="sr-only">{label}</span>
-            </span>
-          );
-        })}
+      {offSources.map((source) => {
+        const Icon = sourceOffIcons[source.kind];
+        const label = `${t.audioSources[source.kind].name}: ${t.common.off}`;
+        return (
+          <span key={source.kind} title={label} className="text-warning">
+            <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span className="sr-only">{label}</span>
+          </span>
+        );
+      })}
       <PillMeter<Record<"microphone" | "system", number | null>>
         key={kind}
         event="recorder-levels"
