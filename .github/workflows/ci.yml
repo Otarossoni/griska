@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    # Only here, to save minutes: develop is tested locally, and tags run through release.yml.
+    # Only here: develop is tested locally, and tags run through release.yml.
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
   # The button in the Actions page, for any branch.
@@ -115,6 +115,31 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/pacman/*.tar.gz
             src-tauri/target/release/bundle/pacman/PKGBUILD
+
+  macos:
+    name: macOS
+    # Not in a release, which has no installer for it yet.
+    if: ${{ !inputs.installers }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: pnpm install --frozen-lockfile
+      - name: Test the backend
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Build the app
+        run: pnpm tauri build --no-bundle
 
   # With the compiler and the libraries of Arch, always the newest.
   arch:

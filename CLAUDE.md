@@ -6,11 +6,11 @@ Aplicativo desktop em Tauri, Rust e React. O `README.md` explica como rodar, e `
 
 Desenvolva na `develop`. A `main` só recebe o que está pronto, quando o usuário pedir: `git switch main`, `git merge --ff-only develop` e push. Depois, volte para a `develop`.
 
-Os minutos do GitHub Actions são limitados, e o Windows conta em dobro. Por isso:
+O GitHub Actions é gratuito enquanto o repositório for público. Se ele voltar a ser privado, os minutos são limitados, o Windows conta em dobro e o macOS, 10 vezes. O CI roda assim:
 
 - **Push na `develop`:** não roda nada no GitHub. Antes dele, rode aqui `pnpm typecheck`, `pnpm test` e, em `src-tauri`, `cargo test`.
-- **Push na `main`:** `.github/workflows/ci.yml` testa e compila no Windows, no Ubuntu e no Arch, sem gerar instaladores. Mudanças só em documentação não contam.
-- **Botão "Run workflow" do CI, na página do Actions:** faz o mesmo em qualquer branch. Sugira ao usuário quando a mudança mexer em código próprio do Windows, que não dá para testar aqui.
+- **Push na `main`:** `.github/workflows/ci.yml` testa e compila no Windows, no macOS, no Ubuntu e no Arch, sem gerar instaladores. O macOS fica fora da release, que ainda não tem instalador para ele. Mudanças só em documentação não contam.
+- **Botão "Run workflow" do CI, na página do Actions:** faz o mesmo em qualquer branch. Sugira ao usuário quando a mudança mexer em código próprio do Windows ou do macOS, que não dá para testar aqui.
 
 ## Licenças
 
