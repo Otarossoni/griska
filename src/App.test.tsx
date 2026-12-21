@@ -68,7 +68,7 @@ const active = (changes: Partial<Extract<RecorderState, { status: "recording" }>
   startedAtMs: Date.now() - 10_000,
   recordedMs: 10_000,
   sinceMs: Date.now(),
-  sources: [{ kind: "microphone", deviceName: "Mic", isLost: false }],
+  sources: [{ kind: "microphone", deviceName: "Mic", isLost: false, isMuted: false }],
   format: "flac",
   bytesPerSecond: 96_000,
   ...changes,

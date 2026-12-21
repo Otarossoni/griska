@@ -137,6 +137,8 @@ export const ptBR = {
     resume: "Retomar",
     paused: "Pausada",
     clock: "Tempo de gravação",
+    turnOff: (name: string) => `Desligar ${name}`,
+    turnOn: (name: string) => `Ligar ${name}`,
   },
 
   pill: {

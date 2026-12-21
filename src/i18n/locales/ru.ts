@@ -140,6 +140,8 @@ export const ru: Messages = {
     resume: "Продолжить",
     paused: "Приостановлена",
     clock: "Время записи",
+    turnOff: (name) => `Выключить: ${name}`,
+    turnOn: (name) => `Включить: ${name}`,
   },
 
   pill: {

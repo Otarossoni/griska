@@ -198,3 +198,9 @@ describe("a saved recording", () => {
     expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ wasStoppedHere: false }));
   });
 });
+
+it("turns one source off", async () => {
+  const hook = await mount(false);
+  await act(async () => hook().setMuted("microphone", true));
+  expect(invoke).toHaveBeenCalledWith("mute_source", { kind: "microphone", muted: true });
+});

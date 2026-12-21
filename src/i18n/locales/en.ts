@@ -131,6 +131,8 @@ export const en: Messages = {
     resume: "Resume",
     paused: "Paused",
     clock: "Recording time",
+    turnOff: (name) => `Turn off ${name}`,
+    turnOn: (name) => `Turn on ${name}`,
   },
 
   pill: {

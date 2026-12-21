@@ -227,6 +227,8 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
             state={state}
             levels={levels}
             isLocked={isDictating}
+            onMute={(muted) => recorder.setMuted("microphone", muted)}
+            isEnding={isEnding}
           />
           <HeroSource
             kind="system"
@@ -234,6 +236,8 @@ export function Hero({ headline, audioSources, recorder, isDictating }: HeroProp
             state={state}
             levels={levels}
             isLocked={false}
+            onMute={(muted) => recorder.setMuted("system", muted)}
+            isEnding={isEnding}
           />
         </ul>
       </div>

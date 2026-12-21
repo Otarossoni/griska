@@ -2,6 +2,7 @@ import { Pause, Play, Square } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DeviceIcon } from "@/components/ui/DeviceIcon";
+import { MuteButton } from "@/components/ui/MuteButton";
 import { RecordingClock } from "@/components/ui/RecordingClock";
 import { useI18n } from "@/i18n/i18n";
 import { toLoudness } from "@/lib/loudness";
@@ -9,32 +10,48 @@ import { cn } from "@/lib/cn";
 import type { ActiveRecording, Recorder, SourcePeaks } from "@/lib/use-recorder";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
+type SourceLevelsProps = { recording: ActiveRecording; recorder: Recorder };
+
 /** Keeps the levels to itself, because they change 10 times per second. */
-function SourceLevels({ sources, sinceMs }: ActiveRecording) {
+function SourceLevels({ recording, recorder }: SourceLevelsProps) {
+  const { sources, sinceMs } = recording;
   const [levels, setLevels] = useState<SourcePeaks>();
   useTauriEvent<SourcePeaks>("recorder-levels", setLevels);
   const { t } = useI18n();
 
-  return sources.map(({ kind, deviceName, isLost }) => (
-    <div key={kind} className="flex min-w-0 flex-1 items-center gap-2.5 text-soft">
-      <DeviceIcon kind={kind} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.25">
-        <span title={deviceName} className="truncate text-xs text-muted">
-          {t.audioSources[kind].name} · {deviceName}
-        </span>
+  return sources.map((source) => {
+    const { kind, deviceName, isLost, isMuted } = source;
+    return (
+      <div key={kind} className="flex min-w-0 flex-1 items-center gap-2.5 text-soft">
         {isLost ? (
-          <span className="text-xs text-warning">{t.common.disconnected}</span>
+          <DeviceIcon kind={kind} />
         ) : (
-          <span aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-meter-off">
-            <span
-              className="block h-full bg-primary transition-[width] duration-100"
-              style={{ width: `${sinceMs === null ? 0 : toLoudness(levels?.[kind] ?? 0) * 100}%` }}
-            />
-          </span>
+          <MuteButton
+            source={source}
+            onChange={(muted) => recorder.setMuted(kind, muted)}
+            isDisabled={recorder.isEnding}
+          />
         )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.25">
+          <span title={deviceName} className="truncate text-xs text-muted">
+            {t.audioSources[kind].name} · {deviceName}
+          </span>
+          {isLost ? (
+            <span className="text-xs text-warning">{t.common.disconnected}</span>
+          ) : isMuted ? (
+            <span className="text-xs text-warning">{t.common.off}</span>
+          ) : (
+            <span aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-meter-off">
+              <span
+                className="block h-full bg-primary transition-[width] duration-100"
+                style={{ width: `${sinceMs === null ? 0 : toLoudness(levels?.[kind] ?? 0) * 100}%` }}
+              />
+            </span>
+          )}
+        </div>
       </div>
-    </div>
-  ));
+    );
+  });
 }
 
 type RecordingBarProps = {
@@ -64,7 +81,7 @@ export function RecordingBar({ recording, recorder }: RecordingBarProps) {
         />
         {isPaused && <span className="text-sm text-warning">{t.recordingBar.paused}</span>}
       </div>
-      <SourceLevels {...recording} />
+      <SourceLevels recording={recording} recorder={recorder} />
       <div className="flex gap-2">
         <Button onClick={isPaused ? resume : pause} disabled={isEnding}>
           <PauseIcon size={13} fill="currentColor" aria-hidden="true" />

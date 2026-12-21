@@ -1,9 +1,16 @@
-import { Mic, Volume2 } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeOff } from "lucide-react";
 import type { AudioSources } from "@/lib/use-audio-sources";
 
 const icons = { microphone: Mic, system: Volume2 };
+const offIcons = { microphone: MicOff, system: VolumeOff };
 
-export function DeviceIcon({ kind }: { kind: keyof AudioSources }) {
-  const Icon = icons[kind];
+type DeviceIconProps = {
+  kind: keyof AudioSources;
+  /** Crossed out. */
+  isOff?: boolean;
+};
+
+export function DeviceIcon({ kind, isOff = false }: DeviceIconProps) {
+  const Icon = (isOff ? offIcons : icons)[kind];
   return <Icon size={17} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />;
 }

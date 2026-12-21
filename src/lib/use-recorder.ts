@@ -11,6 +11,8 @@ export type SourceStatus = {
   kind: keyof AudioSources;
   deviceName: string;
   isLost: boolean;
+  /** Turned off by the user. Its track goes on in silence. */
+  isMuted: boolean;
 };
 
 /** Mirrors `RecorderState` in src-tauri/src/recorder/mod.rs. */
@@ -58,6 +60,8 @@ export type Recorder = {
   stopQuestion: Question;
   pause: () => void;
   resume: () => void;
+  /** Turns a source of the recording off or on again. */
+  setMuted: (kind: keyof AudioSources, muted: boolean) => void;
   /** Names the recording in progress. */
   rename: (title: string) => void;
   /** Always asks first. */
@@ -188,6 +192,7 @@ export function useRecorder(
     stopQuestion: question("stop", stopNow),
     pause: () => request("pause_recording"),
     resume: () => request("resume_recording"),
+    setMuted: (kind, muted) => request("mute_source", { kind, muted }),
     rename: (title) => request("name_recording", { title }),
     discard: () => ask("discard"),
     discardQuestion: question("discard", discardNow),
