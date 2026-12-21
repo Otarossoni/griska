@@ -88,10 +88,7 @@ Do protótipo, ainda não feitas.
 - [ ] **Tocar direto do card ou da lista**
   - O quê: um botão de tocar e pausar em cada gravação, sem sair da tela.
   - Por quê: facilita achar a gravação certa.
-- [ ] **Escolher o formato ao exportar**
-  - O quê: oferecer WAV, FLAC, MP3 e Opus. MP3 e Opus precisam de bibliotecas com licença compatível.
-  - Por quê: hoje, a gravação só sai no formato em que foi gravada.
-- [ ] Atalhos de teclado: F2 para renomear e Del para excluir
+- [x] Atalhos de teclado: F2 para renomear e Del para excluir
 - [ ] **Mostrar quanto do disco as gravações ocupam**
   - O quê: separar as gravações dos outros arquivos no indicador da barra lateral. Clicar nele abre Configurações › Armazenamento.
   - Por quê: hoje, só aparece o total usado e livre.
@@ -122,8 +119,6 @@ Do protótipo, ainda não feitas.
 - [x] Clicar numa fala da transcrição leva o áudio àquele ponto
 - [x] Exportar a transcrição em Markdown ou texto, pelo menu Exportar da aba Transcrição
 - [x] Buscar na transcrição com Ctrl+F
-- [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
-  - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
 - [ ] Diferenciar os participantes remotos entre si (sem previsão)
 
 ## Ditado
