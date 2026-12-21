@@ -8,6 +8,8 @@ mod export;
 mod i18n;
 mod json_file;
 mod library;
+#[cfg(target_os = "linux")]
+mod nvidia;
 mod pill;
 mod player;
 #[cfg(target_os = "linux")]
@@ -33,9 +35,12 @@ pub fn run() {
     // packages install it as `Griska.desktop`, after `productName`.
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some("Griska"));
-    // Before any thread, because it may change the environment.
+    // Before any thread, because both may change the environment.
     #[cfg(target_os = "linux")]
-    pulse_cookie::ensure();
+    {
+        nvidia::ensure_window_is_drawn();
+        pulse_cookie::ensure();
+    }
 
     tauri::Builder::default()
         // Must come first: a second instance would damage a recording in progress.

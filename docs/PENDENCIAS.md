@@ -16,9 +16,9 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Mostrar a gravação ou o ditado em uma pílula no canto da tela, com a janela fora de vista
 - [x] Gravar e ditar pela pílula, que pode ficar sempre na tela, e abrir a gravação ao terminar pela pílula ou pela bandeja
 - [x] Declarar a `gtk-layer-shell`, usada pela pílula, nos pacotes do Linux
-- [ ] **Corrigir o AppImage em placas NVIDIA**
-  - O quê: abrir o AppImage em um computador com NVIDIA e corrigir a janela, que pode aparecer vazia ou incompleta.
-  - Por quê: o AppImage roda em X11. Nesse modo, com uma RTX 5070 em uma tela virtual, o WebKit não desenhou a janela (`Failed to create GBM buffer`). Com `WEBKIT_DISABLE_DMABUF_RENDERER=1`, desenhou só partes dela. Com o driver Mesa, funcionou.
+- [x] **Corrigir a janela vazia em placas NVIDIA**
+  - O quê: desenhar a janela inteira no X11 com o driver da NVIDIA, no AppImage e nos outros pacotes.
+  - Por quê: nesse modo, o WebKitGTK 2.54 não desenhava a janela (`Failed to create GBM buffer`). O AppImage, com o 2.52 do Ubuntu 24.04, já abria bem em uma RTX 5070, mas as atualizações do Ubuntu podem trazer a versão com o problema.
 - [ ] **Testar a pílula no Windows**
   - O quê: minimizar e fechar para a bandeja durante uma gravação, usar os botões, trocar a posição e, no modo "Sempre", gravar e ditar com a janela fechada. Conferir que os cliques ao redor chegam ao programa de trás, também no primeiro segundo depois que ela aparece.
   - Por quê: só foi testada no Linux, com o KDE.
