@@ -124,6 +124,24 @@ describe("a recording in progress", () => {
   });
 });
 
+describe("a name typed just before stopping", () => {
+  it("reaches Rust before the stop", async () => {
+    let answerName!: () => void;
+    const recorder = await mount(false);
+    invoke.mockImplementation((command: string) =>
+      command === "name_recording"
+        ? new Promise<void>((resolve) => (answerName = resolve))
+        : Promise.resolve(),
+    );
+    await act(async () => recorder().rename("Sprint 48"));
+    await act(async () => recorder().stop());
+    expect(stops()).toBe(0);
+
+    await act(async () => answerName());
+    expect(stops()).toBe(1);
+  });
+});
+
 describe("discarding", () => {
   it("always asks first", async () => {
     const recorder = await mount(false);

@@ -91,6 +91,11 @@ export function useRecorder(
   /** Of the last recording, which is idle by the time it is saved. */
   const last = useRef({ id: "", title: "" });
   const wasStoppedHere = useRef(false);
+  /**
+   * Requests not answered yet. Rust runs commands at the same time, and a name typed just before
+   * stopping would be lost if the stop arrived first.
+   */
+  const requests = useRef<Promise<unknown>>(Promise.resolve());
 
   function follow(next: RecorderState) {
     if (next.status !== "recording") return;
@@ -133,6 +138,7 @@ export function useRecorder(
     if (pending) return;
     setPending(action);
     try {
+      await requests.current;
       await command();
     } catch (error) {
       onError(String(error));
@@ -152,8 +158,10 @@ export function useRecorder(
     });
   const discardNow = () => void run("discard", () => invoke("discard_recording"));
   /** The new state arrives as an event. */
-  const request = (command: string, args?: Record<string, unknown>) =>
-    void invoke(command, args).catch((error: unknown) => onError(String(error)));
+  function request(command: string, args?: Record<string, unknown>) {
+    const answer = invoke(command, args).catch((error: unknown) => onError(String(error)));
+    requests.current = Promise.all([requests.current, answer]);
+  }
   const question = (ending: Ending, confirm: () => void): Question => ({
     isOpen: asked === ending,
     confirm,
