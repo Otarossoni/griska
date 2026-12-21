@@ -38,10 +38,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Only the virtual devices: the sound cards of the host stay with the host.
+# Only the virtual devices: the sound cards of the host stay with the host. Before 90-enable-all.lua,
+# which would already have opened them.
 mkdir -p "$XDG_CONFIG_HOME/wireplumber/main.lua.d" "$XDG_CONFIG_HOME/wireplumber/bluetooth.lua.d"
-echo 'alsa_monitor.enabled = false' >"$XDG_CONFIG_HOME/wireplumber/main.lua.d/90-no-alsa.lua"
-echo 'bluez_monitor.enabled = false' >"$XDG_CONFIG_HOME/wireplumber/bluetooth.lua.d/90-no-bluez.lua"
+echo 'alsa_monitor.enabled = false' >"$XDG_CONFIG_HOME/wireplumber/main.lua.d/80-no-alsa.lua"
+echo 'bluez_monitor.enabled = false' >"$XDG_CONFIG_HOME/wireplumber/bluetooth.lua.d/80-no-bluez.lua"
 
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp >"$RUN/xvfb.log" 2>&1 &
 PIDS+=($!)
