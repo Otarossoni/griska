@@ -44,6 +44,14 @@ impl TrackWriter {
         })
     }
 
+    /// The source comes from another stream, which may have another format. What the resampler still
+    /// held, a few milliseconds, is dropped: its place in time is already past.
+    pub fn change_input(&mut self, input_rate: u32, input_channels: u16) -> io::Result<()> {
+        self.resampler = Resampler::new(input_rate, SAMPLE_RATE)?;
+        self.channels = usize::from(input_channels.max(1));
+        Ok(())
+    }
+
     /// `end` is when the last frame was captured, counted from the start of the recording.
     pub fn push(&mut self, interleaved: &[f32], end: Duration) -> io::Result<()> {
         // Before mixing and rounding, which can turn a faint noise into zeros.

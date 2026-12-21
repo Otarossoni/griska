@@ -421,7 +421,8 @@ impl Microphone {
                 false
             }
             Ok(SourceEvent::Lost { .. }) | Err(RecvTimeoutError::Disconnected) => true,
-            Err(RecvTimeoutError::Timeout) => false,
+            // Never seen: the dictation ends when the microphone is lost.
+            Ok(SourceEvent::Returned(_)) | Err(RecvTimeoutError::Timeout) => false,
         }
     }
 

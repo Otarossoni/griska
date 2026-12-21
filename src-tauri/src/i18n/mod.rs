@@ -250,6 +250,10 @@ pub struct Catalog {
     // Recording.
     pub conversion_not_finished: &'static str,
     pub playback_failed: &'static str,
+    /// Says how long the recorder waits: `LOST_PATIENCE`.
+    pub devices_lost: &'static str,
+    pub microphone_returned: &'static str,
+    pub system_audio_returned: &'static str,
     pub stopped_low_disk: &'static str,
     pub stopped_max_duration: &'static str,
     pub stopped_devices_lost: &'static str,

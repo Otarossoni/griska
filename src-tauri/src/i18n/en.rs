@@ -34,8 +34,9 @@ pub const CATALOG: Catalog = Catalog {
     audio_not_recovered: "The audio of this recording couldn't be recovered.",
     no_space_to_convert: "Not enough space to convert. The audio was kept as WAV.",
     conversion_failed: "The conversion to FLAC failed. The audio was kept as WAV.",
-    microphone_lost: "The microphone was disconnected. Its track continues in silence.",
-    system_audio_lost: "The audio output was disconnected. The system track continues in silence.",
+    microphone_lost: "The microphone was disconnected. Its track is silent until it returns.",
+    system_audio_lost: "The audio output was disconnected. \
+                        The system track is silent until it returns.",
     audio_dropped: "The computer couldn't save all the audio in time. \
                     Some parts are silent.",
     microphone_not_recorded: "Couldn't record the microphone.",
@@ -48,6 +49,10 @@ pub const CATALOG: Catalog = Catalog {
     conversion_not_finished: "Couldn't finish converting a recording. The audio was kept. \
                               Close and reopen Griska to try again.",
     playback_failed: "Couldn't play the recording.",
+    devices_lost: "The devices were disconnected. \
+                   The recording will stop in 1 minute if none returns.",
+    microphone_returned: "The microphone is back and being recorded again.",
+    system_audio_returned: "The audio output is back and being recorded again.",
     stopped_low_disk: "The recording stopped because the disk is almost full.",
     stopped_max_duration: "The recording stopped after reaching the 12-hour limit.",
     stopped_devices_lost: "The recording stopped because the devices were disconnected.",

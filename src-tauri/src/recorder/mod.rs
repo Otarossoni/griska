@@ -40,6 +40,13 @@ const LEVELS_INTERVAL: Duration = Duration::from_millis(100);
 const DEVICE_DELAY: Duration = Duration::from_millis(50);
 const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
 
+/// How long to record silence, without counting pauses, before giving up on lost devices. A headset
+/// is often both sources, and may only have a bad cable. The text `devices_lost` says it too.
+#[cfg(not(test))]
+const LOST_PATIENCE: Duration = Duration::from_secs(60);
+#[cfg(test)]
+const LOST_PATIENCE: Duration = Duration::from_millis(300);
+
 pub enum SourceEvent {
     Audio {
         kind: TrackKind,
@@ -51,6 +58,8 @@ pub enum SourceEvent {
     Lost {
         kind: TrackKind,
     },
+    /// A lost source is being captured again, maybe in another format.
+    Returned(Source),
 }
 
 /// What to record. `None` leaves the source out.
@@ -522,6 +531,8 @@ impl Shared {
         // How far the queue was read. After a slow write it is behind the clock, and what is
         // still queued must not be replaced by silence.
         let mut read_until = start;
+        // Position in the recording when the last source was lost.
+        let mut all_lost_at = None;
 
         loop {
             let event = events.recv_timeout(LEVELS_INTERVAL / 4);
@@ -535,11 +546,22 @@ impl Shared {
                     if let Some(message) = live.session.lose(kind) {
                         self.publish(live);
                         if live.session.all_lost() {
-                            return StopReason::AllSourcesLost;
+                            all_lost_at = Some(live.clock.position(Instant::now()));
+                            self.observer.notice(tr().devices_lost);
+                        } else {
+                            self.observer.notice(message);
                         }
-                        self.observer.notice(message);
                     }
                 }
+                Ok(SourceEvent::Returned(source)) => match live.session.restore(&source) {
+                    Ok(Some(message)) => {
+                        all_lost_at = None;
+                        self.publish(live);
+                        self.observer.notice(message);
+                    }
+                    Ok(None) => {}
+                    Err(error) => eprintln!("Could not record a device again: {error}"),
+                },
                 Ok(event) => {
                     if let SourceEvent::Audio { at, .. } = &event {
                         read_until = *at;
@@ -558,6 +580,11 @@ impl Shared {
 
             if let Some(reason) = request {
                 return reason;
+            }
+            if all_lost_at.is_some_and(|lost_at| {
+                live.clock.position(Instant::now()) >= lost_at + LOST_PATIENCE
+            }) {
+                return StopReason::AllSourcesLost;
             }
             if last_levels.elapsed() >= LEVELS_INTERVAL {
                 last_levels = Instant::now();
@@ -1215,6 +1242,60 @@ mod tests {
         let metadata = &setup.library.list()[0].metadata;
         assert_eq!(metadata.tracks.len(), 1);
         assert_eq!(metadata.warnings.len(), 1);
+    }
+
+    #[test]
+    fn goes_on_when_a_device_returns_in_time() {
+        let setup = setup(BOTH, u64::MAX);
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        for kind in BOTH {
+            events.send(SourceEvent::Lost { kind: *kind }).unwrap();
+        }
+        let microphone = Source {
+            kind: TrackKind::Microphone,
+            device_name: "Device".to_owned(),
+            sample_rate: 44_100,
+            channels: 2,
+        };
+        events.send(SourceEvent::Returned(microphone)).unwrap();
+        std::thread::sleep(LOST_PATIENCE * 2);
+
+        let RecorderState::Recording { sources, .. } = setup.recorder.state() else {
+            panic!("it stopped");
+        };
+        let lost: Vec<_> = sources.iter().map(|source| source.is_lost).collect();
+        assert_eq!(lost, [false, true]);
+        assert_eq!(
+            *setup.log.notices.lock().unwrap(),
+            [
+                tr().microphone_lost,
+                tr().devices_lost,
+                tr().microphone_returned
+            ]
+        );
+        setup.recorder.stop();
+    }
+
+    #[test]
+    fn a_pause_does_not_count_as_waiting_for_a_device() {
+        let setup = setup(BOTH, u64::MAX);
+        setup
+            .recorder
+            .start(request(), AudioFormat::Wav, "")
+            .unwrap();
+        setup.recorder.pause();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        for kind in BOTH {
+            events.send(SourceEvent::Lost { kind: *kind }).unwrap();
+        }
+        std::thread::sleep(LOST_PATIENCE * 2);
+        assert_ne!(setup.recorder.state(), RecorderState::Idle);
+        setup.recorder.resume();
+        wait_until(|| setup.recorder.state() == RecorderState::Idle);
     }
 
     #[test]

@@ -173,6 +173,8 @@ impl Shared {
                         return;
                     }
                 }
+                // The user can test it again.
+                Ok(SourceEvent::Returned(_)) => {}
                 // An output that plays nothing may send nothing.
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,

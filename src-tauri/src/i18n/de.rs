@@ -35,8 +35,9 @@ pub const CATALOG: Catalog = Catalog {
                           Das Audio wurde als WAV behalten.",
     conversion_failed: "Die Umwandlung in FLAC ist fehlgeschlagen. \
                         Das Audio wurde als WAV behalten.",
-    microphone_lost: "Das Mikrofon wurde getrennt. Seine Spur läuft stumm weiter.",
-    system_audio_lost: "Die Audioausgabe wurde getrennt. Die Systemspur läuft stumm weiter.",
+    microphone_lost: "Das Mikrofon wurde getrennt. Seine Spur bleibt stumm, bis es zurück ist.",
+    system_audio_lost: "Die Audioausgabe wurde getrennt. \
+                        Die Systemspur bleibt stumm, bis sie zurück ist.",
     audio_dropped: "Der Computer konnte nicht das gesamte Audio rechtzeitig speichern. \
                     Einige Stellen sind stumm.",
     microphone_not_recorded: "Das Mikrofon konnte nicht aufgenommen werden.",
@@ -50,6 +51,10 @@ pub const CATALOG: Catalog = Catalog {
                               Das Audio wurde behalten. Schließen und öffnen Sie Griska erneut, \
                               um es noch einmal zu versuchen.",
     playback_failed: "Die Aufnahme konnte nicht abgespielt werden.",
+    devices_lost: "Die Geräte wurden getrennt. \
+                   Die Aufnahme endet in 1 Minute, wenn keines zurückkehrt.",
+    microphone_returned: "Das Mikrofon ist zurück und wird wieder aufgenommen.",
+    system_audio_returned: "Die Audioausgabe ist zurück und wird wieder aufgenommen.",
     stopped_low_disk: "Die Aufnahme wurde beendet, weil der Datenträger fast voll ist.",
     stopped_max_duration: "Die Aufnahme wurde nach Erreichen des Limits von 12 Stunden beendet.",
     stopped_devices_lost: "Die Aufnahme wurde beendet, weil die Geräte getrennt wurden.",

@@ -240,9 +240,30 @@ impl Session {
         };
         // Only explains what the user will hear, so failing to save it is not worth stopping.
         let _ = self.library.update(&self.id, |metadata| {
-            metadata.warnings.push(message.to_owned())
+            // Once is enough for a source that comes and goes.
+            if !metadata.warnings.iter().any(|warning| warning == message) {
+                metadata.warnings.push(message.to_owned());
+            }
         });
         Some(message)
+    }
+
+    /// Records a lost source again. It stays turned off if it was. Returns the text for the user, or
+    /// `None` if the source was not lost.
+    pub fn restore(&mut self, source: &Source) -> io::Result<Option<&'static str>> {
+        let Some(track) = self.track(source.kind).filter(|track| track.status.is_lost) else {
+            return Ok(None);
+        };
+        track
+            .writer
+            .change_input(source.sample_rate, source.channels)?;
+        track.sample_rate = source.sample_rate;
+        track.channels = usize::from(source.channels);
+        track.status.is_lost = false;
+        Ok(Some(match source.kind {
+            TrackKind::Microphone => tr().microphone_returned,
+            TrackKind::System => tr().system_audio_returned,
+        }))
     }
 
     /// Audio was dropped. Returns the text for the user, or `None` if already explained.
@@ -460,6 +481,61 @@ mod tests {
         assert_eq!((microphone.len(), system.len()), (5 * SECOND, 5 * SECOND));
         assert!(microphone.iter().all(|sample| *sample != 0));
         assert!(system[2 * SECOND..].iter().all(|sample| *sample == 0));
+    }
+
+    #[test]
+    fn a_source_that_returns_is_recorded_in_its_place() {
+        let (_dir, library, id, mut session) = session(AudioFormat::Wav, &BOTH);
+        let system = TrackKind::System;
+        let seconds = Duration::from_secs;
+        session.audio(system, &[0.5; SECOND], seconds(1)).unwrap();
+        assert!(session.restore(&source(system)).unwrap().is_none());
+
+        session.lose(system);
+        session.tick(seconds(3)).unwrap();
+        let stereo = Source {
+            sample_rate: 24_000,
+            channels: 2,
+            ..source(system)
+        };
+        let message = session.restore(&stereo).unwrap();
+        assert_eq!(message, Some(tr().system_audio_returned));
+        assert!(!session.sources()[1].is_lost);
+        for block in 1..=100 {
+            let end = seconds(3) + Duration::from_millis(block * 20);
+            session.audio(system, &[0.5; 960], end).unwrap();
+        }
+        // It explains itself only once in the recording.
+        session.lose(system);
+        session.finish(seconds(5), StopReason::User).unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        let lost = metadata.warnings.iter();
+        assert_eq!(lost.filter(|it| *it == tr().system_audio_lost).count(), 1);
+        let samples = read(&library.dir(&id).unwrap().join("system.wav"));
+        assert_eq!(samples.len(), 5 * SECOND);
+        assert!(samples[..SECOND].iter().all(|sample| *sample != 0));
+        // The resampler has a short ramp around the edge.
+        let edge = SECOND / 10;
+        let is_silent = |range: &[i16]| range.iter().all(|sample| *sample == 0);
+        assert!(is_silent(&samples[SECOND..3 * SECOND - edge]));
+        assert!(samples[3 * SECOND + edge..5 * SECOND - edge]
+            .iter()
+            .all(|sample| (16_000..17_000).contains(sample)));
+    }
+
+    #[test]
+    fn a_source_turned_off_returns_turned_off() {
+        let (_dir, _library, _id, mut session) = session(AudioFormat::Wav, &BOTH);
+        let system = TrackKind::System;
+        let now = Instant::now();
+        session.set_muted(system, true, now);
+        session.lose(system);
+        session.restore(&source(system)).unwrap();
+        assert!(session.sources()[1].is_muted);
+        let mut samples = [0.5; 10];
+        session.silence_muted(system, &mut samples, now + Duration::from_secs(1));
+        assert_eq!(samples, [0.0; 10]);
     }
 
     #[test]

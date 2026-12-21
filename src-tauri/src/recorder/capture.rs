@@ -3,7 +3,7 @@
 use std::{
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc::{SyncSender, TrySendError},
+        mpsc::{sync_channel, Receiver, SyncSender, TrySendError},
         Arc,
     },
     thread::JoinHandle,
@@ -32,17 +32,28 @@ pub fn open_sources(request: &Request, events: SyncSender<SourceEvent>) -> Opene
 
     let mut sources = Vec::new();
     let mut failed = Vec::new();
-    let mut streams = Vec::new();
     let mut watched = Vec::new();
     let dropped = Arc::new(AtomicU64::new(0));
+    let (wake, woken) = sync_channel(1);
+    let mut open: Open<cpal::Stream> = {
+        let (events, dropped, wake) = (events.clone(), dropped.clone(), wake.clone());
+        Box::new(move |kind, id| {
+            open_source(kind, id, events.clone(), dropped.clone(), wake.clone())
+        })
+    };
 
     for (kind, id) in wanted {
         let Some(id) = id else { continue };
-        match open_source(kind, id, events.clone(), dropped.clone()) {
-            Ok((source, stream)) => {
+        match open(kind, id) {
+            Ok((source, live)) => {
                 sources.push(source);
-                streams.push(stream);
-                watched.push((kind, id.clone()));
+                watched.push(Watched {
+                    kind,
+                    id: id.clone(),
+                    live: Some(live),
+                    is_known_lost: false,
+                    has_logged_error: false,
+                });
             }
             Err(error) => {
                 eprintln!("Could not open {id}: {error}");
@@ -51,11 +62,17 @@ pub fn open_sources(request: &Request, events: SyncSender<SourceEvent>) -> Opene
         }
     }
 
+    let supervisor = Supervisor {
+        watched,
+        events,
+        present: Box::new(present_devices),
+        open,
+    };
     Opened {
         sources,
         failed,
         dropped,
-        streams: Box::new((streams, Watcher::start(watched, events))),
+        streams: Box::new(Watcher::start(supervisor, wake, woken)),
     }
 }
 
@@ -64,7 +81,8 @@ fn open_source(
     id: &str,
     events: SyncSender<SourceEvent>,
     dropped: Arc<AtomicU64>,
-) -> Result<(Source, cpal::Stream), cpal::Error> {
+    wake: SyncSender<()>,
+) -> Result<(Source, Live<cpal::Stream>), cpal::Error> {
     let missing = || cpal::Error::new(ErrorKind::DeviceNotAvailable);
     let find = |id: &str| -> Result<cpal::Device, cpal::Error> {
         audio_host()?
@@ -84,15 +102,17 @@ fn open_source(
 
     let (config, format) = capture_config(kind, &device)?;
     let to_f32 = converter(format)?;
+    let has_failed = Arc::new(AtomicBool::new(false));
     let on_error = {
-        let events = events.clone();
+        let has_failed = has_failed.clone();
         let mut has_logged_xrun = false;
         move |error: cpal::Error| {
             if must_log(error.kind(), &mut has_logged_xrun) {
                 eprintln!("Audio stream error: {error}");
             }
             if is_fatal(error.kind()) {
-                let _ = events.try_send(SourceEvent::Lost { kind });
+                has_failed.store(true, Ordering::Relaxed);
+                let _ = wake.try_send(());
             }
         }
     };
@@ -113,7 +133,11 @@ fn open_source(
         sample_rate: config.sample_rate,
         channels: config.channels,
     };
-    Ok((source, stream))
+    let live = Live {
+        _stream: stream,
+        has_failed,
+    };
+    Ok((source, live))
 }
 
 /// On Windows, only the first xrun of each stream. They are frequent there even when the recording
@@ -194,34 +218,126 @@ fn converter(format: SampleFormat) -> Result<Converter, cpal::Error> {
     }
 }
 
-/// Reports devices that disappear. Needed because PulseAudio may move a stream to another
-/// device instead of reporting an error.
+type Present = Box<dyn FnMut() -> Option<Vec<String>> + Send>;
+type Open<S> = Box<dyn FnMut(TrackKind, &str) -> Result<(Source, Live<S>), cpal::Error> + Send>;
+
+/// An open stream.
+struct Live<S> {
+    _stream: S,
+    /// Set by the stream when it stops for good.
+    has_failed: Arc<AtomicBool>,
+}
+
+struct Watched<S> {
+    kind: TrackKind,
+    id: String,
+    live: Option<Live<S>>,
+    /// What the receiver of the events was last told.
+    is_known_lost: bool,
+    has_logged_error: bool,
+}
+
+/// Owns the streams. Reports the devices that disappear, and opens them again when they return.
+///
+/// Every `Lost` and `Returned` comes from here, so that they never arrive out of order.
+struct Supervisor<S> {
+    watched: Vec<Watched<S>>,
+    events: SyncSender<SourceEvent>,
+    /// Ids of the connected devices. `None` if they could not be listed.
+    present: Present,
+    open: Open<S>,
+}
+
+impl<S> Supervisor<S> {
+    /// Tells about the streams that failed by themselves.
+    fn check_streams(&mut self) {
+        for watched in &mut self.watched {
+            let has_failed = |live: &Live<S>| live.has_failed.load(Ordering::Relaxed);
+            if watched.live.as_ref().is_some_and(has_failed) {
+                watched.live = None;
+            }
+            watched.report_loss(&self.events);
+        }
+    }
+
+    /// Needed because PulseAudio may move a stream to another device instead of reporting an error.
+    fn check_devices(&mut self) {
+        // A failed listing says nothing about the devices.
+        let Some(present) = (self.present)() else {
+            return;
+        };
+        for watched in &mut self.watched {
+            let is_present = present.contains(&watched.id);
+            if !is_present {
+                watched.live = None;
+            }
+            watched.report_loss(&self.events);
+            if is_present && watched.live.is_none() && watched.is_known_lost {
+                watched.reopen(&mut self.open, &self.events);
+            }
+        }
+    }
+}
+
+impl<S> Watched<S> {
+    /// With a full queue, tries again the next time.
+    fn report_loss(&mut self, events: &SyncSender<SourceEvent>) {
+        if self.live.is_none() && !self.is_known_lost {
+            let lost = SourceEvent::Lost { kind: self.kind };
+            self.is_known_lost = events.try_send(lost).is_ok();
+            self.has_logged_error = false;
+        }
+    }
+
+    fn reopen(&mut self, open: &mut Open<S>, events: &SyncSender<SourceEvent>) {
+        match open(self.kind, &self.id) {
+            // If it does not fit the queue, the stream is dropped and opened again later.
+            Ok((source, live)) => {
+                if events.try_send(SourceEvent::Returned(source)).is_ok() {
+                    self.live = Some(live);
+                    self.is_known_lost = false;
+                }
+            }
+            // It may be listed a little before it is ready.
+            Err(error) => {
+                if !std::mem::replace(&mut self.has_logged_error, true) {
+                    eprintln!("Could not open {} again: {error}", self.id);
+                }
+            }
+        }
+    }
+}
+
+/// Runs a `Supervisor` until dropped.
 struct Watcher {
     stop: Arc<AtomicBool>,
+    wake: SyncSender<()>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Watcher {
-    fn start(watched: Vec<(TrackKind, String)>, events: SyncSender<SourceEvent>) -> Self {
+    /// A message in `woken` checks the streams at once. `wake` is its other end.
+    fn start<S: Send + 'static>(
+        mut supervisor: Supervisor<S>,
+        wake: SyncSender<()>,
+        woken: Receiver<()>,
+    ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
-        let thread = std::thread::spawn(move || {
-            while !stopped.load(Ordering::Relaxed) {
-                std::thread::park_timeout(PRESENCE_INTERVAL);
-                // A failed listing says nothing about the devices.
-                let Ok(present) = audio_host().and_then(|host| host.devices()) else {
-                    continue;
-                };
-                let present: Vec<_> = present.filter_map(|device| device_id(&device)).collect();
-                for (kind, id) in &watched {
-                    if !present.contains(id) {
-                        let _ = events.try_send(SourceEvent::Lost { kind: *kind });
-                    }
-                }
+        let thread = std::thread::spawn(move || loop {
+            let is_time = woken.recv_timeout(PRESENCE_INTERVAL).is_err();
+            if stopped.load(Ordering::Relaxed) {
+                return;
+            }
+            supervisor.check_streams();
+            // Only from time to time, so that a stream that always fails is not opened in a loop.
+            if is_time {
+                supervisor.check_devices();
             }
         });
         Self {
             stop,
+            wake,
             thread: Some(thread),
         }
     }
@@ -230,16 +346,21 @@ impl Watcher {
 impl Drop for Watcher {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        let _ = self.wake.try_send(());
         if let Some(thread) = self.thread.take() {
-            thread.thread().unpark();
             let _ = thread.join();
         }
     }
 }
 
+fn present_devices() -> Option<Vec<String>> {
+    let devices = audio_host().and_then(|host| host.devices()).ok()?;
+    Some(devices.filter_map(|device| device_id(&device)).collect())
+}
+
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use super::*;
     use crate::{
@@ -282,6 +403,143 @@ mod tests {
         }
         assert_eq!(received.try_iter().count(), 1);
         assert_eq!(dropped.load(Ordering::Relaxed), 2);
+    }
+
+    struct Devices {
+        supervisor: Supervisor<()>,
+        events: Receiver<SourceEvent>,
+        present: Arc<Mutex<Option<Vec<String>>>>,
+        can_open: Arc<AtomicBool>,
+        /// Of the last stream opened.
+        has_failed: Arc<Mutex<Arc<AtomicBool>>>,
+    }
+
+    /// One microphone, already open.
+    fn devices(queue: usize) -> Devices {
+        let (sender, events) = sync_channel(queue);
+        let present = Arc::new(Mutex::new(Some(vec!["mic".to_owned()])));
+        let can_open = Arc::new(AtomicBool::new(true));
+        let has_failed = Arc::new(Mutex::new(Arc::new(AtomicBool::new(false))));
+        let (listed, opens, last) = (present.clone(), can_open.clone(), has_failed.clone());
+        let mut open: Open<()> = Box::new(move |kind, _| {
+            if !opens.load(Ordering::Relaxed) {
+                return Err(cpal::Error::new(ErrorKind::DeviceNotAvailable));
+            }
+            let has_failed = Arc::new(AtomicBool::new(false));
+            *last.lock().unwrap() = has_failed.clone();
+            let source = Source {
+                kind,
+                device_name: "Mic".to_owned(),
+                sample_rate: 48_000,
+                channels: 1,
+            };
+            let live = Live {
+                _stream: (),
+                has_failed,
+            };
+            Ok((source, live))
+        });
+        let (_, live) = open(TrackKind::Microphone, "mic").unwrap();
+        let supervisor = Supervisor {
+            watched: vec![Watched {
+                kind: TrackKind::Microphone,
+                id: "mic".to_owned(),
+                live: Some(live),
+                is_known_lost: false,
+                has_logged_error: false,
+            }],
+            events: sender,
+            present: Box::new(move || listed.lock().unwrap().clone()),
+            open,
+        };
+        Devices {
+            supervisor,
+            events,
+            present,
+            can_open,
+            has_failed,
+        }
+    }
+
+    impl Devices {
+        fn plug(&self, ids: &[&str]) {
+            let ids = ids.iter().map(|id| (*id).to_owned()).collect();
+            *self.present.lock().unwrap() = Some(ids);
+        }
+
+        /// What was told after looking at the devices.
+        fn check(&mut self) -> Vec<&'static str> {
+            self.supervisor.check_devices();
+            self.told()
+        }
+
+        fn told(&self) -> Vec<&'static str> {
+            self.events
+                .try_iter()
+                .map(|event| match event {
+                    SourceEvent::Audio { .. } => "audio",
+                    SourceEvent::Lost { .. } => "lost",
+                    SourceEvent::Returned(_) => "returned",
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn opens_a_device_again_when_it_returns() {
+        let mut devices = devices(8);
+        assert!(devices.check().is_empty());
+        // Another device does not replace it.
+        devices.plug(&["other"]);
+        assert_eq!(devices.check(), ["lost"]);
+        assert!(devices.check().is_empty());
+
+        // Listed, but not ready yet.
+        devices.can_open.store(false, Ordering::Relaxed);
+        devices.plug(&["other", "mic"]);
+        assert!(devices.check().is_empty());
+        devices.can_open.store(true, Ordering::Relaxed);
+        assert_eq!(devices.check(), ["returned"]);
+        assert!(devices.check().is_empty());
+    }
+
+    #[test]
+    fn a_failed_listing_loses_nothing() {
+        let mut devices = devices(8);
+        *devices.present.lock().unwrap() = None;
+        assert!(devices.check().is_empty());
+    }
+
+    #[test]
+    fn opens_again_a_stream_that_failed() {
+        let mut devices = devices(8);
+        for _ in 0..2 {
+            let has_failed = devices.has_failed.lock().unwrap().clone();
+            has_failed.store(true, Ordering::Relaxed);
+            devices.supervisor.check_streams();
+            assert_eq!(devices.told(), ["lost"]);
+            assert_eq!(devices.check(), ["returned"]);
+        }
+    }
+
+    #[test]
+    fn a_full_queue_delays_the_news() {
+        let mut devices = devices(1);
+        let audio = || SourceEvent::Audio {
+            kind: TrackKind::Microphone,
+            samples: Vec::new(),
+            at: Instant::now(),
+        };
+        let events = devices.supervisor.events.clone();
+        events.send(audio()).unwrap();
+        devices.plug(&[]);
+        assert_eq!(devices.check(), ["audio"]);
+        assert_eq!(devices.check(), ["lost"]);
+
+        events.send(audio()).unwrap();
+        devices.plug(&["mic"]);
+        assert_eq!(devices.check(), ["audio"]);
+        assert_eq!(devices.check(), ["returned"]);
     }
 
     #[test]
