@@ -1,10 +1,17 @@
 //! One recording in progress, independent from real devices and from the real clock.
 
-use std::{io, path::PathBuf, time::Duration};
+use std::{
+    io,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use serde::Serialize;
 
-use super::track::{waveform, TrackWriter};
+use super::{
+    clock::Clock,
+    track::{waveform, TrackWriter},
+};
 use crate::i18n::tr;
 use crate::{
     library::{Library, LibraryError, RecordingState, Track, TrackKind},
@@ -68,6 +75,8 @@ pub struct SourceStatus {
     pub kind: TrackKind,
     pub device_name: String,
     pub is_lost: bool,
+    /// Turned off by the user. Its track goes on in silence.
+    pub is_muted: bool,
 }
 
 /// Peaks since the previous report, from 0 to 1. `None` when the source is not recorded.
@@ -101,6 +110,20 @@ struct SessionTrack {
     writer: TrackWriter,
     sample_rate: u32,
     channels: usize,
+    /// Stands still while the source is turned off.
+    heard: Clock,
+    /// Whether it was ever turned off.
+    was_muted: bool,
+}
+
+impl SessionTrack {
+    /// Where the last part of a block of audio begins, up to this duration.
+    fn last_from(&self, samples: &[f32], duration: Duration) -> usize {
+        let frames = (duration.as_secs_f64() * f64::from(self.sample_rate)) as usize;
+        samples
+            .len()
+            .saturating_sub(frames.saturating_mul(self.channels))
+    }
 }
 
 impl Session {
@@ -118,11 +141,14 @@ impl Session {
                     kind: source.kind,
                     device_name: source.device_name.clone(),
                     is_lost: false,
+                    is_muted: false,
                 },
                 writer: TrackWriter::create(&path, source.sample_rate, source.channels)?,
                 path,
                 sample_rate: source.sample_rate,
                 channels: usize::from(source.channels),
+                heard: Clock::new(Instant::now()),
+                was_muted: false,
             });
             saved.push(Track {
                 kind: source.kind,
@@ -167,12 +193,39 @@ impl Session {
         samples: &'a [f32],
         duration: Duration,
     ) -> &'a [f32] {
-        let Some(track) = self.track(kind) else {
-            return samples;
+        match self.track(kind) {
+            Some(track) => &samples[track.last_from(samples, duration)..],
+            None => samples,
+        }
+    }
+
+    /// Turns a source off or on again. Does nothing if it is not recorded or was lost.
+    pub fn set_muted(&mut self, kind: TrackKind, muted: bool, at: Instant) {
+        let Some(track) = self.track(kind).filter(|track| !track.status.is_lost) else {
+            return;
         };
-        let frames = (duration.as_secs_f64() * f64::from(track.sample_rate)) as usize;
-        let kept = frames.saturating_mul(track.channels);
-        &samples[samples.len().saturating_sub(kept)..]
+        track.status.is_muted = muted;
+        if muted {
+            track.was_muted = true;
+            track.heard.pause(at);
+        } else {
+            track.heard.resume(at);
+        }
+    }
+
+    /// Replaces with zeros what was heard while the source was turned off, even if it only arrives
+    /// now. `at` is when the last frame was captured.
+    pub fn silence_muted(&mut self, kind: TrackKind, samples: &mut [f32], at: Instant) {
+        let Some(track) = self.track(kind).filter(|track| track.was_muted) else {
+            return;
+        };
+        let end = if track.heard.includes(at) {
+            // The block may have begun while it was off.
+            track.last_from(samples, track.heard.stretch(at))
+        } else {
+            samples.len()
+        };
+        samples[..end].fill(0.0);
     }
 
     /// Returns the text for the user, or `None` if the source was already lost.
@@ -234,9 +287,10 @@ impl Session {
         let mut paths = Vec::new();
         let mut silent = Vec::new();
         for track in self.tracks {
-            // The loss of a source was already explained.
+            // The loss of a source was already explained, and the user knows of what they turned off.
             if total >= MIN_DURATION_TO_JUDGE_SILENCE
                 && !track.status.is_lost
+                && !track.was_muted
                 && !track.writer.has_sound()
             {
                 silent.extend(silence_message(
@@ -491,6 +545,60 @@ mod tests {
         );
         let warnings = warnings_after(system, 0.0, 2, |_| {});
         assert_eq!(!warnings.is_empty(), cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn silences_what_was_heard_while_muted() {
+        let microphone = TrackKind::Microphone;
+        let (_dir, _library, _id, mut session) = session(AudioFormat::Wav, &[microphone]);
+        let start = Instant::now();
+        let at = |seconds: f64| start + Duration::from_secs_f64(seconds);
+        session.set_muted(microphone, true, at(10.0));
+        session.set_muted(microphone, false, at(20.0));
+        let mut heard = |end: f64| {
+            let mut samples = vec![0.5; SECOND];
+            session.silence_muted(microphone, &mut samples, at(end));
+            samples
+        };
+
+        // Still in the queue when it was turned off.
+        assert!(heard(9.0).iter().all(|sample| *sample == 0.5));
+        // Still in the queue when it was turned on.
+        assert!(heard(15.0).iter().all(|sample| *sample == 0.0));
+        let both = heard(20.25);
+        assert!(both[..35_999].iter().all(|sample| *sample == 0.0));
+        assert!(both[36_001..].iter().all(|sample| *sample == 0.5));
+    }
+
+    #[test]
+    fn mutes_only_one_source() {
+        let (_dir, _library, _id, mut session) = session(AudioFormat::Wav, &BOTH);
+        let now = Instant::now();
+        session.set_muted(TrackKind::Microphone, true, now);
+        let mut samples = vec![0.5; SECOND];
+        let later = now + Duration::from_secs(2);
+        session.silence_muted(TrackKind::System, &mut samples, later);
+        assert!(samples.iter().all(|sample| *sample == 0.5));
+        let muted: Vec<_> = session.sources().iter().map(|it| it.is_muted).collect();
+        assert_eq!(muted, [true, false]);
+    }
+
+    #[test]
+    fn does_not_warn_of_a_microphone_turned_off() {
+        let microphone = TrackKind::Microphone;
+        let warnings = warnings_after(microphone, 0.0, 2, |session| {
+            session.set_muted(microphone, true, Instant::now());
+            session.set_muted(microphone, false, Instant::now());
+        });
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn ignores_a_lost_source() {
+        let (_dir, _library, _id, mut session) = session(AudioFormat::Wav, &BOTH);
+        session.lose(TrackKind::Microphone);
+        session.set_muted(TrackKind::Microphone, true, Instant::now());
+        assert!(!session.sources()[0].is_muted);
     }
 
     #[test]

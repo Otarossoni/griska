@@ -35,8 +35,8 @@ use session::{
 /// Blocks waiting to be written. At about 20 ms each, enough for a slow disk.
 const QUEUE_BLOCKS: usize = 1_024;
 const LEVELS_INTERVAL: Duration = Duration::from_millis(100);
-/// Sound reaches the app a little after it was heard. Resuming waits for this, so that the end of
-/// the pause is not recorded.
+/// Sound reaches the app a little after it was heard. Resuming, or turning a source on again, waits
+/// for this, so that the end of the pause is not recorded.
 const DEVICE_DELAY: Duration = Duration::from_millis(50);
 const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
 
@@ -139,6 +139,7 @@ enum Command {
     Pause(Instant),
     Resume(Instant),
     Rename(String),
+    SetMuted(TrackKind, bool, Instant),
     Stop,
     /// Stops without keeping anything.
     Discard,
@@ -259,6 +260,12 @@ impl Recorder {
 
     pub fn rename(&self, title: &str) {
         self.send(Command::Rename(title.to_owned()));
+    }
+
+    /// Turns a source off or on again. Its device stays open, as in a pause, and its track goes on in
+    /// silence. Does nothing when idle.
+    pub fn set_muted(&self, kind: TrackKind, muted: bool) {
+        self.send(Command::SetMuted(kind, muted, Instant::now()));
     }
 
     /// Does nothing when idle.
@@ -488,6 +495,10 @@ impl Shared {
                     Ok(title) => live.title = title,
                     Err(error) => self.observer.notice(&error.to_string()),
                 },
+                Ok(Command::SetMuted(kind, muted, at)) => {
+                    let at = if muted { at } else { at + DEVICE_DELAY };
+                    live.session.set_muted(kind, muted, at);
+                }
                 Ok(Command::Discard) => return Some(StopReason::Discarded),
                 Ok(Command::Stop) | Err(TryRecvError::Disconnected) => {
                     return Some(StopReason::User)
@@ -578,7 +589,12 @@ impl Shared {
 fn write_event(live: &mut Live, event: SourceEvent) -> io::Result<()> {
     match event {
         // Audio from before the start or from a pause belongs to nobody.
-        SourceEvent::Audio { kind, samples, at } if live.clock.includes(at) => {
+        SourceEvent::Audio {
+            kind,
+            mut samples,
+            at,
+        } if live.clock.includes(at) => {
+            live.session.silence_muted(kind, &mut samples, at);
             // The block may have begun during a pause.
             let samples = live.session.last(kind, &samples, live.clock.stretch(at));
             live.session.audio(kind, samples, live.clock.position(at))
@@ -823,6 +839,60 @@ mod tests {
             assert!(count(16_384) >= 9_000, "{}", count(16_384));
             assert_eq!(count(8_192), 0);
         }
+    }
+
+    fn is_muted(recorder: &Recorder, kind: TrackKind) -> bool {
+        match recorder.state() {
+            RecorderState::Recording { sources, .. } => sources
+                .iter()
+                .any(|source| source.kind == kind && source.is_muted),
+            RecorderState::Idle => panic!("not recording"),
+        }
+    }
+
+    /// The samples of the microphone and of the computer.
+    fn tracks(setup: &Setup) -> [Vec<i16>; 2] {
+        let id = setup.library.list()[0].metadata.id.clone();
+        let dir = setup.library.dir(&id).unwrap();
+        ["microphone.wav", "system.wav"].map(|file| read(&dir.join(file)))
+    }
+
+    #[test]
+    fn a_muted_source_goes_on_in_silence() {
+        let setup = setup(BOTH, u64::MAX);
+        let recorder = &setup.recorder;
+        recorder.start(request(), AudioFormat::Wav, "").unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        recorder.set_muted(TrackKind::Microphone, true);
+        wait_until(|| is_muted(recorder, TrackKind::Microphone));
+        assert!(!is_muted(recorder, TrackKind::System));
+        std::thread::sleep(Duration::from_millis(200));
+        say(&events, 0.5);
+        recorder.stop();
+
+        let [microphone, system] = tracks(&setup);
+        assert!(microphone.iter().all(|sample| *sample == 0));
+        assert!(system.iter().any(|sample| *sample != 0));
+        assert_eq!(microphone.len(), system.len());
+    }
+
+    #[test]
+    fn stays_muted_after_a_pause() {
+        let setup = setup(BOTH, u64::MAX);
+        let recorder = &setup.recorder;
+        recorder.start(request(), AudioFormat::Wav, "").unwrap();
+        let events = setup.events.lock().unwrap().take().unwrap();
+        recorder.pause();
+        recorder.set_muted(TrackKind::Microphone, true);
+        recorder.resume();
+        wait_until(|| is_muted(recorder, TrackKind::Microphone) && !pause_state(recorder).1);
+        std::thread::sleep(Duration::from_millis(200));
+        say(&events, 0.5);
+        recorder.stop();
+
+        let [microphone, system] = tracks(&setup);
+        assert!(microphone.iter().all(|sample| *sample == 0));
+        assert!(system.iter().any(|sample| *sample != 0));
     }
 
     #[test]
