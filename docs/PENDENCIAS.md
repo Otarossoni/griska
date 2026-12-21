@@ -73,12 +73,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [ ] **Reconectar um dispositivo durante a gravação**
   - O quê: voltar a gravar um dispositivo que foi desconectado e reapareceu.
   - Por quê: hoje, a faixa dele segue em silêncio até o fim.
-- [ ] **Mostrar o formato e o tamanho estimado durante a gravação**
+- [x] **Mostrar o formato e o tamanho estimado durante a gravação**
   - O quê: exibir, no banner do Início, o formato e o espaço ocupado até o momento.
   - Por quê: ajuda a decidir se há disco para uma reunião longa.
-- [ ] **Abrir a gravação ao parar**
+- [x] **Abrir a gravação ao parar**
   - O quê: ir para a tela da gravação e avisar que ela foi salva.
-  - Por quê: hoje, o app continua no Início, sem confirmar que deu certo.
+  - Por quê: antes, o app continuava no Início, sem confirmar que deu certo.
 
 ## Biblioteca
 
