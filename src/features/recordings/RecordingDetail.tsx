@@ -56,6 +56,8 @@ export function RecordingDetail({
   const lineTexts = useMemo(() => transcription.lines?.map(({ text }) => text) ?? [], [transcription.lines]);
   const search = useTranscriptSearch(lineTexts);
   const searchRef = useRef<HTMLInputElement>(null);
+  /** Each Ctrl+F, so that the field takes the focus after the tab changes. */
+  const [findRequests, setFindRequests] = useState(0);
   const exporting = useFolderAction("save_transcript", onError);
   const playerRef = useRef<HTMLDivElement>(null);
   const [isPlayerInView, setIsPlayerInView] = useState(true);
@@ -79,15 +81,18 @@ export function RecordingDetail({
       if (!isFind) return;
       event.preventDefault();
       setTab("transcript");
-      // After the tab shows the field.
-      requestAnimationFrame(() => {
-        searchRef.current?.focus();
-        searchRef.current?.select();
-      });
+      setFindRequests((count) => count + 1);
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [hasTranscript]);
+
+  // Once the tab shows the field.
+  useEffect(() => {
+    if (findRequests === 0) return;
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, [findRequests]);
   const mixedLevels = useMemo(() => {
     const tracks = Object.values(waveforms ?? {});
     return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
