@@ -12,15 +12,15 @@ use chrono::Local;
 use crate::i18n::{fill, tr};
 use crate::{
     export::{
-        check_destination, copy_audio, copy_each, create_folder, finish, refuse_busy,
+        check_destination, copy_audio, copy_each, create_folder, finish, refuse_busy, Report,
         PARTIAL_SUFFIX,
     },
     library::{Library, LibraryError, RecordingSummary},
     storage::available_bytes,
 };
 
-/// Copies every recording to a new folder in `destination`. Gives a text that says how it went.
-pub fn back_up(library: &Library, destination: &Path) -> Result<String, String> {
+/// Copies every recording to a new folder in `destination`.
+pub fn back_up(library: &Library, destination: &Path) -> Result<Report, String> {
     let recordings = library.list();
     check_destination(library, &recordings, destination)?;
 
@@ -45,7 +45,7 @@ pub fn back_up(library: &Library, destination: &Path) -> Result<String, String> 
             ("folder", &folder.display()),
         ],
     );
-    Ok(format!("{report} {}", outcome.problems).trim().to_owned())
+    Ok(Report::new(report, &[&outcome.problems]))
 }
 
 fn back_up_one(
@@ -69,7 +69,7 @@ fn back_up_one(
 
 /// Brings the recordings of a backup that the library does not have. Never changes the others.
 /// Takes the folder of the backup or the one where it is.
-pub fn import(library: &Library, chosen: &Path) -> Result<String, String> {
+pub fn import(library: &Library, chosen: &Path) -> Result<Report, String> {
     let backups: Vec<_> = find_backups(chosen)
         .into_iter()
         .map(|backup| {
@@ -111,7 +111,8 @@ pub fn import(library: &Library, chosen: &Path) -> Result<String, String> {
         tr().import_done,
         &[("count", &imported), ("existing", &existing)],
     );
-    Ok(format!("{report} {}", problems.join(" ")).trim().to_owned())
+    let problems: Vec<&str> = problems.iter().map(String::as_str).collect();
+    Ok(Report::new(report, &problems))
 }
 
 fn find_backups(chosen: &Path) -> Vec<Library> {
@@ -214,9 +215,9 @@ mod tests {
         let id = add(&library, "Reunião", 10.0);
         library.save_transcript(&id, &transcript()).unwrap();
 
-        back_up(&library, &disk).unwrap();
+        assert!(back_up(&library, &disk).unwrap().is_complete);
         // The disk itself, and not the folder of the backup.
-        import(&other, &disk).unwrap();
+        assert!(import(&other, &disk).unwrap().is_complete);
 
         assert_eq!(other.load(&id).unwrap(), library.load(&id).unwrap());
         assert_eq!(other.load_transcript(&id).unwrap(), transcript());
@@ -356,6 +357,8 @@ mod tests {
 
         let report = import(&other, &disk).unwrap();
 
+        assert!(!report.is_complete);
+        let report = report.message;
         assert!(report.contains(tr().recording_corrupted), "{report}");
         assert!(!other.root().exists());
     }

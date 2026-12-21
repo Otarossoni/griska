@@ -8,6 +8,7 @@ use std::{
 };
 
 use chrono::DateTime;
+use serde::Serialize;
 
 use crate::i18n::{fill, tr};
 use crate::{
@@ -26,13 +27,36 @@ pub const PARTIAL_SUFFIX: &str = ".griska-partial";
 const MAX_NAME_BYTES: usize = 200;
 const MAX_NAME_CHARS: usize = 80;
 
+/// What a copy says to the user.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub message: String,
+    /// Whether nothing was left out.
+    pub is_complete: bool,
+}
+
+impl Report {
+    /// `problems` are empty when nothing was left out.
+    pub fn new(done: String, problems: &[&str]) -> Self {
+        let problems: Vec<&str> = problems
+            .iter()
+            .copied()
+            .filter(|text| !text.is_empty())
+            .collect();
+        Self {
+            message: format!("{done} {}", problems.join(" ")).trim().to_owned(),
+            is_complete: problems.is_empty(),
+        }
+    }
+}
+
 /// Copies the recordings `ids`, or all of them, into `destination`. Never replaces what is there.
-/// Gives a text that says how it went.
 pub fn export(
     library: &Library,
     ids: Option<&[String]>,
     destination: &Path,
-) -> Result<String, String> {
+) -> Result<Report, String> {
     let mut recordings = library.list();
     if let Some(ids) = ids {
         recordings.retain(|recording| ids.contains(&recording.metadata.id));
@@ -50,7 +74,7 @@ pub fn export(
             ("folder", &destination.display()),
         ],
     );
-    Ok(format!("{report} {}", outcome.problems).trim().to_owned())
+    Ok(Report::new(report, &[&outcome.problems]))
 }
 
 /// Copies can only go outside the library, where there is space for them.
@@ -412,7 +436,9 @@ mod tests {
         };
         library.save_transcript(&id, &transcript).unwrap();
 
-        export(&library, None, &destination).unwrap();
+        let report = export(&library, None, &destination).unwrap();
+
+        assert!(report.is_complete);
 
         assert_eq!(names(&destination), ["Reunião 14-30"]);
         let folder = destination.join("Reunião 14-30");
@@ -551,6 +577,8 @@ mod tests {
         let report = export(&library, None, &destination).unwrap();
 
         assert_eq!(names(&destination), ["Pronta"]);
+        assert!(!report.is_complete);
+        let report = report.message;
         assert!(report.contains("1 de 2"), "{report}");
         assert!(report.contains("Salvando"), "{report}");
         assert!(report.contains(tr().recording_busy), "{report}");

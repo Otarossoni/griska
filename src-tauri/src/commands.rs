@@ -847,7 +847,7 @@ pub fn export_recordings(
     window: WebviewWindow,
     state: State<'_, AppState>,
     ids: Option<Vec<String>>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<export::Report>, String> {
     let Some(folder) = choose_folder(&window, tr().export_choose_folder)? else {
         return Ok(None);
     };
@@ -861,7 +861,7 @@ pub fn save_markdown(
     window: WebviewWindow,
     state: State<'_, AppState>,
     id: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<export::Report>, String> {
     let metadata = state.library.load(id).map_err(|error| error.to_string())?;
     let chosen = window
         .dialog()
@@ -881,10 +881,10 @@ pub fn save_markdown(
         LibraryError::Io(error) => fill(tr().markdown_not_saved, &[("error", &error)]),
         other => other.to_string(),
     })?;
-    Ok(Some(fill(
-        tr().markdown_saved,
-        &[("file", &file.display())],
-    )))
+    Ok(Some(export::Report {
+        message: fill(tr().markdown_saved, &[("file", &file.display())]),
+        is_complete: true,
+    }))
 }
 
 /// Copies the complete recordings to a folder that the user chooses, for `import_backup`.
@@ -892,7 +892,7 @@ pub fn save_markdown(
 pub fn back_up_recordings(
     window: WebviewWindow,
     state: State<'_, AppState>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<export::Report>, String> {
     let Some(folder) = choose_folder(&window, tr().backup_choose_folder)? else {
         return Ok(None);
     };
@@ -905,7 +905,7 @@ pub fn import_backup(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, AppState>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<export::Report>, String> {
     let Some(folder) = choose_folder(&window, tr().import_choose_folder)? else {
         return Ok(None);
     };
