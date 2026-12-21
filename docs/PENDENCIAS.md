@@ -58,9 +58,12 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
   - O quê: um botão que abre a pasta no gerenciador de arquivos. Antes de abrir, um aviso explica que copiar é seguro, mas que mover, renomear, editar ou apagar arquivos ali pode corromper as gravações. O mesmo aviso aparece ao abrir a pasta de uma gravação.
   - Por quê: dá acesso aos arquivos originais sem que a pessoa estrague a biblioteca por engano.
 - [x] Atalhos globais de teclado para iniciar e parar
-- [ ] **Ligar e desligar o microfone ou o som do computador durante a gravação**
-  - O quê: um botão para cada fonte. Desligada, a faixa dela segue em silêncio.
-  - Por quê: hoje, para não gravar uma conversa paralela, é preciso pausar tudo e perder o que os outros dizem.
+- [x] **Ligar e desligar o microfone ou o som do computador durante a gravação**
+  - O quê: um botão para cada fonte, no Início, na barra de gravação, na pílula e na bandeja. Desligada, a faixa dela segue em silêncio.
+  - Por quê: antes, para não gravar uma conversa paralela, era preciso pausar tudo e perder o que os outros diziam.
+- [ ] **Testar os botões de ligar e desligar cada fonte no Windows**
+  - O quê: desligar e ligar cada fonte pela pílula, deitada e em pé, e pela bandeja. Conferir que os itens da bandeja aparecem e somem com a gravação.
+  - Por quê: a pílula e o menu da bandeja funcionam de outra forma no Windows.
 - [ ] **Reconectar um dispositivo durante a gravação**
   - O quê: voltar a gravar um dispositivo que foi desconectado e reapareceu.
   - Por quê: hoje, a faixa dele segue em silêncio até o fim.
