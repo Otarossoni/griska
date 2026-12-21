@@ -97,7 +97,10 @@ type Answer = mpsc::Sender<Result<(), Failure>>;
 enum Order {
     TurnOn(Triggers, Answer),
     /// Without asking the user anything that they have already answered.
-    Restore { triggers: Triggers, attempt: u32 },
+    Restore {
+        triggers: Triggers,
+        attempt: u32,
+    },
     TurnOff(Answer),
     Change(Action, Option<super::Trigger>, Answer),
     Configure,
@@ -308,7 +311,14 @@ async fn work(app: AppHandle, orders: Sender<Order>, mut received: Receiver<Orde
                 if result.is_ok() {
                     if desktop == Desktop::Kde {
                         let label = trigger.map(|trigger| trigger.label());
-                        set_keys(&app, action, Keys { label, problem: None });
+                        set_keys(
+                            &app,
+                            action,
+                            Keys {
+                                label,
+                                problem: None,
+                            },
+                        );
                     }
                     wanted = triggers;
                 }
@@ -460,7 +470,14 @@ async fn bind(
         // The user may have chosen others in the dialog.
         if problems.get(action).is_some() && keys(app, action).label.is_none() {
             let problem = problems.get_mut(action).take();
-            set_keys(app, action, Keys { label: None, problem });
+            set_keys(
+                app,
+                action,
+                Keys {
+                    label: None,
+                    problem,
+                },
+            );
         }
     }
     let bound = Bound {
@@ -471,10 +488,7 @@ async fn bind(
     Ok((bound, events))
 }
 
-async fn listen(
-    connection: &Connection,
-    portal: &GlobalShortcuts,
-) -> ashpd::Result<Events> {
+async fn listen(connection: &Connection, portal: &GlobalShortcuts) -> ashpd::Result<Events> {
     let pressed = portal
         .receive_activated()
         .await?
@@ -529,7 +543,10 @@ async fn show_conflicts(app: &AppHandle, desktop: Desktop, connection: &Connecti
         };
         let id = desktop.id(action, &Triggers::default());
         if let Some(problem) = kde::conflict(connection, &id, &label).await {
-            let keys = Keys { label: Some(label), problem: Some(problem) };
+            let keys = Keys {
+                label: Some(label),
+                problem: Some(problem),
+            };
             set_keys(app, action, keys);
         }
     }
@@ -575,7 +592,10 @@ mod tests {
             pause: None,
             dictate: None,
         };
-        assert_eq!(Desktop::Gnome.id(Action::Record, &triggers), "record:Meta+Alt+R");
+        assert_eq!(
+            Desktop::Gnome.id(Action::Record, &triggers),
+            "record:Meta+Alt+R"
+        );
         assert_eq!(Desktop::Kde.id(Action::Record, &triggers), "record");
         assert_eq!(action_of("record:Meta+Alt+R"), Some(Action::Record));
         assert_eq!(action_of("dictate"), Some(Action::Dictate));

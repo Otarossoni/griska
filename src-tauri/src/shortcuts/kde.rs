@@ -36,7 +36,9 @@ pub async fn change(
     };
     let sequences: Vec<Sequence> = wanted.iter().map(|trigger| sequence(trigger)).collect();
     if let Some(trigger) = wanted {
-        let owners = owners(connection, sequence(trigger)).await.map_err(failed)?;
+        let owners = owners(connection, sequence(trigger))
+            .await
+            .map_err(failed)?;
         for (action, action_name, component, component_name, ..) in owners {
             if component != APP_ID {
                 return Err(Failure::Because(taken(
@@ -67,7 +69,8 @@ pub async fn change(
     if current
         .iter()
         .filter(|(keys,)| keys.first().is_some_and(|key| *key != 0))
-        .eq(&sequences) {
+        .eq(&sequences)
+    {
         Ok(())
     } else {
         Err(Failure::Because(tr().shortcut_refused.to_owned()))
@@ -100,7 +103,11 @@ fn of_others(owners: &[Owner], label: &str) -> Option<String> {
 fn taken(label: &str, action: &str, program: &str) -> String {
     fill(
         tr().shortcut_taken,
-        &[("shortcut", &label), ("action", &action), ("program", &program)],
+        &[
+            ("shortcut", &label),
+            ("action", &action),
+            ("program", &program),
+        ],
     )
 }
 
@@ -122,7 +129,13 @@ async fn owners(connection: &Connection, keys: Sequence) -> zbus::Result<Vec<Own
 
 async fn keys_of(connection: &Connection, action: &[&str]) -> zbus::Result<Vec<Sequence>> {
     connection
-        .call_method(Some(SERVICE), PATH, Some(INTERFACE), "shortcutKeys", &(action,))
+        .call_method(
+            Some(SERVICE),
+            PATH,
+            Some(INTERFACE),
+            "shortcutKeys",
+            &(action,),
+        )
         .await?
         .body()
         .deserialize()

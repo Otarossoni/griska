@@ -49,12 +49,13 @@ impl Action {
 
     /// What is asked of a second instance of the app, which hands it to the first.
     fn from_args<T: AsRef<OsStr>>(args: impl IntoIterator<Item = T>) -> Option<Self> {
-        args.into_iter().find_map(|arg| match arg.as_ref().to_str() {
-            Some("--record") => Some(Self::Record),
-            Some("--pause") => Some(Self::Pause),
-            Some("--dictate") => Some(Self::Dictate),
-            _ => None,
-        })
+        args.into_iter()
+            .find_map(|arg| match arg.as_ref().to_str() {
+                Some("--record") => Some(Self::Record),
+                Some("--pause") => Some(Self::Pause),
+                Some("--dictate") => Some(Self::Dictate),
+                _ => None,
+            })
     }
 }
 
@@ -184,7 +185,14 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             let wanted = triggers.get(action).clone();
             // Said in the settings. The keys may be free the next time.
             if let Err(Failure::Because(problem)) = register(app, action, wanted) {
-                set_keys(app, action, Keys { label: None, problem: Some(problem) });
+                set_keys(
+                    app,
+                    action,
+                    Keys {
+                        label: None,
+                        problem: Some(problem),
+                    },
+                );
             }
         }
     }
@@ -291,7 +299,14 @@ fn register(app: &AppHandle, action: Action, wanted: Option<Trigger>) -> Result<
     }
     drop(registered);
     let label = wanted.map(|trigger| trigger.label());
-    set_keys(app, action, Keys { label, problem: None });
+    set_keys(
+        app,
+        action,
+        Keys {
+            label,
+            problem: None,
+        },
+    );
     Ok(())
 }
 
@@ -345,19 +360,25 @@ pub fn turn_shortcuts_on(
     let mut result = Ok(());
     for action in Action::ALL {
         // One may work without the others.
-        if let Err(Failure::Because(problem)) =
-            register(&app, action, triggers.get(action).clone())
+        if let Err(Failure::Because(problem)) = register(&app, action, triggers.get(action).clone())
         {
-            let keys = Keys { label: None, problem: Some(problem.clone()) };
+            let keys = Keys {
+                label: None,
+                problem: Some(problem.clone()),
+            };
             set_keys(&app, action, keys);
             result = Err(problem);
         }
     }
     // The problem is next to the keys.
-    let has_any = Action::ALL
-        .iter()
-        .any(|action| lock(&app.state::<Shortcuts>().registered).get(*action).is_some());
-    result.map(|()| true).or_else(|problem| if has_any { Ok(true) } else { Err(problem) })
+    let has_any = Action::ALL.iter().any(|action| {
+        lock(&app.state::<Shortcuts>().registered)
+            .get(*action)
+            .is_some()
+    });
+    result
+        .map(|()| true)
+        .or_else(|problem| if has_any { Ok(true) } else { Err(problem) })
 }
 
 #[tauri::command(async)]
@@ -423,9 +444,18 @@ mod tests {
 
     #[test]
     fn a_second_instance_says_what_it_was_opened_for() {
-        assert_eq!(Action::from_args(["griska", "--record"]), Some(Action::Record));
-        assert_eq!(Action::from_args(["griska", "--pause"]), Some(Action::Pause));
-        assert_eq!(Action::from_args(["griska", "--dictate"]), Some(Action::Dictate));
+        assert_eq!(
+            Action::from_args(["griska", "--record"]),
+            Some(Action::Record)
+        );
+        assert_eq!(
+            Action::from_args(["griska", "--pause"]),
+            Some(Action::Pause)
+        );
+        assert_eq!(
+            Action::from_args(["griska", "--dictate"]),
+            Some(Action::Dictate)
+        );
         assert_eq!(Action::from_args(["griska", "--hidden"]), None);
     }
 

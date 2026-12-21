@@ -101,7 +101,10 @@ fn parse_key(name: &str) -> Option<Key> {
     if let Some(number) = name.strip_prefix('F').and_then(|rest| rest.parse().ok()) {
         return (1..=24).contains(&number).then_some(Key::Function(number));
     }
-    NAMED.iter().position(|key| key.name == name).map(Key::Named)
+    NAMED
+        .iter()
+        .position(|key| key.name == name)
+        .map(Key::Named)
 }
 
 impl fmt::Display for Trigger {
@@ -182,7 +185,13 @@ mod tests {
 
     #[test]
     fn writes_what_it_read() {
-        for text in ["Meta+Alt+R", "Ctrl+Alt+Shift+F12", "Meta+PageUp", "F13", "Pause"] {
+        for text in [
+            "Meta+Alt+R",
+            "Ctrl+Alt+Shift+F12",
+            "Meta+PageUp",
+            "F13",
+            "Pause",
+        ] {
             assert_eq!(trigger(text).to_string(), text);
         }
         assert_eq!(trigger("Shift+Alt+Meta+R").to_string(), "Meta+Alt+Shift+R");
@@ -191,7 +200,17 @@ mod tests {
     #[test]
     fn refuses_keys_used_to_type() {
         for text in [
-            "R", "Shift+R", "Space", "Meta+", "Meta", "", "F25", "F0", "Hyper+R", "Meta+r", "Ctrl+Ç",
+            "R",
+            "Shift+R",
+            "Space",
+            "Meta+",
+            "Meta",
+            "",
+            "F25",
+            "F0",
+            "Hyper+R",
+            "Meta+r",
+            "Ctrl+Ç",
             "Ctrl+Shift+1",
         ] {
             assert!(text.parse::<Trigger>().is_err(), "{text}");
@@ -214,7 +233,10 @@ mod tests {
 
         let keys = NAMED.iter().map(|key| key.name.to_owned());
         let functions = (1..=24).map(|number| format!("F{number}"));
-        for key in keys.chain(functions).chain(["R".to_owned(), "7".to_owned()]) {
+        for key in keys
+            .chain(functions)
+            .chain(["R".to_owned(), "7".to_owned()])
+        {
             let hotkey = trigger(&format!("Meta+Ctrl+{key}")).hotkey();
             assert!(hotkey.parse::<Shortcut>().is_ok(), "{hotkey}");
         }
