@@ -106,9 +106,10 @@ Do protótipo, ainda não feitas.
 - [ ] **Wizard de instalação**
   - O quê: instalar o app no Linux e no Windows já com tudo o que ele precisa, incluindo o modelo de transcrição.
   - Por quê: o app é distribuído como executável, e a pessoa não deve precisar instalar nem baixar nada depois.
-- [ ] **Compilar a versão distribuída em um Linux mais antigo**
-  - O quê: gerar o executável em um sistema com uma versão antiga da glibc.
+- [x] **Compilar a versão distribuída em um Linux mais antigo**
+  - O quê: gerar o executável em um sistema com uma versão antiga da glibc. A release é compilada no Ubuntu 24.04, com a glibc 2.39.
   - Por quê: compilado no computador de desenvolvimento, ele exige glibc 2.43 e não abre em distribuições mais antigas.
+  - Limite: não abre no Ubuntu 22.04 nem no Debian 12. O ONNX Runtime pronto exige glibc 2.38, e ir além pediria compilá-lo do zero.
 
 ## Transcrição
 
