@@ -109,6 +109,7 @@ export function RecordingMenu({
               <MenuItem
                 icon={Pencil}
                 label={t.recording.rename}
+                shortcut={keys.rename}
                 onSelect={() => setQuestion("rename")}
               />
             )}
@@ -128,6 +129,7 @@ export function RecordingMenu({
             <MenuItem
               icon={Trash2}
               label={t.common.delete}
+              shortcut={canRename ? keys.delete : undefined}
               hint={waitHint}
               disabled={isConverting}
               onSelect={() => setQuestion("delete")}
@@ -160,9 +162,14 @@ export function RecordingMenu({
   );
 }
 
+/** Of the library, where `canRename` is set. */
+const keys = { rename: "F2", delete: "Del" };
+
 type MenuItemProps = {
   icon: LucideIcon;
   label: string;
+  /** The key that does the same in the library. */
+  shortcut?: string;
   /** Why it is disabled. */
   hint?: string;
   disabled?: boolean;
@@ -170,7 +177,15 @@ type MenuItemProps = {
   className?: string;
 };
 
-function MenuItem({ icon: Icon, label, hint, disabled, onSelect, className }: MenuItemProps) {
+function MenuItem({
+  icon: Icon,
+  label,
+  shortcut,
+  hint,
+  disabled,
+  onSelect,
+  className,
+}: MenuItemProps) {
   return (
     <DropdownMenu.Item
       disabled={disabled}
@@ -183,6 +198,11 @@ function MenuItem({ icon: Icon, label, hint, disabled, onSelect, className }: Me
     >
       <Icon size={15} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
       {label}
+      {shortcut && (
+        <kbd aria-hidden="true" className="ml-auto pl-4 font-sans text-2xs text-faint">
+          {shortcut}
+        </kbd>
+      )}
     </DropdownMenu.Item>
   );
 }

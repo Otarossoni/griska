@@ -5,6 +5,7 @@ import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatRecordedAt } from "@/lib/format-recorded-at";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
+import { RECORDING_ID_ATTRIBUTE } from "../use-library-keys";
 
 const THUMBNAIL_BARS = 8;
 
@@ -22,7 +23,10 @@ export function RecordingRow({ recording, isSelected, onOpen, checkbox, menu }: 
   const badge = recordingBadge(recording);
 
   return (
-    <li className="group/item relative border-t border-line-subtle first:border-t-0">
+    <li
+      {...{ [RECORDING_ID_ATTRIBUTE]: recording.id }}
+      className="group/item relative border-t border-line-subtle first:border-t-0"
+    >
       <button
         type="button"
         onClick={(event) => onOpen(recording.id, event)}

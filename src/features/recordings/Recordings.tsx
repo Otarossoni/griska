@@ -1,5 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
 import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { RecordingCard } from "@/components/ui/RecordingCard";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
@@ -11,9 +13,11 @@ import { EmptyLibrary } from "./components/EmptyLibrary";
 import { LibraryToolbar } from "./components/LibraryToolbar";
 import { RecordingMenu } from "./components/RecordingMenu";
 import { RecordingRow } from "./components/RecordingRow";
+import { RenameDialog } from "./components/RenameDialog";
 import { SelectCheckbox } from "./components/SelectCheckbox";
 import { SelectionBar } from "./components/SelectionBar";
 import type { Library } from "./use-library";
+import { RECORDING_ID_ATTRIBUTE, useLibraryKeys, type KeyRequest } from "./use-library-keys";
 import { useSelection, type Selection } from "./use-selection";
 import type { Notify } from "@/lib/notices";
 
@@ -94,7 +98,11 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-3.5">
       {items.map((recording) => (
-        <li key={recording.id} className="flex flex-col gap-2">
+        <li
+          key={recording.id}
+          {...{ [RECORDING_ID_ATTRIBUTE]: recording.id }}
+          className="flex flex-col gap-2"
+        >
           <div className="group/item relative flex">
             <RecordingCard recording={recording} onOpen={handleOpen} />
             {selection.isSelected(recording.id) && (
@@ -124,9 +132,61 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
   );
 }
 
+type KeyDialogsProps = {
+  request: KeyRequest | undefined;
+  onClose: () => void;
+  selection: Selection;
+  onError: Notify;
+};
+
+/** The questions of F2 and Del. */
+function KeyDialogs({ request, onClose, selection, onError }: KeyDialogsProps) {
+  const { t } = useI18n();
+  const deleting = request?.action === "delete" ? request.recordings : [];
+
+  async function run(command: string, args: Record<string, unknown>) {
+    try {
+      await invoke(command, args);
+    } catch (error) {
+      onError(String(error));
+    }
+  }
+
+  function remove() {
+    if (selection.isSelecting) selection.clear();
+    void run("delete_recordings", { ids: deleting.map(({ id }) => id) });
+  }
+
+  const onOpenChange = (isOpen: boolean) => !isOpen && onClose();
+  return (
+    <>
+      <RenameDialog
+        key={request?.action === "rename" ? request.recording.id : undefined}
+        isOpen={request?.action === "rename"}
+        onOpenChange={onOpenChange}
+        title={request?.action === "rename" ? request.recording.title : ""}
+        onRename={(title) => {
+          if (request?.action !== "rename") return;
+          void run("rename_recording", { id: request.recording.id, title });
+        }}
+      />
+      <ConfirmDialog
+        isOpen={request?.action === "delete"}
+        onOpenChange={onOpenChange}
+        title={t.recordings.selection.confirmTitle(deleting.length)}
+        description={t.recordings.selection.confirmDescription}
+        cancelLabel={t.common.cancel}
+        confirmLabel={t.common.delete}
+        onConfirm={remove}
+      />
+    </>
+  );
+}
+
 export function Recordings({ library, recorder, isLoading, onOpen, onError }: RecordingsProps) {
   const { items, totalCount } = library;
   const selection = useSelection(items);
+  const keys = useLibraryKeys(items, selection);
   const { t } = useI18n();
   // Loading takes a few milliseconds; nothing is better than flashing an empty library.
   if (isLoading) return null;
@@ -150,6 +210,12 @@ export function Recordings({ library, recorder, isLoading, onOpen, onError }: Re
             library={library}
             selection={selection}
             onOpen={onOpen}
+            onError={onError}
+          />
+          <KeyDialogs
+            request={keys.request}
+            onClose={keys.close}
+            selection={selection}
             onError={onError}
           />
         </>
