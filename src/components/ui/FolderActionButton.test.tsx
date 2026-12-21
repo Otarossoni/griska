@@ -39,22 +39,29 @@ afterEach(async () => {
 });
 
 it("cannot start twice, and shows the result", async () => {
-  let finish = (_: string) => {};
-  invoke.mockReturnValue(new Promise<string>((resolve) => (finish = resolve)));
+  let finish = (_: unknown) => {};
+  invoke.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
   await act(async () => button.click());
   expect(invoke).toHaveBeenCalledWith("export_recordings", { ids: ["a"] });
   expect(button.disabled).toBe(true);
 
-  await act(async () => finish("done"));
+  await act(async () => finish({ message: "done", isComplete: true }));
   expect(button.disabled).toBe(false);
-  expect(onNotice).toHaveBeenCalledWith("done");
+  expect(onNotice).toHaveBeenCalledWith("done", "success");
 });
 
 it("says nothing when no folder is chosen", async () => {
   await act(async () => button.click());
 
   expect(onNotice).not.toHaveBeenCalled();
+});
+
+it("shows what was left out as a problem", async () => {
+  invoke.mockResolvedValue({ message: "1 de 2", isComplete: false });
+  await act(async () => button.click());
+
+  expect(onNotice).toHaveBeenCalledWith("1 de 2", "problem");
 });
 
 it("shows an error", async () => {

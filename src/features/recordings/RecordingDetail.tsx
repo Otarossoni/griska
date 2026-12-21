@@ -18,13 +18,15 @@ import { RecordingMenu } from "./components/RecordingMenu";
 import { TrackList } from "./components/TrackList";
 import { TranscribeButton } from "./components/TranscribeButton";
 import { TranscriptView } from "./components/TranscriptView";
+import type { Notify } from "@/lib/notices";
 
 type RecordingDetailProps = {
   recording: Recording;
   /** Whether it cannot be played, because the microphone is in use. */
   isPlayerLocked: boolean;
   onBack: () => void;
-  onError: (message: string) => void;
+  /** A problem, unless a copy says it worked. */
+  onError: Notify;
 };
 
 export function RecordingDetail({

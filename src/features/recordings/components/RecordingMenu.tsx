@@ -18,13 +18,14 @@ import { cn } from "@/lib/cn";
 import type { Recording } from "@/lib/recording";
 import { useFolderAction } from "@/lib/use-folder-action";
 import { RenameDialog } from "./RenameDialog";
+import type { Notify } from "@/lib/notices";
 
 type RecordingMenuProps = {
   recording: Recording;
   /** Where the name cannot be edited in place. */
   canRename?: boolean;
   onDeleted?: () => void;
-  onNotice: (message: string) => void;
+  onNotice: Notify;
   /** The side of the button where the menu begins. */
   align?: "start" | "end";
   /** Makes a small button, to go over a card or in a row. Says where and how it looks. */

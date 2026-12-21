@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useFolderAction, type FolderCommand } from "@/lib/use-folder-action";
 import { Button } from "./Button";
+import type { Notify } from "@/lib/notices";
 
 type FolderActionButtonProps = Pick<ComponentProps<typeof Button>, "size"> & {
   command: FolderCommand;
@@ -9,7 +10,7 @@ type FolderActionButtonProps = Pick<ComponentProps<typeof Button>, "size"> & {
   icon: LucideIcon;
   texts: { start: string; running: string };
   /** Receives the result, which may arrive after this button is gone. */
-  onNotice: (message: string) => void;
+  onNotice: Notify;
 };
 
 /** Copies recordings to or from a folder that the user chooses. */

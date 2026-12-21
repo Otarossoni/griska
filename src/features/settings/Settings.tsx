@@ -12,6 +12,7 @@ import { LicensesSettings } from "./components/LicensesSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { StorageSettings } from "./components/StorageSettings";
 import { UnderConstruction } from "./components/UnderConstruction";
+import type { Notify } from "@/lib/notices";
 
 /**
  * Their texts are in `categories` of the settings in the catalogs. A new setting goes where its
@@ -38,7 +39,8 @@ type SettingsProps = {
   defaultSources: AudioSources;
   isRecording: boolean;
   isDictating: boolean;
-  onError: (message: string) => void;
+  /** A problem, unless a copy says it worked. */
+  onError: Notify;
 };
 
 export function Settings({

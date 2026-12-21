@@ -15,13 +15,15 @@ import { SelectCheckbox } from "./components/SelectCheckbox";
 import { SelectionBar } from "./components/SelectionBar";
 import type { Library } from "./use-library";
 import { useSelection, type Selection } from "./use-selection";
+import type { Notify } from "@/lib/notices";
 
 type RecordingsProps = {
   library: Library;
   recorder: Recorder;
   isLoading: boolean;
   onOpen: (id: string) => void;
-  onError: (message: string) => void;
+  /** A problem, unless a copy says it worked. */
+  onError: Notify;
 };
 
 type LibraryContentProps = Pick<RecordingsProps, "library" | "onOpen" | "onError"> & {

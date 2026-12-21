@@ -7,10 +7,12 @@ import { FolderActionButton } from "@/components/ui/FolderActionButton";
 import { useI18n } from "@/i18n/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import type { Selection } from "../use-selection";
+import type { Notify } from "@/lib/notices";
 
 type SelectionBarProps = {
   selection: Selection;
-  onError: (message: string) => void;
+  /** A problem, unless a copy says it worked. */
+  onError: Notify;
 };
 
 /** Takes the place of the toolbar while there are selected recordings. */

@@ -6,8 +6,9 @@ import { FolderActionButton } from "@/components/ui/FolderActionButton";
 import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
 import { useI18n } from "@/i18n/i18n";
 import { SettingRow, SettingsCard } from "./SettingsCard";
+import type { Notify } from "@/lib/notices";
 
-export function StorageSettings({ onError }: { onError: (message: string) => void }) {
+export function StorageSettings({ onError }: { onError: Notify }) {
   const [isWarning, setIsWarning] = useState(false);
   const { t } = useI18n();
   const { backup, importBackup, exportAll, recordingsFolder: texts } = t.settings;

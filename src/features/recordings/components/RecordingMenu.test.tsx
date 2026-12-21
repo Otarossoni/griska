@@ -43,7 +43,7 @@ beforeEach(() => {
     },
   );
   vi.clearAllMocks();
-  invoke.mockResolvedValue("done");
+  invoke.mockResolvedValue({ message: "done", isComplete: true });
 });
 
 afterEach(async () => {
@@ -57,7 +57,7 @@ it("exports only this recording, and shows the result", async () => {
   await act(async () => items[1]!.click());
 
   expect(invoke.mock.calls).toEqual([["export_recordings", { ids: ["a"] }]]);
-  expect(calls.onNotice).toHaveBeenCalledWith("done");
+  expect(calls.onNotice).toHaveBeenCalledWith("done", "success");
 });
 
 it("asks before opening the folder", async () => {
