@@ -12,6 +12,7 @@ const lines = [
 let root: Root;
 let container: HTMLElement;
 const playFrom = vi.fn();
+const saveMarkdown = vi.fn();
 
 const show = (positionSeconds = 0, isLocked = false) =>
   act(async () =>
@@ -21,15 +22,19 @@ const show = (positionSeconds = 0, isLocked = false) =>
         lines={lines}
         player={{ isPlaying: false, positionSeconds, playFrom }}
         isLocked={isLocked}
+        isSavingMarkdown={false}
+        onSaveMarkdown={saveMarkdown}
       />,
     ),
   );
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
+const labeled = (label: string) => container.querySelector(`[aria-label="${label}"]`)!;
 const current = () => container.querySelector("[aria-current]")?.querySelector("p")?.textContent;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   playFrom.mockReset();
+  saveMarkdown.mockReset();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -47,7 +52,7 @@ it("plays from the line or from its time, once", async () => {
   await click(container.querySelectorAll("p")[1]!);
   expect(playFrom.mock.calls).toEqual([[65.5]]);
 
-  await click(container.querySelectorAll("button")[0]!);
+  await click(labeled("Play from 0:02"));
   expect(playFrom.mock.calls).toEqual([[65.5], [2]]);
 });
 
@@ -63,7 +68,7 @@ it("does not play while locked", async () => {
   await show(0, true);
 
   await click(container.querySelectorAll("p")[0]!);
-  await click(container.querySelectorAll("button")[0]!);
+  await click(labeled("Play from 0:02"));
   expect(playFrom).not.toHaveBeenCalled();
 });
 
@@ -76,4 +81,14 @@ it("marks the line being played", async () => {
   expect(current()).toBe("Bom dia.");
   await show(65.49);
   expect(current()).toBe("Vamos começar.");
+});
+
+it("saves the transcript as Markdown, even while locked", async () => {
+  await show(0, true);
+
+  const button = labeled("Export Markdown");
+  expect(button.getAttribute("title")).toBe("Export Markdown");
+  await click(button);
+  expect(saveMarkdown).toHaveBeenCalledOnce();
+  expect(playFrom).not.toHaveBeenCalled();
 });

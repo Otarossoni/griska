@@ -141,6 +141,7 @@ pub fn run() {
             commands::open_link,
             commands::check_for_updates,
             commands::export_recordings,
+            commands::save_markdown,
             commands::back_up_recordings,
             commands::import_backup,
             commands::transcribe_recording,

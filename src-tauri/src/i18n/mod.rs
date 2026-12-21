@@ -308,6 +308,11 @@ pub struct Catalog {
     pub markdown_date: &'static str,
     pub markdown_duration: &'static str,
     pub markdown_transcript: &'static str,
+    pub markdown_choose_file: &'static str,
+    /// `{file}`.
+    pub markdown_saved: &'static str,
+    /// `{error}`.
+    pub markdown_not_saved: &'static str,
 
     // Tray menu.
     pub recording_while_dictating: &'static str,

@@ -1,5 +1,5 @@
 //! Copies of the recordings for use outside the app: one folder each, with the audio and the
-//! transcript as text and as Markdown.
+//! transcript as text. Also the transcript alone as Markdown.
 
 use std::{
     fs::{self, File},
@@ -20,7 +20,6 @@ use crate::{
 };
 
 const TRANSCRIPT_FILE: &str = "transcript.txt";
-const MARKDOWN_FILE: &str = "transcript.md";
 /// Marks a folder still being copied, so that an interrupted copy does not look complete.
 pub const PARTIAL_SUFFIX: &str = ".griska-partial";
 /// File systems allow 255 bytes in a name. Leaves room for the suffixes.
@@ -147,14 +146,7 @@ fn export_one(
     let result = copy_audio(&source, &partial)
         .and_then(|()| match &transcript {
             Some(transcript) => {
-                fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript)).and_then(
-                    |()| {
-                        fs::write(
-                            partial.join(MARKDOWN_FILE),
-                            as_markdown(metadata, transcript),
-                        )
-                    },
-                )
+                fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript))
             }
             None => Ok(()),
         })
@@ -164,6 +156,19 @@ fn export_one(
         let _ = fs::remove_dir_all(&partial);
     }
     Ok(result?)
+}
+
+/// Writes the transcript of `id` to `file`, which the user chose.
+pub fn save_markdown(library: &Library, id: &str, file: &Path) -> Result<(), LibraryError> {
+    let metadata = library.load(id)?;
+    let transcript = library.load_transcript(id)?;
+    fs::write(file, as_markdown(&metadata, &transcript))?;
+    Ok(())
+}
+
+/// The name suggested when saving the Markdown of a recording.
+pub fn markdown_file_name(title: &str, id: &str) -> String {
+    format!("{}.md", folder_name(title, id))
 }
 
 /// Every audio file, even of a recording whose metadata is damaged.
@@ -406,30 +411,70 @@ mod tests {
             ],
         };
         library.save_transcript(&id, &transcript).unwrap();
-        library
-            .update(&id, |metadata| metadata.duration_seconds = 3726.0)
-            .unwrap();
 
         export(&library, None, &destination).unwrap();
 
         assert_eq!(names(&destination), ["Reunião 14-30"]);
         let folder = destination.join("Reunião 14-30");
-        assert_eq!(
-            names(&folder),
-            ["microphone.flac", "transcript.md", "transcript.txt"]
-        );
-        assert_eq!(
-            fs::read_to_string(folder.join("transcript.md")).unwrap(),
-            "# Reunião 14:30\n\n- **Data:** 2026-12-18 14:30\n- **Duração:** 1:02:06\n\n\
-             ## Transcrição\n\n**[0:05] Você:** Bom dia.\n\n\
-             **[1:02:05] Participantes:** Até mais.\n"
-        );
+        assert_eq!(names(&folder), ["microphone.flac", "transcript.txt"]);
         assert_eq!(
             fs::read_to_string(folder.join("transcript.txt")).unwrap(),
             "Reunião 14:30\n2026-12-18 14:30\n\n[0:05] Você: Bom dia.\n\n\
              [1:02:05] Participantes: Até mais.\n"
         );
         assert!(library.load_transcript(&id).is_ok());
+    }
+
+    #[test]
+    fn saves_the_transcript_as_markdown() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 18, "Reunião 14:30", RecordingState::Ready);
+        let line = |kind, start, text: &str| Line {
+            kind,
+            start,
+            end: start + 1.0,
+            text: text.into(),
+        };
+        let transcript = Transcript {
+            version: 1,
+            model: "test".into(),
+            lines: vec![
+                line(TrackKind::Microphone, 5.4, "Bom dia."),
+                line(TrackKind::System, 3725.0, "Até mais."),
+            ],
+        };
+        library.save_transcript(&id, &transcript).unwrap();
+        library
+            .update(&id, |metadata| metadata.duration_seconds = 3726.0)
+            .unwrap();
+        let file = destination.join("Reunião.md");
+
+        save_markdown(&library, &id, &file).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            "# Reunião 14:30\n\n- **Data:** 2026-12-18 14:30\n- **Duração:** 1:02:06\n\n\
+             ## Transcrição\n\n**[0:05] Você:** Bom dia.\n\n\
+             **[1:02:05] Participantes:** Até mais.\n"
+        );
+        assert_eq!(markdown_file_name("a/b: c", "id"), "a-b- c.md");
+    }
+
+    #[test]
+    fn markdown_needs_a_transcript() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 18, "A", RecordingState::Ready);
+
+        assert!(save_markdown(&library, &id, &destination.join("A.md")).is_err());
+        assert!(names(&destination).is_empty());
     }
 
     #[test]

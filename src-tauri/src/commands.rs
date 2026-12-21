@@ -28,8 +28,8 @@ use crate::{
     },
     export,
     library::{
-        title_date, title_for, title_time, Library, RecordingState, RecordingSummary, TrackKind,
-        TranscriptionState,
+        title_date, title_for, title_time, Library, LibraryError, RecordingState, RecordingSummary,
+        TrackKind, TranscriptionState,
     },
     pill,
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
@@ -852,6 +852,39 @@ pub fn export_recordings(
         return Ok(None);
     };
     export::export(&state.library, ids.as_deref(), &folder).map(Some)
+}
+
+/// Saves the transcript of a recording as Markdown, in a file that the user chooses. `None` when
+/// they choose none.
+#[tauri::command(async)]
+pub fn save_markdown(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    id: &str,
+) -> Result<Option<String>, String> {
+    let metadata = state.library.load(id).map_err(|error| error.to_string())?;
+    let chosen = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(tr().markdown_choose_file)
+        .set_file_name(export::markdown_file_name(&metadata.title, id))
+        .add_filter("Markdown", &["md"])
+        .blocking_save_file()
+        .map(|file| file.into_path())
+        .transpose()
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
+    let Some(file) = chosen else {
+        return Ok(None);
+    };
+    export::save_markdown(&state.library, id, &file).map_err(|error| match error {
+        LibraryError::Io(error) => fill(tr().markdown_not_saved, &[("error", &error)]),
+        other => other.to_string(),
+    })?;
+    Ok(Some(fill(
+        tr().markdown_saved,
+        &[("file", &file.display())],
+    )))
 }
 
 /// Copies the complete recordings to a folder that the user chooses, for `import_backup`.

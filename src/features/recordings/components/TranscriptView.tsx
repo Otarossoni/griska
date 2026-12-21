@@ -15,11 +15,20 @@ type TranscriptViewProps = {
   player: Pick<RecordingPlayer, "isPlaying" | "positionSeconds" | "playFrom">;
   /** Whether the audio cannot be played. */
   isLocked: boolean;
+  isSavingMarkdown: boolean;
+  onSaveMarkdown: () => void;
   ref: Ref<HTMLElement>;
 };
 
 /** What was said. Clicking on a line plays the recording from there. */
-export function TranscriptView({ lines, player, isLocked, ref }: TranscriptViewProps) {
+export function TranscriptView({
+  lines,
+  player,
+  isLocked,
+  isSavingMarkdown,
+  onSaveMarkdown,
+  ref,
+}: TranscriptViewProps) {
   const texts = useI18n().t.recording.transcript;
   const { isPlaying, positionSeconds, playFrom } = player;
   // They are in order.
@@ -42,9 +51,21 @@ export function TranscriptView({ lines, player, isLocked, ref }: TranscriptViewP
       aria-labelledby="transcript-title"
       className="scroll-mt-5 rounded-xl border border-line bg-surface-translucent px-4.5 pt-4 pb-1.5 outline-none"
     >
-      <h2 id="transcript-title" className="mb-1.5 text-lg font-bold">
-        {texts.title}
-      </h2>
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <h2 id="transcript-title" className="text-lg font-bold">
+          {texts.title}
+        </h2>
+        <button
+          type="button"
+          aria-label={texts.saveMarkdown}
+          title={texts.saveMarkdown}
+          disabled={isSavingMarkdown}
+          onClick={onSaveMarkdown}
+          className="-mr-1.5 grid h-7 place-items-center rounded-sm px-1.5 font-mono text-xs font-semibold text-muted -outline-offset-2 transition-colors duration-120 enabled:hover:bg-surface-active enabled:hover:text-foreground disabled:opacity-40"
+        >
+          .md
+        </button>
+      </div>
       {lines.length === 0 && (
         <p className="border-t border-line-subtle py-3 text-md text-muted">
           {texts.empty}

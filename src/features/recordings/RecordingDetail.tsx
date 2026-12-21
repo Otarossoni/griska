@@ -9,6 +9,7 @@ import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 import { usePlayer } from "@/lib/use-player";
+import { useFolderAction } from "@/lib/use-folder-action";
 import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { FileInfoDialog } from "./components/FileInfoDialog";
@@ -43,6 +44,7 @@ export function RecordingDetail({
   const waveforms = useWaveforms(id);
   const transcription = useTranscription(recording, onError);
   const transcriptRef = useRef<HTMLElement>(null);
+  const markdown = useFolderAction("save_markdown", onError);
   const mixedLevels = useMemo(() => {
     const tracks = Object.values(waveforms ?? {});
     return tracks[0]?.map((_, bar) => Math.max(...tracks.map((levels) => levels[bar] ?? 0)));
@@ -160,6 +162,8 @@ export function RecordingDetail({
           lines={transcription.lines}
           player={player}
           isLocked={isPlayerLocked || state === "failed"}
+          isSavingMarkdown={markdown.isRunning}
+          onSaveMarkdown={() => markdown.start({ id })}
         />
       )}
       <ConfirmDialog

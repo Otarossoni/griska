@@ -97,6 +97,9 @@ pub const CATALOG: Catalog = Catalog {
     markdown_date: "Data",
     markdown_duration: "Durata",
     markdown_transcript: "Trascrizione",
+    markdown_choose_file: "Scegli dove salvare la trascrizione",
+    markdown_saved: "Trascrizione salvata in Markdown: {file}.",
+    markdown_not_saved: "Impossibile salvare la trascrizione: {error}.",
 
     recording_while_dictating: "Termina la dettatura in corso per registrare.",
     shortcuts_not_available: "Le scorciatoie globali non sono disponibili su questo sistema.",

@@ -54,7 +54,7 @@ Ideias e melhorias para depois. Para adicionar uma, copie o modelo no fim do arq
 - [x] Dar nome à gravação enquanto ela acontece
 - [x] Descartar a gravação em andamento
 - [x] **Exportar gravações**
-  - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT e em Markdown.
+  - O quê: copiar todas as gravações, ou só as selecionadas, para uma pasta escolhida pela pessoa. Cada gravação vira uma pasta com nome legível, com o áudio e a transcrição em TXT.
   - Por quê: substitui a escolha da pasta onde as gravações são salvas. Trocar de pasta exigiria mover a biblioteca inteira, com risco de falhar no meio ou de ela sumir com um disco desconectado.
 - [x] **Fazer e importar backup das gravações**
   - O quê: copiar as gravações completas para uma pasta e trazê-las para o Griska de outro computador, sem substituir as que já estão lá. Configurações e histórico do ditado ficam de fora.
@@ -119,7 +119,7 @@ Do protótipo, ainda não feitas.
   - O quê: baixar o modelo, transcrever nos modos manual e automático, e medir o tempo e a memória.
   - Por quê: só foi testada em um computador potente com Linux, com até 10 minutos de áudio repetido. O uso de memória chega a cerca de 2 GB.
 - [x] Clicar numa fala da transcrição leva o áudio àquele ponto
-- [x] Exportar também para Markdown
+- [x] Exportar a transcrição em Markdown, pelo botão `.md` na tela da gravação
 - [ ] Opção em Configurações: manter a gravação na íntegra ou somente a transcrição
   - O padrão é manter a gravação. O áudio só é apagado depois que a transcrição for salva sem erro.
 - [ ] Diferenciar os participantes remotos entre si (sem previsão)

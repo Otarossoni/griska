@@ -274,6 +274,7 @@ export const ru: Messages = {
     transcript: {
       title: "Расшифровка",
       empty: "Речь не обнаружена",
+      saveMarkdown: "Экспорт в Markdown",
       playFrom: (time) => `Воспроизвести с ${time}`,
       speakers: { microphone: "Вы", system: "Собеседники" },
     },
@@ -502,7 +503,7 @@ export const ru: Messages = {
     },
     exportAll: {
       label: "Экспорт для использования вне Griska",
-      help: "Копирует аудио и расшифровки в TXT и Markdown, чтобы открыть их в любой программе. Не заменяет резервную копию.",
+      help: "Копирует аудио и расшифровки в TXT, чтобы открыть их в любой программе. Не заменяет резервную копию.",
     },
     backup: {
       label: "Создать резервную копию",

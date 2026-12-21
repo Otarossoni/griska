@@ -1,5 +1,7 @@
 # Exportar a transcrição em Markdown: plano de implementação
 
+> **Substituído:** este plano gerava o `.md` na exportação de gravações. O usuário pediu uma ação manual na tela da gravação. O design atualizado descreve o que foi feito.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Cada pasta exportada passa a ter um `transcript.md` ao lado do `transcript.txt`.

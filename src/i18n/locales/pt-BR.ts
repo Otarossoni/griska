@@ -271,6 +271,7 @@ export const ptBR = {
     transcript: {
       title: "Transcrição",
       empty: "Nenhuma fala encontrada",
+      saveMarkdown: "Exportar Markdown",
       playFrom: (time: string) => `Tocar a partir de ${time}`,
       speakers: { microphone: "Você", system: "Participantes" },
     },
@@ -492,7 +493,7 @@ export const ptBR = {
     },
     exportAll: {
       label: "Exportar para usar fora do Griska",
-      help: "Copia o áudio e as transcrições em TXT e Markdown, para abrir em qualquer programa. Não serve como backup.",
+      help: "Copia o áudio e as transcrições em TXT, para abrir em qualquer programa. Não serve como backup.",
     },
     backup: {
       label: "Fazer backup",

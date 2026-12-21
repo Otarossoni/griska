@@ -266,6 +266,7 @@ export const it: Messages = {
     transcript: {
       title: "Trascrizione",
       empty: "Nessun parlato rilevato",
+      saveMarkdown: "Esporta in Markdown",
       playFrom: (time) => `Riproduci da ${time}`,
       speakers: { microphone: "Tu", system: "Altri" },
     },
@@ -494,7 +495,7 @@ export const it: Messages = {
     },
     exportAll: {
       label: "Esporta per l’uso fuori da Griska",
-      help: "Copia l’audio e le trascrizioni in TXT e Markdown, da aprire in qualsiasi programma. Non vale come backup.",
+      help: "Copia l’audio e le trascrizioni in TXT, da aprire in qualsiasi programma. Non vale come backup.",
     },
     backup: {
       label: "Crea backup",

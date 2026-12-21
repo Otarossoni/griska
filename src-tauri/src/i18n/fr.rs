@@ -96,6 +96,9 @@ pub const CATALOG: Catalog = Catalog {
     markdown_date: "Date",
     markdown_duration: "Durée",
     markdown_transcript: "Transcription",
+    markdown_choose_file: "Choisissez où enregistrer la transcription",
+    markdown_saved: "Transcription enregistrée en Markdown : {file}.",
+    markdown_not_saved: "Impossible d’enregistrer la transcription : {error}.",
 
     recording_while_dictating: "Terminez la dictée en cours pour enregistrer.",
     shortcuts_not_available: "Les raccourcis globaux ne sont pas disponibles sur ce système.",
