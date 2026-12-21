@@ -124,5 +124,6 @@ pub const CATALOG: Catalog = Catalog {
     tray_resume_dictation: "Продолжить диктовку",
     tray_finish_dictation: "Завершить диктовку",
     tray_open: "Открыть Griska",
+    tray_settings: "Настройки",
     tray_quit: "Выйти",
 };

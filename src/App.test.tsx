@@ -521,6 +521,17 @@ describe("the settings", () => {
 
   beforeEach(() => goTo("Settings"));
 
+  it("opens from the tray, even over a recording", async () => {
+    const categories = () => document.querySelector('nav[aria-label="Categories"]');
+    state.recordings = [recording()];
+    await act(async () => libraryChanged());
+    await act(async () => emit("open-recording-requested", "r1"));
+    expect(categories()).toBeNull();
+
+    await act(async () => emit("open-settings-requested"));
+    expect(categories()).not.toBeNull();
+  });
+
   it("opens every category", async () => {
     for (const name of ["General", "Controls", "Audio", "Recording", "Transcription", "Storage", "Integrations", "About", "Licenses"]) {
       await category(name);

@@ -248,6 +248,11 @@ pub fn open_dictation(app: &AppHandle) {
     tray::show_window_later(app);
 }
 
+pub fn open_settings(app: &AppHandle) {
+    emit(app, "open-settings-requested", ());
+    tray::show_window_later(app);
+}
+
 /// Whether closing must wait for the user. Asks them if so.
 pub fn confirm_close(app: &AppHandle) -> bool {
     let is_recording = is_recording(app);

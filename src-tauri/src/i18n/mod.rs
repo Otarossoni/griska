@@ -354,6 +354,7 @@ pub struct Catalog {
     pub tray_resume_dictation: &'static str,
     pub tray_finish_dictation: &'static str,
     pub tray_open: &'static str,
+    pub tray_settings: &'static str,
     pub tray_quit: &'static str,
 }
 

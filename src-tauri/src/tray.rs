@@ -23,6 +23,7 @@ const RECORD_ID: &str = "record";
 const PAUSE_ID: &str = "pause";
 const DICTATE_ID: &str = "dictate";
 const OPEN_ID: &str = "open";
+const SETTINGS_ID: &str = "settings";
 const QUIT_ID: &str = "quit";
 
 /// Menu items whose text follows what the app is doing and its language. `None` while there is no
@@ -38,6 +39,7 @@ struct MenuItems {
     /// Starts a dictation or, during one, finishes it.
     dictate: MenuItem<Wry>,
     open: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
@@ -96,13 +98,16 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let separator = PredefinedMenuItem::separator(app)?;
     let open = MenuItem::with_id(app, OPEN_ID, texts.tray_open, true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, SETTINGS_ID, texts.tray_settings, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT_ID, texts.tray_quit, true, None::<&str>)?;
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon(app))
         .title("Griska")
         .menu(&Menu::with_items(
             app,
-            &[&record, &pause, &dictate, &separator, &open, &quit],
+            &[
+                &record, &pause, &dictate, &separator, &open, &settings, &quit,
+            ],
         )?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -110,6 +115,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
             PAUSE_ID => pause_or_resume(app),
             DICTATE_ID => start_or_finish_dictation(app),
             OPEN_ID => show_window(app),
+            SETTINGS_ID => commands::open_settings(app),
             QUIT_ID => quit_app(app),
             _ => {}
         })
@@ -134,6 +140,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
             pause,
             dictate,
             open,
+            settings,
             quit,
         })
     });
@@ -162,6 +169,7 @@ fn update(
         pause,
         dictate,
         open,
+        settings,
         quit,
     }: &MenuItems,
 ) {
@@ -199,6 +207,7 @@ fn update(
     // The microphone is in use by the recording.
     let _ = dictate.set_enabled(!is_recording && !is_finishing);
     let _ = open.set_text(texts.tray_open);
+    let _ = settings.set_text(texts.tray_settings);
     let _ = quit.set_text(texts.tray_quit);
 }
 

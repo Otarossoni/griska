@@ -68,6 +68,7 @@ export function App() {
     else report(t.dictation.noMicrophone);
   });
   useTauriEvent("open-dictation-requested", () => navigate("dictation"));
+  useTauriEvent("open-settings-requested", () => navigate("settings"));
   useTauriEvent<string>("open-recording-requested", (id) => setOpenId(id));
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";
