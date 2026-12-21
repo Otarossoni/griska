@@ -9,12 +9,13 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FolderWarningDialog } from "@/components/ui/FolderWarningDialog";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import { isNewRequest, RECORDING_KEYS } from "@/lib/key-target";
 import type { Recording } from "@/lib/recording";
 import { useFolderAction } from "@/lib/use-folder-action";
 import { RenameDialog } from "./RenameDialog";
@@ -25,6 +26,10 @@ type RecordingMenuProps = {
   /** Where the name cannot be edited in place. */
   canRename?: boolean;
   onDeleted?: () => void;
+  /** Each time it grows, Del was pressed, and the menu asks whether to delete. */
+  deleteRequests?: number;
+  /** Shows F2 and Del next to their actions, where the screen handles them. */
+  showsKeys?: boolean;
   onNotice: Notify;
   /** The side of the button where the menu begins. */
   align?: "start" | "end";
@@ -37,6 +42,8 @@ export function RecordingMenu({
   recording: { id, title, state },
   canRename = false,
   onDeleted,
+  deleteRequests = 0,
+  showsKeys = false,
   onNotice,
   align = "end",
   className,
@@ -72,6 +79,11 @@ export function RecordingMenu({
   async function remove() {
     if (await run("delete_recordings", { ids: [id] })) onDeleted?.();
   }
+
+  const handledDeletes = useRef(deleteRequests);
+  useEffect(() => {
+    if (isNewRequest(handledDeletes, deleteRequests) && !isConverting) setQuestion("delete");
+  }, [deleteRequests, isConverting]);
 
   const closeQuestion = () => setQuestion(undefined);
 
@@ -109,7 +121,7 @@ export function RecordingMenu({
               <MenuItem
                 icon={Pencil}
                 label={t.recording.rename}
-                shortcut={keys.rename}
+                shortcut={showsKeys ? RECORDING_KEYS.rename : undefined}
                 onSelect={() => setQuestion("rename")}
               />
             )}
@@ -129,7 +141,7 @@ export function RecordingMenu({
             <MenuItem
               icon={Trash2}
               label={t.common.delete}
-              shortcut={canRename ? keys.delete : undefined}
+              shortcut={showsKeys ? RECORDING_KEYS.delete : undefined}
               hint={waitHint}
               disabled={isConverting}
               onSelect={() => setQuestion("delete")}
@@ -161,9 +173,6 @@ export function RecordingMenu({
     </>
   );
 }
-
-/** Of the library, where `canRename` is set. */
-const keys = { rename: "F2", delete: "Del" };
 
 type MenuItemProps = {
   icon: LucideIcon;

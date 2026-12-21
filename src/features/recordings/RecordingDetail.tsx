@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatDuration } from "@/lib/format-duration";
 import { formatFullDate } from "@/lib/format-recorded-at";
+import { recordingKey } from "@/lib/key-target";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 import { useTranscriptSearch } from "@/lib/transcript-search";
 import { useFolderAction } from "@/lib/use-folder-action";
@@ -62,6 +63,19 @@ export function RecordingDetail({
   const playerRef = useRef<HTMLDivElement>(null);
   const [isPlayerInView, setIsPlayerInView] = useState(true);
   const hasTranscript = transcription.lines !== undefined;
+  /** Each F2 and each Del. */
+  const [keyRequests, setKeyRequests] = useState({ rename: 0, delete: 0 });
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      const action = recordingKey(event);
+      if (!action) return;
+      event.preventDefault();
+      setKeyRequests((requests) => ({ ...requests, [action]: requests[action] + 1 }));
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
 
   useEffect(() => {
     const element = playerRef.current;
@@ -164,7 +178,12 @@ export function RecordingDetail({
               </span>
             )}
           </span>
-          <EditableTitle key={title} title={title} onRename={(next) => void rename(next)} />
+          <EditableTitle
+            key={title}
+            title={title}
+            onRename={(next) => void rename(next)}
+            editRequests={keyRequests.rename}
+          />
           <span className="text-sm text-muted">{facts.join(" · ")}</span>
         </div>
         <div className="flex gap-2 pb-1">
@@ -191,6 +210,8 @@ export function RecordingDetail({
           <RecordingMenu
             recording={recording}
             onDeleted={onBack}
+            deleteRequests={keyRequests.delete}
+            showsKeys
             onNotice={onError}
           />
         </div>

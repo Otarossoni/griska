@@ -50,6 +50,7 @@ function LibraryContent({ library, selection, onOpen, onError }: LibraryContentP
       <RecordingMenu
         recording={recording}
         canRename
+        showsKeys
         align={align}
         onNotice={onError}
         className={cn("absolute", className)}

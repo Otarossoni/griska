@@ -1,11 +1,14 @@
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
+import { isNewRequest } from "@/lib/key-target";
 
 type EditableTitleProps = {
   title: string;
   onRename: (title: string) => void;
+  /** Each time it grows, the field opens, as if the name had been clicked. */
+  editRequests?: number;
   /** Size and weight of the text. */
   className?: string;
 };
@@ -14,9 +17,14 @@ type EditableTitleProps = {
 export function EditableTitle({
   title,
   onRename,
+  editRequests = 0,
   className = "text-title font-bold tracking-tight",
 }: EditableTitleProps) {
   const [draft, setDraft] = useState<string>();
+  const handledEdits = useRef(editRequests);
+  useEffect(() => {
+    if (isNewRequest(handledEdits, editRequests)) setDraft(title);
+  }, [editRequests, title]);
   const texts = useI18n().t.recording;
 
   if (draft === undefined) {

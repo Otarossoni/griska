@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { recordingKey } from "@/lib/key-target";
 import type { Recording } from "@/lib/recording";
 import type { Selection } from "./use-selection";
 
@@ -9,13 +10,6 @@ export type KeyRequest =
 
 /** Marks the element of each recording, so that a key knows which one has the focus. */
 export const RECORDING_ID_ATTRIBUTE = "data-recording-id";
-
-/** Where a key belongs to something else, such as a field or an open menu. */
-function isTakenElsewhere(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  return target.closest("input, textarea, select, [role=menu], [role=dialog], [role=alertdialog]") !== null;
-}
 
 function focusedRecording(items: Recording[]): Recording | undefined {
   const element = document.activeElement?.closest(`[${RECORDING_ID_ATTRIBUTE}]`);
@@ -32,13 +26,12 @@ export function useLibraryKeys(items: Recording[], selection: Selection) {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "F2" && event.key !== "Delete") return;
-      const hasModifier = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
-      if (event.defaultPrevented || hasModifier || isTakenElsewhere(event.target)) return;
+      const action = recordingKey(event);
+      if (!action) return;
       const focused = focusedRecording(items);
       const targets = selection.isSelecting ? selection.selected : focused ? [focused] : [];
 
-      if (event.key === "F2") {
+      if (action === "rename") {
         const [recording] = targets;
         if (targets.length !== 1 || !recording) return;
         event.preventDefault();

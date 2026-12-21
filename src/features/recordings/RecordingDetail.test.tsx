@@ -223,3 +223,38 @@ it("offers no audio tab when the recording failed", async () => {
   expect(tab("Transcript")).toBeDefined();
   expect(tab("Audio")).toBeUndefined();
 });
+
+const press = (key: string, target: EventTarget = document.body) =>
+  act(async () => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+const nameField = () => container.querySelector<HTMLInputElement>('input[aria-label="Recording name"]');
+const deleteQuestion = () => document.querySelector('[role="alertdialog"]');
+
+it("edits the name with F2", async () => {
+  await show();
+  await press("F2");
+
+  expect(nameField()?.value).toBe("Pauta");
+});
+
+it("asks before deleting with Del", async () => {
+  await show();
+  await press("Delete");
+
+  expect(deleteQuestion()?.textContent).toContain("Delete this recording?");
+});
+
+it("leaves Del to the search field", async () => {
+  await show();
+  await press("Delete", searchField()!);
+
+  expect(deleteQuestion()).toBeNull();
+});
+
+it("does not delete a recording being saved", async () => {
+  await show({ state: "converting" });
+  await press("Delete");
+
+  expect(deleteQuestion()).toBeNull();
+});
