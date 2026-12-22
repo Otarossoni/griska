@@ -122,6 +122,7 @@ pub const CATALOG: Catalog = Catalog {
     summary_offline: "Couldn't reach the provider. Check your internet connection and try again.",
     summary_model_gone: "The model {model} is no longer available. Choose another one.",
     summary_model_unfit: "The model {model} couldn't make the summary. Choose another one.",
+    summary_no_host: "No company offers the model {model} without collecting data right now. Choose another one.",
     summary_refused: "The provider refused to summarize this conversation.",
     summary_bad_answer: "The summary came incomplete. Try again.",
     summary_not_connected: "Connect an AI provider in Settings › Integrations.",

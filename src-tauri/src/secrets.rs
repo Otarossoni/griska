@@ -13,6 +13,7 @@ fn name(provider: Provider) -> &'static str {
         Provider::OpenAi => "openai",
         Provider::Anthropic => "anthropic",
         Provider::DeepSeek => "deepseek",
+        Provider::OpenRouter => "openrouter",
     }
 }
 

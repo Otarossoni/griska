@@ -124,6 +124,7 @@ pub const CATALOG: Catalog = Catalog {
     summary_offline: "Impossible de joindre le fournisseur. Vérifiez la connexion Internet et réessayez.",
     summary_model_gone: "Le modèle {model} n’est plus disponible. Choisissez-en un autre.",
     summary_model_unfit: "Le modèle {model} n’a pas pu faire le résumé. Choisissez-en un autre.",
+    summary_no_host: "Pour le moment, aucune entreprise ne propose le modèle {model} sans collecter de données. Choisissez-en un autre.",
     summary_refused: "Le fournisseur a refusé de résumer cette conversation.",
     summary_bad_answer: "Le résumé reçu est incomplet. Réessayez.",
     summary_not_connected: "Connectez un fournisseur d’IA dans Paramètres › Intégrations.",

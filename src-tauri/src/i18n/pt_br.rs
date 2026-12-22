@@ -120,6 +120,7 @@ pub const CATALOG: Catalog = Catalog {
     summary_offline: "Não foi possível falar com o provedor. Confira a internet e tente de novo.",
     summary_model_gone: "O modelo {model} não está mais disponível. Escolha outro.",
     summary_model_unfit: "O modelo {model} não conseguiu fazer o resumo. Escolha outro.",
+    summary_no_host: "No momento, nenhuma empresa oferece o modelo {model} sem coletar dados. Escolha outro.",
     summary_refused: "O provedor se recusou a resumir esta conversa.",
     summary_bad_answer: "O resumo veio incompleto. Tente de novo.",
     summary_not_connected: "Conecte um provedor de IA em Configurações › Integrações.",

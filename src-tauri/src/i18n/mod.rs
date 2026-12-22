@@ -354,6 +354,8 @@ pub struct Catalog {
     pub summary_model_gone: &'static str,
     /// With `{model}`.
     pub summary_model_unfit: &'static str,
+    /// With `{model}`.
+    pub summary_no_host: &'static str,
     pub summary_refused: &'static str,
     pub summary_bad_answer: &'static str,
     pub summary_not_connected: &'static str,
@@ -592,6 +594,7 @@ mod tests {
             assert!(catalog.summary_not_saved.contains("{error}"));
             assert!(catalog.summary_model_gone.contains("{model}"));
             assert!(catalog.summary_model_unfit.contains("{model}"));
+            assert!(catalog.summary_no_host.contains("{model}"));
             for value in ["{title}", "{error}"] {
                 assert!(catalog.summary_failed_alone.contains(value));
             }

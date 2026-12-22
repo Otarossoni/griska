@@ -18,6 +18,7 @@ mod anthropic;
 mod common;
 mod deepseek;
 mod openai;
+mod openrouter;
 
 pub const VERSION: u32 = 1;
 
@@ -28,6 +29,7 @@ pub enum Provider {
     OpenAi,
     Anthropic,
     DeepSeek,
+    OpenRouter,
 }
 
 impl Provider {
@@ -37,6 +39,7 @@ impl Provider {
             Self::OpenAi => openai::list_models(key),
             Self::Anthropic => anthropic::list_models(key),
             Self::DeepSeek => deepseek::list_models(key),
+            Self::OpenRouter => openrouter::list_models(key),
         }
     }
 
@@ -51,6 +54,7 @@ impl Provider {
             Self::OpenAi => openai::summarize(key, model, title, lines),
             Self::Anthropic => anthropic::summarize(key, model, title, lines),
             Self::DeepSeek => deepseek::summarize(key, model, title, lines),
+            Self::OpenRouter => openrouter::summarize(key, model, title, lines),
         }
     }
 
@@ -114,6 +118,8 @@ pub enum SummaryError {
     ModelGone,
     /// It exists, but does something else or cannot take the whole transcript.
     ModelUnfit,
+    /// No company runs it without collecting data.
+    NoHost,
     Refused,
     BadAnswer,
     NotConnected,
@@ -135,6 +141,7 @@ impl SummaryError {
             Self::Offline => catalog.summary_offline,
             Self::ModelGone => catalog.summary_model_gone,
             Self::ModelUnfit => catalog.summary_model_unfit,
+            Self::NoHost => catalog.summary_no_host,
             Self::Refused => catalog.summary_refused,
             Self::BadAnswer => catalog.summary_bad_answer,
             Self::NotConnected => catalog.summary_not_connected,
@@ -399,7 +406,10 @@ fn describe(problem: Problem, job: &Job) -> Option<Failure> {
         Problem::Provider(SummaryError::NoSpeech, _) if job.is_automatic => None,
         Problem::Provider(error, model) => Some(Failure {
             message: error.message(&model),
-            needs_model: matches!(error, SummaryError::ModelGone | SummaryError::ModelUnfit),
+            needs_model: matches!(
+                error,
+                SummaryError::ModelGone | SummaryError::ModelUnfit | SummaryError::NoHost
+            ),
         }),
         Problem::Failed(message) => Some(Failure {
             message,
