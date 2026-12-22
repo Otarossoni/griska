@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     io,
     path::{Path, PathBuf},
 };
@@ -157,6 +158,8 @@ pub struct Settings {
     pub summary_provider: Option<Provider>,
     /// Always chosen by the user, because models come and go.
     pub summary_model: Option<String>,
+    /// The last one used with each provider that was left for another, to offer it again.
+    pub summary_models: BTreeMap<Provider, String>,
     /// Whether a summary is made as soon as a transcript is ready. Each one costs money.
     pub summary_auto: bool,
     /// Whether the welcome of a new installation is over. A file from before it existed belongs to
@@ -200,6 +203,7 @@ impl Default for Settings {
             obsidian_summary_auto: false,
             summary_provider: None,
             summary_model: None,
+            summary_models: BTreeMap::new(),
             summary_auto: false,
             onboarded: false,
         }
@@ -273,6 +277,7 @@ mod tests {
             obsidian_summary_auto: true,
             summary_provider: Some(Provider::OpenAi),
             summary_model: Some("m-1".to_owned()),
+            summary_models: BTreeMap::from([(Provider::OpenRouter, "a/m-2".to_owned())]),
             summary_auto: true,
             onboarded: true,
         };
@@ -330,6 +335,7 @@ mod tests {
             obsidian_summary_auto: false,
             summary_provider: None,
             summary_model: None,
+            summary_models: BTreeMap::new(),
             summary_auto: false,
             onboarded: false,
         };
@@ -346,6 +352,7 @@ mod tests {
 
         assert_eq!(settings.summary_provider, None);
         assert_eq!(settings.summary_model, None);
+        assert!(settings.summary_models.is_empty());
         assert!(!settings.summary_auto);
     }
 

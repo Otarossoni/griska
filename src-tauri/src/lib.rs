@@ -160,6 +160,7 @@ pub fn run() {
             commands::export_recordings,
             commands::save_transcript,
             commands::save_summary,
+            commands::has_provider_key,
             commands::check_provider,
             commands::check_model,
             commands::connect_provider,

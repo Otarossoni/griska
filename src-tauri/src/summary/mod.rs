@@ -23,7 +23,7 @@ mod openrouter;
 pub const VERSION: u32 = 1;
 
 /// Who writes the summaries, with the account of the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenAi,

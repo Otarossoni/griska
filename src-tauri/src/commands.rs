@@ -1066,25 +1066,38 @@ fn choose_new_file(
         .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))
 }
 
-/// The models that a key can use. Saves nothing.
+/// Whether there is a saved key. The key itself never goes to the interface.
 #[tauri::command(async)]
-pub fn check_provider(provider: Provider, key: &str) -> Result<Vec<ProviderModel>, String> {
-    secrets::clean_key(key)
-        .and_then(|key| provider.list_models(key))
+pub fn has_provider_key(provider: Provider) -> Result<bool, String> {
+    match secrets::load(provider) {
+        Ok(_) => Ok(true),
+        Err(SummaryError::NotConnected) => Ok(false),
+        Err(error) => Err(error.message("")),
+    }
+}
+
+/// The one that was typed or, without it, the one that is saved.
+fn key_of(provider: Provider, typed: Option<&str>) -> Result<String, SummaryError> {
+    match typed {
+        Some(key) => secrets::clean_key(key).map(str::to_owned),
+        None => secrets::load(provider),
+    }
+}
+
+/// The models that a key can use. Without `key`, uses the one that is saved. Saves nothing.
+#[tauri::command(async)]
+pub fn check_provider(provider: Provider, key: Option<&str>) -> Result<Vec<ProviderModel>, String> {
+    key_of(provider, key)
+        .and_then(|key| provider.list_models(&key))
         .map_err(|error| error.message(""))
 }
 
 /// Whether `model` can make a summary. Without `key`, uses the one that is saved.
 #[tauri::command(async)]
 pub fn check_model(provider: Provider, key: Option<&str>, model: &str) -> Result<(), String> {
-    let check = || {
-        let key = match key {
-            Some(key) => secrets::clean_key(key)?.to_owned(),
-            None => secrets::load(provider)?,
-        };
-        provider.check_model(&key, model)
-    };
-    check().map_err(|error: SummaryError| error.message(model))
+    key_of(provider, key)
+        .and_then(|key| provider.check_model(&key, model))
+        .map_err(|error| error.message(model))
 }
 
 /// Keeps the key. The interface then saves the provider in the settings.
@@ -1103,9 +1116,7 @@ pub fn disconnect_provider(provider: Provider) -> Result<(), String> {
 /// With the key that is saved.
 #[tauri::command(async)]
 pub fn list_provider_models(provider: Provider) -> Result<Vec<ProviderModel>, String> {
-    secrets::load(provider)
-        .and_then(|key| provider.list_models(&key))
-        .map_err(|error| error.message(""))
+    check_provider(provider, None)
 }
 
 #[tauri::command]
