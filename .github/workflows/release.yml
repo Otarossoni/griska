@@ -1,6 +1,7 @@
 name: Release
 
 # A tag such as v0.2.0 becomes a draft release with the installers. Publishing it is manual.
+# The installer for macOS comes later, from macos.yml.
 on:
   push:
     tags: ["v*"]
@@ -24,18 +25,9 @@ jobs:
     with:
       installers: true
 
-  macos:
-    name: macOS
-    needs: version
-    uses: ./.github/workflows/macos.yml
-    with:
-      installers: true
-
   release:
     name: Draft release
-    needs: [build, macos]
-    # Without macOS if it fails, but never without the other systems.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -57,10 +49,6 @@ jobs:
           find artifacts -type f -exec mv -t installers {} +
           ls -l installers
           .github/scripts/release-notes.sh "$GITHUB_REF_NAME" > notes.md
-          if ! compgen -G "installers/*.dmg" > /dev/null; then
-            echo "::warning::This release has no installer for macOS"
-            sed -i '/^| \*\*macOS\*\*/d' notes.md
-          fi
           options=(--draft --verify-tag --title "Griska $GITHUB_REF_NAME" --notes-file notes.md)
           # Versions before 1.0 are still being tried out.
           if [[ $GITHUB_REF_NAME == v0.* ]]; then options+=(--prerelease); fi

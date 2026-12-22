@@ -116,12 +116,6 @@ jobs:
             src-tauri/target/release/bundle/pacman/*.tar.gz
             src-tauri/target/release/bundle/pacman/PKGBUILD
 
-  macos:
-    name: macOS
-    # A release calls it by itself, so that it can go on without it.
-    if: ${{ !inputs.installers }}
-    uses: ./.github/workflows/macos.yml
-
   # With the compiler and the libraries of Arch, always the newest.
   arch:
     name: Arch Linux

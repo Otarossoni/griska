@@ -23,7 +23,6 @@ sed "s/VERSION/${tag#v}/g" <<'NOTES'
 | System | File |
 | --- | --- |
 | **Windows** | `Griska_VERSION_x64-setup.exe` (or the `.msi`) |
-| **macOS** 14.6 or newer, Apple Silicon | `Griska_VERSION_aarch64.dmg` |
 | **Ubuntu, Debian** | `Griska_VERSION_amd64.deb` |
 | **Fedora** | `Griska-VERSION-1.x86_64.rpm` |
 | **Arch Linux** | `Griska_VERSION_x86_64.tar.gz` and `PKGBUILD`, in the same folder. Then run `makepkg -si`. |
