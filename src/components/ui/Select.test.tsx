@@ -69,6 +69,8 @@ it("finds by every word, in any order, and Enter picks the first", async () => {
   await press(field()!, "Enter");
   expect(onChange).toHaveBeenCalledWith("google/gemini-pro");
   expect(field()).toBeNull();
+  // The closed menu gives the focus back in a timer. If late, it would close the next one.
+  await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector("button")));
   await open();
   expect(field()!.value).toBe("");
 });
