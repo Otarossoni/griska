@@ -3,7 +3,9 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ExportMenu, type TextFormat } from "@/components/ui/ExportMenu";
+import { ObsidianButton, SendAgainItem } from "@/components/ui/ObsidianButton";
 import { useI18n } from "@/i18n/i18n";
+import type { ObsidianNote } from "@/lib/use-obsidian-note";
 import { type Provider, providerNames, type Summary, type useSummary } from "@/lib/use-summary";
 
 type SummaryViewProps = {
@@ -14,6 +16,8 @@ type SummaryViewProps = {
   hasSpeech: boolean;
   isExporting: boolean;
   onExport: (format: TextFormat) => void;
+  /** `undefined` when it is not connected. */
+  obsidian?: ObsidianNote;
   onOpenIntegrations: () => void;
 };
 
@@ -24,6 +28,7 @@ export function SummaryView({
   hasSpeech,
   isExporting,
   onExport,
+  obsidian,
   onOpenIntegrations,
 }: SummaryViewProps) {
   const { t } = useI18n();
@@ -68,7 +73,10 @@ export function SummaryView({
               {texts.again}
             </Button>
           )}
-          <ExportMenu isExporting={isExporting} onExport={onExport} />
+          {obsidian && <ObsidianButton note={obsidian} />}
+          <ExportMenu isExporting={isExporting} onExport={onExport}>
+            {obsidian && <SendAgainItem note={obsidian} />}
+          </ExportMenu>
         </SummaryCard>
       ) : !provider ? (
         <Invitation title={texts.connectTitle} help={texts.connectHelp}>
@@ -137,7 +145,7 @@ function SummaryCard({ summary, children }: { summary: Summary; children: ReactN
           />
           {texts.madeBy(summary.model)}
         </p>
-        <div className="flex gap-2">{children}</div>
+        <div className="flex flex-wrap gap-2">{children}</div>
       </header>
       <div className="flex flex-col gap-6 px-5 py-5 text-base leading-[1.65] text-soft select-text">
         <p className="max-w-230 text-xl leading-[1.6] text-foreground">{summary.overview}</p>

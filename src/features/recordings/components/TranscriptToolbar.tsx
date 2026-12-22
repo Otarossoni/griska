@@ -1,18 +1,18 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronUp, ExternalLink, NotebookPen, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
-import { Button } from "@/components/ui/Button";
-import { ExportMenu, exportItemClass, type TextFormat } from "@/components/ui/ExportMenu";
+import { ExportMenu, type TextFormat } from "@/components/ui/ExportMenu";
+import { ObsidianButton, SendAgainItem } from "@/components/ui/ObsidianButton";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
 import type { useTranscriptSearch } from "@/lib/transcript-search";
+import type { ObsidianNote } from "@/lib/use-obsidian-note";
 
 type TranscriptToolbarProps = {
   search: ReturnType<typeof useTranscriptSearch>;
   isExporting: boolean;
   onExport: (format: TextFormat) => void;
   /** `undefined` when it is not connected. */
-  obsidian?: { isSent: boolean; isBusy: boolean; onSend: () => void; onOpen: () => void };
+  obsidian?: ObsidianNote;
   inputRef: Ref<HTMLInputElement>;
   className?: string;
 };
@@ -29,7 +29,7 @@ export function TranscriptToolbar({
   inputRef,
   className,
 }: TranscriptToolbarProps) {
-  const { transcript: texts, obsidian: obsidianTexts } = useI18n().t.recording;
+  const texts = useI18n().t.recording.transcript;
   const { term, hits, current } = search;
   const hasTerm = term.trim() !== "";
 
@@ -96,33 +96,9 @@ export function TranscriptToolbar({
         </span>
       </label>
       <span className="flex-1" />
-      {obsidian && (
-        <Button
-          size="sm"
-          disabled={obsidian.isBusy}
-          onClick={obsidian.isSent ? obsidian.onOpen : obsidian.onSend}
-        >
-          {obsidian.isSent ? (
-            <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <NotebookPen size={14} strokeWidth={1.75} aria-hidden="true" />
-          )}
-          {obsidian.isSent ? obsidianTexts.open : obsidianTexts.send}
-        </Button>
-      )}
+      {obsidian && <ObsidianButton note={obsidian} />}
       <ExportMenu isExporting={isExporting} onExport={onExport}>
-        {obsidian?.isSent && (
-          <>
-            <DropdownMenu.Separator className="mx-1 my-1.25 h-px bg-line" />
-            <DropdownMenu.Item
-              disabled={obsidian.isBusy}
-              onSelect={obsidian.onSend}
-              className={exportItemClass}
-            >
-              {obsidianTexts.sendAgain}
-            </DropdownMenu.Item>
-          </>
-        )}
+        {obsidian && <SendAgainItem note={obsidian} />}
       </ExportMenu>
     </div>
   );

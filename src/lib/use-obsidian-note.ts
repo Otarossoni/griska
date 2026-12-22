@@ -7,18 +7,29 @@ import type { Recording } from "./recording";
 /** Mirrors `Sending` in src-tauri/src/obsidian.rs. */
 type Sending = { status: "sent"; warning?: string } | { status: "exists"; renames: boolean };
 
+/** Mirrors `NoteKind` in src-tauri/src/library.rs. */
+export type NoteKind = "transcript" | "summary";
+
 /** What the user must agree to before a note is written. */
 export type NoteQuestion =
   | { kind: "replace"; renames: boolean }
   /** The note is no longer where it was. */
   | { kind: "missing" };
 
-/** The note of a recording in Obsidian. `undefined` when no vault is connected. */
-export function useObsidianNote(recording: Recording, vault: string | null, onNotice: Notify) {
+export type ObsidianNote = NonNullable<ReturnType<typeof useObsidianNote>>;
+
+/** A note of a recording in Obsidian. `undefined` when no vault is connected. */
+export function useObsidianNote(
+  recording: Recording,
+  kind: NoteKind,
+  vault: string | null,
+  onNotice: Notify,
+) {
   const { t } = useI18n();
   const [isBusy, setIsBusy] = useState(false);
   const [question, setQuestion] = useState<NoteQuestion>();
-  const { id, obsidian } = recording;
+  const { id } = recording;
+  const note = kind === "summary" ? recording.obsidianSummary : recording.obsidian;
 
   async function run(action: () => Promise<void>) {
     setIsBusy(true);
@@ -33,7 +44,7 @@ export function useObsidianNote(recording: Recording, vault: string | null, onNo
 
   const send = (replace: boolean) =>
     void run(async () => {
-      const result = await invoke<Sending>("send_to_obsidian", { id, replace });
+      const result = await invoke<Sending>("send_to_obsidian", { id, kind, replace });
       if (result.status === "exists") setQuestion({ kind: "replace", renames: result.renames });
       else if (result.warning) onNotice(result.warning);
       else onNotice(t.recording.obsidian.saved, "success");
@@ -41,12 +52,12 @@ export function useObsidianNote(recording: Recording, vault: string | null, onNo
 
   const open = () =>
     void run(async () => {
-      if (!(await invoke<boolean>("open_in_obsidian", { id }))) setQuestion({ kind: "missing" });
+      if (!(await invoke<boolean>("open_in_obsidian", { id, kind }))) setQuestion({ kind: "missing" });
     });
 
   if (!vault) return undefined;
   return {
-    isSent: obsidian?.state === "sent" && obsidian.vault === vault,
+    isSent: note?.state === "sent" && note.vault === vault,
     isBusy,
     onSend: () => send(false),
     onOpen: open,

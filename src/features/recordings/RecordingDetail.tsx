@@ -20,6 +20,7 @@ import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { FileInfoDialog } from "./components/FileInfoDialog";
 import { MiniPlayer } from "./components/MiniPlayer";
+import { NoteQuestions } from "./components/NoteQuestions";
 import { Player } from "./components/Player";
 import { RecordingMenu } from "./components/RecordingMenu";
 import { SummaryView } from "./components/SummaryView";
@@ -73,8 +74,8 @@ export function RecordingDetail({
   const exporting = useFolderAction("save_transcript", onError);
   const summary = useSummary(id);
   const exportingSummary = useFolderAction("save_summary", onError);
-  const obsidian = useObsidianNote(recording, obsidianVault, onError);
-  const question = obsidian?.question;
+  const obsidian = useObsidianNote(recording, "transcript", obsidianVault, onError);
+  const obsidianSummary = useObsidianNote(recording, "summary", obsidianVault, onError);
   const playerRef = useRef<HTMLDivElement>(null);
   const [isPlayerInView, setIsPlayerInView] = useState(true);
   const hasTranscript = transcription.lines !== undefined;
@@ -310,6 +311,7 @@ export function RecordingDetail({
               hasSpeech={transcription.lines.length > 0}
               isExporting={exportingSummary.isRunning}
               onExport={(format) => exportingSummary.start({ id, format })}
+              obsidian={obsidianSummary}
               onOpenIntegrations={onOpenIntegrations}
             />
           </Tabs.Content>
@@ -327,29 +329,8 @@ export function RecordingDetail({
         confirmLabel={t.common.delete}
         onConfirm={() => void remove()}
       />
-      <ConfirmDialog
-        isOpen={question?.kind === "replace"}
-        onOpenChange={() => obsidian?.onDismiss()}
-        title={texts.obsidian.replace.title}
-        description={
-          question?.kind === "replace" && question.renames
-            ? `${texts.obsidian.replace.description} ${texts.obsidian.replace.renames}`
-            : texts.obsidian.replace.description
-        }
-        cancelLabel={t.common.cancel}
-        confirmLabel={texts.obsidian.replace.confirm}
-        onConfirm={() => obsidian?.onConfirm()}
-      />
-      <ConfirmDialog
-        isOpen={question?.kind === "missing"}
-        onOpenChange={() => obsidian?.onDismiss()}
-        title={texts.obsidian.missing.title}
-        description={texts.obsidian.missing.description}
-        cancelLabel={t.common.cancel}
-        confirmLabel={texts.obsidian.missing.confirm}
-        confirmVariant="primary"
-        onConfirm={() => obsidian?.onConfirm()}
-      />
+      <NoteQuestions note={obsidian} />
+      <NoteQuestions note={obsidianSummary} />
     </div>
   );
 }

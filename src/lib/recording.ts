@@ -22,9 +22,14 @@ export type Recording = {
   waveform: number[];
   /** `pending` from the request to the end of the transcription. */
   transcription: "none" | "pending" | "done";
-  /** The note in Obsidian. `pending` when it could not be sent yet. */
-  obsidian?: { state: "pending" } | { state: "sent"; vault: string; note: string } | null;
+  /** The note of the transcript in Obsidian. */
+  obsidian?: SentNote | null;
+  /** The note of the summary. */
+  obsidianSummary?: SentNote | null;
 };
+
+/** `pending` when it could not be sent yet. */
+type SentNote = { state: "pending" } | { state: "sent"; vault: string; note: string };
 
 const coverTones = [
   "blue",

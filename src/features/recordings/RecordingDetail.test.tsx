@@ -301,7 +301,7 @@ it("sends the recording to Obsidian", async () => {
 
   await clickButton("Send to Obsidian");
 
-  expect(sends()).toEqual([["send_to_obsidian", { id: "a", replace: false }]]);
+  expect(sends()).toEqual([["send_to_obsidian", { id: "a", kind: "transcript", replace: false }]]);
   expect(onError).toHaveBeenCalledWith("Note saved in Obsidian.", "success");
 });
 
@@ -322,7 +322,7 @@ it("asks before replacing a note", async () => {
   await clickButton("Send to Obsidian");
   expect(document.querySelector("[role=alertdialog]")!.textContent).toContain("links");
   await clickButton("Replace");
-  expect(sends()[2]).toEqual(["send_to_obsidian", { id: "a", replace: true }]);
+  expect(sends()[2]).toEqual(["send_to_obsidian", { id: "a", kind: "transcript", replace: true }]);
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
 });
 
@@ -332,7 +332,7 @@ it("opens the note, and offers to send it again", async () => {
   await show({ obsidian: sent }, "/v");
 
   await clickButton("Open in Obsidian");
-  expect(invoke).toHaveBeenCalledWith("open_in_obsidian", { id: "a" });
+  expect(invoke).toHaveBeenCalledWith("open_in_obsidian", { id: "a", kind: "transcript" });
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
 
   await act(async () => {
@@ -352,7 +352,7 @@ it("offers to send a note that is gone", async () => {
   await clickButton("Open in Obsidian");
   await clickButton("Send again");
 
-  expect(sends()).toEqual([["send_to_obsidian", { id: "a", replace: false }]]);
+  expect(sends()).toEqual([["send_to_obsidian", { id: "a", kind: "transcript", replace: false }]]);
 });
 
 it("sends again to another vault", async () => {
@@ -383,7 +383,13 @@ const idle = { active: null, queued: [], errors: {} };
 /** Opens the tab of the summary. */
 async function showSummary(
   saved: unknown,
-  { provider = "openai" as "openai" | null, state = idle as unknown, said = lines as unknown } = {},
+  {
+    provider = "openai" as "openai" | null,
+    state = idle as unknown,
+    said = lines as unknown,
+    vault = null as string | null,
+    changes = {} as Partial<Recording>,
+  } = {},
 ) {
   onOpenIntegrations.mockReset();
   const usual = invoke.getMockImplementation()!;
@@ -393,7 +399,7 @@ async function showSummary(
     if (command === "get_transcript") return said;
     return usual(command, ...rest);
   });
-  await show({}, null, provider);
+  await show(changes, vault, provider);
   await choose(tab("Summary")!);
 }
 const pressText = (text: string) =>
@@ -513,4 +519,53 @@ it("a recording with nothing said has nothing to summarize", async () => {
   await showSummary(null, { said: [] });
 
   expect(container.querySelector('[role="tabpanel"][data-state="active"]')!.textContent).toBe("No speech found");
+});
+
+it("sends only the summary", async () => {
+  answer("send_to_obsidian", { status: "sent" });
+  // Without a provider: the summary is already here.
+  await showSummary(summary, { vault: "/v", provider: null });
+
+  await clickButton("Send to Obsidian");
+
+  expect(sends()).toEqual([["send_to_obsidian", { id: "a", kind: "summary", replace: false }]]);
+  expect(onError).toHaveBeenCalledWith("Note saved in Obsidian.", "success");
+});
+
+it("opens the note of the summary, which is not the one of the transcript", async () => {
+  answer("open_in_obsidian", true);
+  await showSummary(summary, { vault: "/v", changes: { obsidianSummary: sent } });
+
+  await clickButton("Open in Obsidian");
+  expect(invoke).toHaveBeenCalledWith("open_in_obsidian", { id: "a", kind: "summary" });
+
+  await choose(tab("Transcript")!);
+  expect(withText("button", "Send to Obsidian")).toBeDefined();
+  expect(withText("button", "Open in Obsidian")).toBeUndefined();
+});
+
+it("asks before replacing the note of the summary", async () => {
+  answer("send_to_obsidian", { status: "exists", renames: false }, { status: "sent" });
+  await showSummary(summary, { vault: "/v", changes: { obsidianSummary: sent } });
+
+  await act(async () => {
+    container
+      .querySelector('button[aria-label="Export"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await act(async () => withText('[role="menuitem"]', "Send to Obsidian again")!.click());
+  await clickButton("Replace");
+
+  expect(sends().at(-1)).toEqual([
+    "send_to_obsidian",
+    { id: "a", kind: "summary", replace: true },
+  ]);
+});
+
+it("has nothing to send without a summary or a vault", async () => {
+  await showSummary(null, { vault: "/v" });
+  expect(withText("button", "Send to Obsidian")).toBeUndefined();
+
+  await showSummary(summary);
+  expect(container.textContent).not.toContain("Obsidian");
 });
