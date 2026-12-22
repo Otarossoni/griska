@@ -61,18 +61,15 @@ export function SummaryView({
         </div>
       )}
       {summary ? (
-        <>
-          <div className="flex justify-end gap-2">
-            {provider && !isBusy && (
-              <Button size="sm" onClick={() => setIsAsking(true)}>
-                <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-                {texts.again}
-              </Button>
-            )}
-            <ExportMenu isExporting={isExporting} onExport={onExport} />
-          </div>
-          <SummaryText summary={summary} />
-        </>
+        <SummaryCard summary={summary}>
+          {provider && !isBusy && (
+            <Button size="sm" onClick={() => setIsAsking(true)}>
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+              {texts.again}
+            </Button>
+          )}
+          <ExportMenu isExporting={isExporting} onExport={onExport} />
+        </SummaryCard>
       ) : !provider ? (
         <Invitation title={texts.connectTitle} help={texts.connectHelp}>
           <Button variant="primary" onClick={onOpenIntegrations}>
@@ -124,29 +121,50 @@ function Invitation({
   );
 }
 
-function SummaryText({ summary }: { summary: Summary }) {
+/** `children` are the actions. */
+function SummaryCard({ summary, children }: { summary: Summary; children: ReactNode }) {
   const texts = useI18n().t.recording.summary;
 
   return (
-    <article className="flex max-w-180 flex-col gap-5 text-base leading-[1.65] text-soft select-text">
-      <p>{summary.overview}</p>
-      {/* The same title may come twice. */}
-      {summary.sections.map(({ title, paragraphs, bullets }, index) => (
-        <section key={index} className="flex flex-col gap-2">
-          <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-          {paragraphs.map((paragraph, at) => (
-            <p key={at}>{paragraph}</p>
-          ))}
-          {bullets.length > 0 && (
-            <ul className="flex list-disc flex-col gap-1 pl-5">
-              {bullets.map((bullet, at) => (
-                <li key={at}>{bullet}</li>
+    <article className="@container overflow-hidden rounded-xl border border-line bg-surface-translucent">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-line px-5 py-3">
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Sparkles
+            size={16}
+            strokeWidth={1.75}
+            aria-hidden="true"
+            className="shrink-0 text-primary"
+          />
+          {texts.madeBy(summary.model)}
+        </p>
+        <div className="flex gap-2">{children}</div>
+      </header>
+      <div className="flex flex-col gap-6 px-5 py-5 text-base leading-[1.65] text-soft select-text">
+        <p className="max-w-230 text-xl leading-[1.6] text-foreground">{summary.overview}</p>
+        {/* The same title may come twice. */}
+        {summary.sections.map(({ title, paragraphs, bullets }, index) => (
+          <section
+            key={index}
+            className="grid gap-x-8 gap-y-2.5 border-t border-line pt-5 @3xl:grid-cols-[180px_1fr]"
+          >
+            <h3 className="text-lg leading-[1.6] font-semibold text-foreground">{title}</h3>
+            <div className="flex max-w-180 flex-col gap-2.5">
+              {paragraphs.map((paragraph, at) => (
+                <p key={at}>{paragraph}</p>
               ))}
-            </ul>
-          )}
-        </section>
-      ))}
-      <p className="text-sm text-muted">{texts.madeBy(summary.model)}</p>
+              {bullets.length > 0 && (
+                <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-primary">
+                  {bullets.map((bullet, at) => (
+                    <li key={at} className="pl-1">
+                      {bullet}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
     </article>
   );
 }
