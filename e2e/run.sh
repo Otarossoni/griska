@@ -30,6 +30,12 @@ mkdir -p "$XDG_CONFIG_HOME/com.otarossoni.griska"
 echo '{"confirmStop":false,"transcription":"manual","pillMode":"busy","pillPosition":"bottom-right","shortcuts":false}' \
   >"$XDG_CONFIG_HOME/com.otarossoni.griska/settings.json"
 
+# Instead of the programs of the system, which are not here. Keeps what the app asked to open.
+mkdir -p "$RUN/bin"
+printf '#!/bin/sh\necho "$1" >>"%s/opened"\n' "$RUN" >"$RUN/bin/xdg-open"
+chmod +x "$RUN/bin/xdg-open"
+export PATH="$RUN/bin:$PATH"
+
 PIDS=()
 cleanup() {
   for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done

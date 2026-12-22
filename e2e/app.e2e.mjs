@@ -2,6 +2,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { Key, openApp, sleep, waitFor } from "./webdriver.mjs";
 
 const RUN = process.env.E2E_RUN;
@@ -302,6 +303,105 @@ describe("the settings", () => {
     await waitText("Virtual_Microphone", 30_000);
     assert.equal((await app.invoke("get_settings")).audioFormat, "wav");
     assert.equal((await recordings()).length, 1);
+  });
+});
+
+describe("Obsidian", () => {
+  const vault = `${RUN}/vault`;
+  const notes = () => (existsSync(`${vault}/Griska`) ? readdirSync(`${vault}/Griska`).sort() : []);
+
+  async function transcribed(title) {
+    await record(3);
+    await click("Stop recording");
+    await waitText("was saved.");
+    const { id } = await converted();
+    await app.invoke("rename_recording", { id, title });
+    await click("Transcribe");
+    await waitFor(app, () => /budget|planning|meeting/i.test(document.querySelector("main")?.innerText ?? ""), {
+      timeout: 120_000,
+      label: "transcript",
+    });
+    return id;
+  }
+
+  async function until(condition, label) {
+    for (let i = 0; i < 40 && !(await condition()); i += 1) await sleep(250);
+    assert.ok(await condition(), label);
+  }
+
+  test("connects the vault that Obsidian knows", async () => {
+    mkdirSync(`${vault}/.obsidian`, { recursive: true });
+    mkdirSync(`${process.env.XDG_CONFIG_HOME}/obsidian`, { recursive: true });
+    writeFileSync(
+      `${process.env.XDG_CONFIG_HOME}/obsidian/obsidian.json`,
+      JSON.stringify({ vaults: { a: { path: vault, ts: 1 } } }),
+    );
+    await goTo("Settings");
+    await click("Integrations");
+    await waitText("Save your transcripts as notes in your vault.");
+    await click("Connect");
+    await click(vault, { within: '[role="dialog"]' });
+    await waitText("Disconnect");
+    const settings = await app.invoke("get_settings");
+    assert.equal(settings.obsidianVault, vault);
+    assert.equal(settings.obsidianFolder, "Griska");
+  });
+
+  test("a transcription becomes a note, which opens and is only replaced when asked to", async () => {
+    const id = await transcribed("Planning: #1");
+    await until(() => notes().length === 1, "the note");
+    const [name] = notes();
+    assert.match(name, /^\d{4}-\d\d-\d\d Planning- -1\.md$/);
+    assert.deepEqual(readdirSync(vault).sort(), [".obsidian", "Griska"], "nothing loose in the vault");
+    const note = `${vault}/Griska/${name}`;
+    const written = readFileSync(note, "utf8");
+    assert.ok(written.startsWith('---\ntitle: "Planning: #1"\ndate: '), written);
+    assert.ok(written.includes(`griska_id: "${id}"`), written);
+    assert.match(written, /budget|planning|meeting/i);
+
+    await click("Open in Obsidian");
+    const opened = () => (existsSync(`${RUN}/opened`) ? readFileSync(`${RUN}/opened`, "utf8") : "");
+    await until(() => opened().includes("obsidian://open?path="), "the address");
+    assert.equal(decodeURIComponent(opened().trim().split("path=")[1]), note);
+
+    writeFileSync(note, `${written}\nMine\n`);
+    assert.deepEqual(await app.invoke("send_to_obsidian", { id, replace: false }), { status: "exists", renames: false });
+    assert.ok(readFileSync(note, "utf8").endsWith("Mine\n"));
+    assert.deepEqual(await app.invoke("send_to_obsidian", { id, replace: true }), { status: "sent" });
+    assert.equal(readFileSync(note, "utf8"), written);
+
+    const template = `${RUN}/Meeting.md`;
+    writeFileSync(template, "**When**: {{date:YYYY}}\n\n{{transcript}}\n\n## Decisions\n");
+    const settings = await app.invoke("get_settings");
+    await app.invoke("save_settings", { settings: { ...settings, obsidianTemplate: template } });
+    await app.invoke("send_to_obsidian", { id, replace: true });
+    const followed = readFileSync(note, "utf8");
+    assert.match(followed, /^---\ngriska_id: "[^"]+"\n---\n\*\*When\*\*: \d{4}\n\n\*\*\[0:0\d\] You:\*\* .+/);
+    assert.ok(followed.endsWith("\n\n## Decisions\n"), followed);
+  });
+
+  test("waits for a vault that is away", async () => {
+    renameSync(vault, `${vault}-away`);
+    await transcribed("Away");
+    await waitText("The Obsidian vault was not found.");
+    assert.ok(!existsSync(vault), "the vault is not created");
+
+    // Sending any other by hand shows that it is back.
+    renameSync(`${vault}-away`, vault);
+    const planning = (await recordings()).find(({ title }) => title === "Planning: #1");
+    await app.invoke("send_to_obsidian", { id: planning.id, replace: true });
+    await until(() => notes().length === 2, "the note that was waiting");
+
+    renameSync(vault, `${vault}-away`);
+    await transcribed("Away again");
+    await waitText("The Obsidian vault was not found.");
+    renameSync(`${vault}-away`, vault);
+    await app.close();
+    app = await openApp(process.env.APP);
+    await until(() => notes().length === 3, "the note after opening again");
+
+    const settings = await app.invoke("get_settings");
+    await app.invoke("save_settings", { settings: { ...settings, obsidianVault: null } });
   });
 });
 
