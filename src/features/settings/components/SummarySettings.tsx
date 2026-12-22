@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useI18n } from "@/i18n/i18n";
 import type { Notify } from "@/lib/notices";
 import type { Settings } from "@/lib/use-settings";
-import { type ProviderModel, providerNames } from "@/lib/use-summary";
+import { type Provider, type ProviderModel, providerLabels } from "@/lib/use-summary";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderDialog } from "./ProviderDialog";
 import { SettingRow } from "./SettingsCard";
@@ -59,6 +59,19 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
       save({ summaryProvider: null, summaryModel: null, summaryAuto: false });
     });
 
+  /** The new key is already saved. */
+  function connect(next: Provider, nextModel: string) {
+    // They may be of another account.
+    setModels(undefined);
+    if (!provider || provider === next) {
+      save({ summaryProvider: next, summaryModel: nextModel });
+      return;
+    }
+    // The other account must be charged alone only if the user asks again.
+    save({ summaryProvider: next, summaryModel: nextModel, summaryAuto: false });
+    void run(() => invoke("disconnect_provider", { provider }));
+  }
+
   // The one in use stays on the screen, even when the provider no longer has it.
   const options = [...(models ?? [])];
   if (model && !options.some(({ id }) => id === model)) {
@@ -103,9 +116,9 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
       </div>
       {settings && provider && (
         <div className="flex flex-col divide-y divide-line-subtle border-t border-line px-4.5">
-          <SettingRow label={texts.provider} help={providerNames[provider]}>
+          <SettingRow label={texts.provider} help={providerLabels[provider]}>
             <Button disabled={isBusy} onClick={() => setIsConnecting(true)}>
-              {texts.changeKey}
+              {texts.change}
             </Button>
           </SettingRow>
           <SettingRow label={texts.model} help={isBusy ? texts.checking : texts.prices}>
@@ -129,8 +142,8 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
       {isConnecting && (
         <ProviderDialog
           onClose={() => setIsConnecting(false)}
-          currentModel={model ?? null}
-          onConnect={(summaryProvider, summaryModel) => save({ summaryProvider, summaryModel })}
+          current={provider ? { provider, model: model ?? null } : null}
+          onConnect={connect}
         />
       )}
     </section>

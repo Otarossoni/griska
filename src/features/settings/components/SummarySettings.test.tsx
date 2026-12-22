@@ -49,16 +49,16 @@ async function typeKey(key: string) {
   });
 }
 
-/** Picks in the menu of the models. */
-async function pick(model: string) {
-  const menu = [...document.querySelectorAll("button")].find((element) =>
-    element.getAttribute("aria-label")?.startsWith("Model:"),
+/** Picks in the menu of the models, or in another one. */
+async function pick(option: string, label = "Model") {
+  const menu = [...(dialog() ?? document).querySelectorAll("button")].find((element) =>
+    element.getAttribute("aria-label")?.startsWith(`${label}:`),
   )!;
   await act(async () => {
     menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
   const item = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].find((element) =>
-    element.textContent!.startsWith(model),
+    element.textContent!.startsWith(option),
   )!;
   await act(async () => item.click());
 }
@@ -186,7 +186,7 @@ it("keeps the chosen model on the screen when the list fails", async () => {
 
 it("a new key keeps the model", async () => {
   await show(connected);
-  await click("Change key");
+  await click("Change");
   await typeKey("sk-b");
   await click("Continue");
 
@@ -203,7 +203,7 @@ it("a new key keeps the model", async () => {
 
 it("a new key that cannot make summaries does not take the place of the old one", async () => {
   await show(connected, { check_model: new Error("Not allowed") });
-  await click("Change key");
+  await click("Change");
   await typeKey("sk-b");
   await click("Continue");
 
@@ -236,7 +236,7 @@ it("giving up during the test of the key or the model connects nothing", async (
     let finish = (_: unknown) => {};
     const waiting = new Promise((resolve) => (finish = resolve));
     await show(settings, { [step]: waiting });
-    await click(step === "check_provider" ? "Change key" : "Connect");
+    await click(step === "check_provider" ? "Change" : "Connect");
     await typeKey("sk-b");
     await click("Continue");
     if (step === "check_model") {
@@ -276,4 +276,107 @@ it("automatic summaries start off", async () => {
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   await act(async () => toggle.click());
   expect(save).toHaveBeenCalledWith({ summaryAuto: true });
+});
+
+it("connects Claude", async () => {
+  await show();
+  await click("Connect");
+  await pick("Claude", "Provider");
+  await typeKey("sk-ant-a");
+  await click("Continue");
+  await pick("m-2");
+  await click("Connect", dialog()!);
+
+  const key = { provider: "anthropic", key: "sk-ant-a" };
+  const commands = invoke.mock.calls.filter(([name]) => /_(provider|model)$/.test(name));
+  expect(commands).toEqual([
+    ["check_provider", key],
+    ["check_model", { ...key, model: "m-2" }],
+    ["connect_provider", key],
+  ]);
+  expect(save).toHaveBeenCalledWith({ summaryProvider: "anthropic", summaryModel: "m-2" });
+});
+
+it("each provider has its own terms and pages", async () => {
+  await show();
+  await click("Connect");
+  expect(dialog()!.textContent).toContain("ChatGPT");
+  await pick("Claude", "Provider");
+
+  expect(dialog()!.textContent).toContain("sent to Anthropic");
+  expect(dialog()!.textContent).not.toContain("ChatGPT");
+  await click("Create a key");
+  await typeKey("sk-ant-a");
+  await click("Continue");
+  await click("See prices");
+  expect(called("open_link").map(([, { link }]) => link)).toEqual([
+    "anthropickeys",
+    "anthropicpricing",
+  ]);
+});
+
+it("a key is never sent to another provider", async () => {
+  await show();
+  await click("Connect");
+  await typeKey("sk-a");
+  await pick("Claude", "Provider");
+
+  expect(keyField().value).toBe("");
+  expect(button("Continue").disabled).toBe(true);
+});
+
+it("another provider takes the place of the old one", async () => {
+  await show({ ...connected, summaryAuto: true });
+  await click("Change");
+  await pick("Claude", "Provider");
+  await typeKey("sk-ant-a");
+  await click("Continue");
+  // Even with the same name, it is a model of someone else.
+  expect(called("check_model")).toHaveLength(0);
+  await pick("m-1");
+  await click("Connect", dialog()!);
+
+  expect(save.mock.calls).toEqual([
+    [{ summaryProvider: "anthropic", summaryModel: "m-1", summaryAuto: false }],
+  ]);
+  expect(called("disconnect_provider")).toEqual([["disconnect_provider", { provider: "openai" }]]);
+  const order = invoke.mock.calls.map(([name]) => name);
+  expect(order.indexOf("connect_provider")).toBeLessThan(order.indexOf("disconnect_provider"));
+});
+
+it("another provider that fails leaves the old one connected", async () => {
+  await show(connected, { connect_provider: new Error("Locked") });
+  await click("Change");
+  await pick("Claude", "Provider");
+  await typeKey("sk-ant-a");
+  await click("Continue");
+  await pick("m-1");
+  await click("Connect", dialog()!);
+
+  expect(dialog()!.textContent).toContain("Locked");
+  expect(called("disconnect_provider")).toHaveLength(0);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("forgets the models of the old provider", async () => {
+  await show(connected);
+  await pick("m-1");
+  await click("Change");
+  await pick("Claude", "Provider");
+  await typeKey("sk-ant-a");
+  await click("Continue");
+  await pick("m-1");
+  await click("Connect", dialog()!);
+  await show(
+    { summaryProvider: "anthropic", summaryModel: "m-1" },
+    { list_provider_models: new Promise(() => {}) },
+  );
+  await act(async () => {
+    container
+      .querySelector('button[aria-label^="Model:"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+
+  const items = [...document.querySelectorAll("[role=menuitemradio]")];
+  expect(items.map((item) => item.textContent)).toEqual(["m-1"]);
 });

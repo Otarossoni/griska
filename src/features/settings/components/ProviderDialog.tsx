@@ -5,25 +5,31 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useI18n } from "@/i18n/i18n";
-import { type Provider, type ProviderModel, providerNames } from "@/lib/use-summary";
+import { type Provider, type ProviderModel, providerLabels, providerNames } from "@/lib/use-summary";
 import { ModelSelect } from "./ModelSelect";
 
 type ProviderDialogProps = {
   onClose: () => void;
-  /** The one in use, which a new key keeps when it can. */
-  currentModel: string | null;
+  /** What is in use, if anything. A new key of the same provider keeps the model when it can. */
+  current: { provider: Provider; model: string | null } | null;
   /** The key is already saved. */
   onConnect: (provider: Provider, model: string) => void;
 };
+
+const options = (Object.keys(providerLabels) as Provider[]).map((value) => ({
+  value,
+  label: providerLabels[value],
+}));
 
 const linkClass =
   "flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline";
 
 /** Asks for the key and then for the model, and tests both. Mounted only while open, so that the key is forgotten. */
-export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDialogProps) {
+export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogProps) {
   const { t } = useI18n();
   const texts = t.settings.summaries;
-  const [provider, setProvider] = useState<Provider>("openai");
+  const [provider, setProvider] = useState<Provider>(current?.provider ?? "openai");
+  const currentModel = current?.provider === provider ? current.model : null;
   const [key, setKey] = useState("");
   /** `undefined` until the key is accepted. */
   const [models, setModels] = useState<ProviderModel[]>();
@@ -84,8 +90,17 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
     }
   }
 
-  const open = (link: "openaikeys" | "openaipricing") =>
-    void invoke("open_link", { link }).catch((reason: unknown) => setError(String(reason)));
+  function changeProvider(next: Provider) {
+    setProvider(next);
+    // It must never be sent to another company.
+    setKey("");
+    setError(undefined);
+  }
+
+  const open = (page: "keys" | "pricing") =>
+    void invoke("open_link", { link: `${provider}${page}` }).catch((reason: unknown) =>
+      setError(String(reason)),
+    );
 
   return (
     <Dialog.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -112,7 +127,7 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
             {models ? (
               <div className="flex items-center justify-between gap-4">
                 <ModelSelect value={model} models={models} onChange={setModel} disabled={isBusy} />
-                <button type="button" onClick={() => open("openaipricing")} className={linkClass}>
+                <button type="button" onClick={() => open("pricing")} className={linkClass}>
                   {texts.seePrices}
                   <ExternalLink size={13} aria-hidden="true" />
                 </button>
@@ -124,15 +139,15 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
                   <Select
                     label={texts.provider}
                     value={provider}
-                    options={[{ value: "openai", label: providerNames.openai }]}
-                    onChange={setProvider}
+                    options={options}
+                    onChange={changeProvider}
                     disabled={isBusy}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <span className="flex items-center justify-between text-md">
                     <label htmlFor="provider-key">{texts.key}</label>
-                    <button type="button" onClick={() => open("openaikeys")} className={linkClass}>
+                    <button type="button" onClick={() => open("keys")} className={linkClass}>
                       {texts.createKey}
                       <ExternalLink size={13} aria-hidden="true" />
                     </button>
@@ -150,7 +165,7 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
                 </div>
                 <p className="flex gap-2.5 text-sm leading-[1.5] text-muted">
                   <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
-                  {texts.sends(providerNames[provider])}
+                  {texts.sends(providerNames[provider])} {texts.terms[provider]}
                 </p>
               </>
             )}
