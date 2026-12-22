@@ -252,8 +252,13 @@ pub fn save_summary(
 /// The name suggested when saving the summary of a recording. Not the one of the transcript, which
 /// may go to the same folder.
 pub fn summary_file_name(title: &str, id: &str, format: TranscriptFormat) -> String {
-    let name = folder_name(title, id);
-    format!("{name} - {}.{}", tr().summary_name, format.extension())
+    let name = summary_title(&folder_name(title, id));
+    format!("{name}.{}", format.extension())
+}
+
+/// Tells the summary of a recording from its transcript.
+fn summary_title(title: &str) -> String {
+    format!("{} - {title}", tr().summary_name)
 }
 
 /// Every audio file, even of a recording whose metadata is damaged.
@@ -375,7 +380,7 @@ fn summary_as_text(metadata: &Metadata, summary: &Summary) -> String {
     let body = summary_body(&summary.content, "", one_line);
     format!(
         "{}\n{}\n\n{body}\n",
-        metadata.title,
+        summary_title(&metadata.title),
         recorded_date(metadata)
     )
 }
@@ -384,7 +389,8 @@ fn summary_as_markdown(metadata: &Metadata, summary: &Summary) -> String {
     let body = summary_body(&summary.content, "## ", |text| {
         escape_markdown(&one_line(text))
     });
-    format!("{}\n{body}\n", markdown_heading(metadata))
+    let title = summary_title(&metadata.title);
+    format!("{}\n{body}\n", markdown_heading(&title, metadata))
 }
 
 /// `write` prepares each text, and `mark` goes before the titles.
@@ -410,11 +416,11 @@ fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn markdown_heading(metadata: &Metadata) -> String {
+fn markdown_heading(title: &str, metadata: &Metadata) -> String {
     let catalog = tr();
     format!(
         "# {}\n\n- **{}:** {}\n- **{}:** {}\n",
-        escape_markdown(&metadata.title),
+        escape_markdown(title),
         catalog.markdown_date,
         recorded_date(metadata),
         catalog.markdown_duration,
@@ -426,7 +432,7 @@ fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
     let catalog = tr();
     let mut text = format!(
         "{}\n## {}\n",
-        markdown_heading(metadata),
+        markdown_heading(&metadata.title, metadata),
         catalog.markdown_transcript,
     );
     if transcript.lines.is_empty() {
@@ -820,12 +826,12 @@ mod tests {
     fn writes_a_summary_as_markdown() {
         assert_eq!(
             saved_summary("Lançar a 0.1.0", TranscriptFormat::Markdown),
-            "# Pauta \\#1\n\n- **Data:** 2026-12-21 14:30\n- **Duração:** 2:10\n\n\
+            "# Resumo - Pauta \\#1\n\n- **Data:** 2026-12-21 14:30\n- **Duração:** 2:10\n\n\
              Texto.\n\n## Decisões\n\n- Lançar a 0.1.0\n"
         );
         assert_eq!(
             summary_file_name("a/b", "id", TranscriptFormat::Markdown),
-            "a-b - Resumo.md"
+            "Resumo - a-b.md"
         );
     }
 
@@ -833,7 +839,7 @@ mod tests {
     fn writes_a_summary_as_text() {
         assert_eq!(
             saved_summary("Lançar a *0.1.0*", TranscriptFormat::Text),
-            "Pauta #1\n2026-12-21 14:30\n\nTexto.\n\nDecisões\n\n- Lançar a *0.1.0*\n"
+            "Resumo - Pauta #1\n2026-12-21 14:30\n\nTexto.\n\nDecisões\n\n- Lançar a *0.1.0*\n"
         );
     }
 

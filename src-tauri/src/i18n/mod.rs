@@ -329,7 +329,7 @@ pub struct Catalog {
     pub markdown_date: &'static str,
     pub markdown_duration: &'static str,
     pub markdown_transcript: &'static str,
-    /// Goes in the name of the file of a summary.
+    /// Goes before the title of the recording, in the name and at the top of the file of a summary.
     pub summary_name: &'static str,
     pub summary_choose_file: &'static str,
     /// With `{file}`.
