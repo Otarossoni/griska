@@ -1,4 +1,4 @@
-//! Transcripts as notes in an Obsidian vault, which is a folder with Markdown files. A note belongs
+//! Transcripts and summaries as notes in an Obsidian vault, which is a folder with Markdown files. A note belongs
 //! to the user once it is there: the app only replaces it when asked to.
 
 use std::{
@@ -14,15 +14,20 @@ use serde::Serialize;
 
 use crate::i18n::{default_title_without_date, fill, tr};
 use crate::{
-    export::{candidates, escape_markdown, folder_name, format_duration, speaker, PARTIAL_SUFFIX},
-    library::{Library, LibraryError, Metadata, ObsidianNote, TranscriptionState},
+    export::{
+        candidates, escape_markdown, folder_name, format_duration, one_line, speaker, summary_body,
+        summary_title, PARTIAL_SUFFIX,
+    },
+    library::{Library, LibraryError, Metadata, NoteKind, ObsidianNote, TranscriptionState},
     note_template::{render, Formats, Values},
+    summary::Summary,
     transcription::transcript::Transcript,
 };
 
 /// What Obsidian creates in every vault.
 const VAULT_MARK: &str = ".obsidian";
-const ID_PROPERTY: &str = "griska_id:";
+/// Where a note of a summary points to the one of the transcript.
+const LINK_PROPERTY: &str = "transcript";
 
 /// One at a time, so that two never choose the same name.
 static SENDING: Mutex<()> = Mutex::new(());
@@ -33,8 +38,58 @@ pub struct Target {
     pub vault: PathBuf,
     /// Relative to the vault.
     pub folder: String,
-    /// Markdown file that the notes follow.
+    /// Markdown file that the notes of the transcripts follow.
     pub template: Option<PathBuf>,
+    pub summary_template: Option<PathBuf>,
+}
+
+impl NoteKind {
+    /// The property with the recording that the note is of. Not the same for the two, so that one
+    /// is never taken for the other.
+    fn id_property(self) -> &'static str {
+        match self {
+            Self::Transcript => "griska_id",
+            Self::Summary => "griska_summary_id",
+        }
+    }
+}
+
+/// What a note says, besides what every note of a recording has.
+struct Draft {
+    kind: NoteKind,
+    title: String,
+    /// Markdown.
+    content: String,
+    /// As `name: value`.
+    properties: Vec<String>,
+}
+
+impl Draft {
+    fn of_transcript(metadata: &Metadata, transcript: &Transcript) -> Self {
+        Self {
+            kind: NoteKind::Transcript,
+            title: metadata.title.clone(),
+            content: said(transcript),
+            properties: vec![id_of(metadata, NoteKind::Transcript)],
+        }
+    }
+
+    /// `link` is the one to the transcript, when it is in the vault.
+    fn of_summary(metadata: &Metadata, summary: &Summary, link: Option<&str>) -> Self {
+        let body = summary_body(&summary.content, "## ", |text| escape(&one_line(text)));
+        let mut properties = vec![id_of(metadata, NoteKind::Summary)];
+        properties.extend(link.map(|link| format!("{LINK_PROPERTY}: {}", quoted(link))));
+        Self {
+            kind: NoteKind::Summary,
+            title: summary_title(&metadata.title),
+            content: format!("{body}\n"),
+            properties,
+        }
+    }
+}
+
+fn id_of(metadata: &Metadata, kind: NoteKind) -> String {
+    format!("{}: {}", kind.id_property(), quoted(&metadata.id))
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -138,10 +193,11 @@ fn check_folder(folder: &str) -> Result<(), SendError> {
     }
 }
 
-/// Writes the note of a recording. One that is already there is only replaced with `replace`.
+/// Writes a note of a recording. One that is already there is only replaced with `replace`.
 pub fn send(
     library: &Library,
     target: &Target,
+    kind: NoteKind,
     id: &str,
     replace: bool,
 ) -> Result<Sending, SendError> {
@@ -153,28 +209,40 @@ pub fn send(
     check_folder(&target.folder)?;
 
     let metadata = library.load(id)?;
-    let name = note_name(&metadata);
-    let existing = existing_note(&metadata)
-        .filter(|note| note.starts_with(&target.vault))
-        .or_else(|| unrecorded_note(target, &name, id));
+    let name = note_name(&metadata, kind);
+    let existing = find_note(target, &metadata, kind);
     let renames = existing
         .as_deref()
         .is_some_and(|note| !is_named(note, &name));
     if let (Some(note), false) = (&existing, replace) {
-        record(library, target, id, note)?;
+        record(library, target, kind, id, note)?;
         return Ok(Sending::Exists { renames });
     }
 
-    let transcript = library.load_transcript(id)?;
-    let template = target.template.as_deref().map(fs::read_to_string);
+    let (draft, template) = match kind {
+        NoteKind::Transcript => (
+            Draft::of_transcript(&metadata, &library.load_transcript(id)?),
+            &target.template,
+        ),
+        NoteKind::Summary => {
+            let summary = library.load_summary(id).ok_or(LibraryError::NotFound)?;
+            let link = find_note(target, &metadata, NoteKind::Transcript)
+                .and_then(|note| link_to(&target.vault, &note));
+            (
+                Draft::of_summary(&metadata, &summary, link.as_deref()),
+                &target.summary_template,
+            )
+        }
+    };
+    let template = template.as_deref().map(fs::read_to_string);
     // Without the template, the meeting still has its note.
     let warning = matches!(template, Some(Err(_))).then(|| tr().obsidian_template_missing);
     let text = match template {
         Some(Ok(template)) => {
             let formats = Formats::of_vault(&target.vault);
-            templated_text(&template, &formats, &metadata, &transcript)
+            templated_text(&template, &formats, &metadata, &draft)
         }
-        _ => note_text(&metadata, &transcript),
+        _ => note_text(&metadata, &draft),
     };
     // It stays where the user left it, even if the folder in the settings is another now.
     let folder = match existing.as_deref().and_then(Path::parent) {
@@ -185,7 +253,7 @@ pub fn send(
     let replaced = existing.as_deref().filter(|_| !renames);
     let note = write_note(&folder, &name, &text, replaced)?;
 
-    record(library, target, id, &note)?;
+    record(library, target, kind, id, &note)?;
     // Last, so that a failure never leaves the user without a note.
     if let (Some(old), true) = (existing, renames) {
         fs::remove_file(old)?;
@@ -194,39 +262,60 @@ pub fn send(
 }
 
 /// Keeps where the note is.
-fn record(library: &Library, target: &Target, id: &str, note: &Path) -> Result<(), LibraryError> {
+fn record(
+    library: &Library,
+    target: &Target,
+    kind: NoteKind,
+    id: &str,
+    note: &Path,
+) -> Result<(), LibraryError> {
     let sent = Some(ObsidianNote::Sent {
         vault: target.vault.clone(),
         note: note.strip_prefix(&target.vault).unwrap_or(note).to_owned(),
     });
-    if library.load(id)?.obsidian != sent {
-        library.update(id, |metadata| metadata.obsidian = sent)?;
+    if library.load(id)?.note(kind) != sent.as_ref() {
+        library.update(id, |metadata| *metadata.note_mut(kind) = sent)?;
     }
     Ok(())
 }
 
+/// The note that is in the vault now.
+fn find_note(target: &Target, metadata: &Metadata, kind: NoteKind) -> Option<PathBuf> {
+    existing_note(metadata, kind)
+        .filter(|note| note.starts_with(&target.vault))
+        .or_else(|| unrecorded_note(target, metadata, kind))
+}
+
+/// A link of Obsidian. `None` when the folder has what cannot be in one.
+fn link_to(vault: &Path, note: &Path) -> Option<String> {
+    let note = note.strip_prefix(vault).ok()?.with_extension("");
+    let names: Option<Vec<&str>> = note.iter().map(|name| name.to_str()).collect();
+    let path = names?.join("/");
+    (!path.contains(['[', ']', '#', '^', '|'])).then(|| format!("[[{path}]]"))
+}
+
 /// The note of a recording that does not know about it: the vault moved, or the app closed before
 /// it was recorded.
-fn unrecorded_note(target: &Target, name: &str, id: &str) -> Option<PathBuf> {
+fn unrecorded_note(target: &Target, metadata: &Metadata, kind: NoteKind) -> Option<PathBuf> {
     let folder = target.vault.join(&target.folder);
-    candidates(name)
+    candidates(&note_name(metadata, kind))
         .map(|name| folder.join(format!("{name}.md")))
         .take_while(|path| path.symlink_metadata().is_ok())
-        .find(|path| id_in(path).as_deref() == Some(id))
+        .find(|path| id_in(path, kind).as_ref() == Some(&metadata.id))
 }
 
 /// The note that was sent. `None` when it was never sent, was moved or is of another recording.
-pub fn existing_note(metadata: &Metadata) -> Option<PathBuf> {
-    let Some(ObsidianNote::Sent { vault, note }) = &metadata.obsidian else {
+pub fn existing_note(metadata: &Metadata, kind: NoteKind) -> Option<PathBuf> {
+    let Some(ObsidianNote::Sent { vault, note }) = metadata.note(kind) else {
         return None;
     };
     let path = vault.join(note);
-    (id_in(&path)? == metadata.id).then_some(path)
+    (id_in(&path, kind)? == metadata.id).then_some(path)
 }
 
 /// The recording that a note says it is of. Obsidian writes the properties again when the user
 /// changes them, and may leave the quotes out.
-fn id_in(note: &Path) -> Option<String> {
+fn id_in(note: &Path, kind: NoteKind) -> Option<String> {
     let mut lines = BufReader::new(File::open(note).ok()?)
         .lines()
         .map_while(Result::ok);
@@ -236,7 +325,10 @@ fn id_in(note: &Path) -> Option<String> {
     lines
         .take_while(|line| line.trim_end() != "---")
         .find_map(|line| {
-            let value = line.strip_prefix(ID_PROPERTY)?.trim();
+            let value = line
+                .strip_prefix(kind.id_property())?
+                .strip_prefix(':')?
+                .trim();
             Some(value.trim_matches(['"', '\'']).to_owned())
         })
 }
@@ -293,7 +385,7 @@ fn free_path(folder: &Path, name: &str) -> PathBuf {
 }
 
 /// Without the extension. The date comes first, so that the notes are in order.
-fn note_name(metadata: &Metadata) -> String {
+fn note_name(metadata: &Metadata, kind: NoteKind) -> String {
     // Obsidian does not take these in links.
     let date = DateTime::parse_from_rfc3339(&metadata.recorded_at).ok();
     // The date is already in front.
@@ -302,44 +394,55 @@ fn note_name(metadata: &Metadata) -> String {
         .unwrap_or_else(|| metadata.title.clone());
     let title = title.replace(['#', '^', '[', ']'], "-");
     let title = folder_name(&title, &metadata.id);
-    match date {
+    let name = match date {
         Some(date) => format!("{} {title}", date.format("%Y-%m-%d")),
         None => title,
+    };
+    match kind {
+        NoteKind::Transcript => name,
+        // After it, so that the two are together in the list.
+        NoteKind::Summary => format!("{name} - {}", tr().summary_name),
     }
 }
 
 /// The names of the properties are the same in every language, so that a search in the vault goes
 /// on working when the user changes it.
-fn note_text(metadata: &Metadata, transcript: &Transcript) -> String {
+fn note_text(metadata: &Metadata, draft: &Draft) -> String {
     let date = DateTime::parse_from_rfc3339(&metadata.recorded_at)
         .map(|date| format!("date: {}\n", date.format("%Y-%m-%dT%H:%M:%S")))
         .unwrap_or_default();
-    let mut text = format!(
-        "---\ntitle: {}\n{date}duration: {}\ntags:\n  - griska\n{ID_PROPERTY} {}\n---\n\n## {}\n",
-        quoted(&metadata.title),
+    let heading = match draft.kind {
+        NoteKind::Transcript => format!("## {}\n\n", tr().markdown_transcript),
+        // It has its own, and the name of the note says what it is.
+        NoteKind::Summary => String::new(),
+    };
+    format!(
+        "---\ntitle: {}\n{date}duration: {}\ntags:\n  - griska\n{}\n---\n\n{heading}{}",
+        quoted(&draft.title),
         quoted(&format_duration(metadata.duration_seconds)),
-        quoted(&metadata.id),
-        tr().markdown_transcript,
-    );
-    text.push('\n');
-    text.push_str(&said(transcript));
-    text
+        draft.properties.join("\n"),
+        draft.content,
+    )
 }
 
-fn templated_text(
-    template: &str,
-    formats: &Formats,
-    metadata: &Metadata,
-    transcript: &Transcript,
-) -> String {
+fn templated_text(template: &str, formats: &Formats, metadata: &Metadata, draft: &Draft) -> String {
+    let ids = [NoteKind::Transcript, NoteKind::Summary].map(NoteKind::id_property);
+    let (variable, heading, reserved) = match draft.kind {
+        NoteKind::Transcript => ("transcript", tr().markdown_transcript, ids.to_vec()),
+        NoteKind::Summary => (
+            "summary",
+            tr().summary_name,
+            [ids.as_slice(), &[LINK_PROPERTY]].concat(),
+        ),
+    };
     let values = Values {
         title: &metadata.title,
         date: DateTime::parse_from_rfc3339(&metadata.recorded_at).ok(),
-        variable: "transcript",
-        content: &said(transcript),
-        heading: tr().markdown_transcript,
-        properties: &[format!("{ID_PROPERTY} {}", quoted(&metadata.id))],
-        reserved: &["griska_id"],
+        variable,
+        content: &draft.content,
+        heading,
+        properties: &draft.properties,
+        reserved: &reserved,
     };
     render(template, &values, formats)
 }
@@ -403,7 +506,7 @@ pub fn send_pending(library: &Library, target: &Target) -> Option<String> {
         {
             continue;
         }
-        match send(library, target, &metadata.id, false) {
+        match send(library, target, NoteKind::Transcript, &metadata.id, false) {
             Ok(Sending::Sent { warning }) => {
                 failure = failure.or(warning.map(str::to_owned));
             }
@@ -443,6 +546,7 @@ mod tests {
     use crate::{
         library::{RecordingState, TrackKind},
         settings::AudioFormat,
+        summary::{Content, Provider, Section},
         transcription::transcript::Line,
     };
 
@@ -464,7 +568,17 @@ mod tests {
         }
 
         fn send(&self, id: &str, replace: bool) -> Result<Sending, SendError> {
-            send(&self.library, &self.target, id, replace)
+            send(
+                &self.library,
+                &self.target,
+                NoteKind::Transcript,
+                id,
+                replace,
+            )
+        }
+
+        fn send_summary(&self, id: &str, replace: bool) -> Result<Sending, SendError> {
+            send(&self.library, &self.target, NoteKind::Summary, id, replace)
         }
 
         /// As when its disk is disconnected: the folder stays, without what is in it.
@@ -489,6 +603,7 @@ mod tests {
                 vault,
                 folder: "Griska".to_owned(),
                 template: None,
+                summary_template: None,
             },
             dir,
         }
@@ -521,6 +636,31 @@ mod tests {
         let transcript = transcript(&[(TrackKind::Microphone, 3.0, "Bom dia.")]);
         library.save_transcript(&id, &transcript).unwrap();
         id
+    }
+
+    /// With a summary.
+    fn add_summary(setup: &Setup, title: &str, second: u32) -> String {
+        let id = add(&setup.library, title, second);
+        let summary = Summary {
+            version: 1,
+            provider: Provider::OpenAi,
+            model: "m-1".into(),
+            created_at: "2026-12-22T15:00:00-03:00".into(),
+            content: Content {
+                overview: "Texto\n$1.".into(),
+                sections: vec![Section {
+                    title: "Decisões".into(),
+                    paragraphs: vec![],
+                    bullets: vec!["Lançar".into()],
+                }],
+            },
+        };
+        setup.library.save_summary(&id, &summary).unwrap();
+        id
+    }
+
+    fn transcript_text(metadata: &Metadata, transcript: &Transcript) -> String {
+        note_text(metadata, &Draft::of_transcript(metadata, transcript))
     }
 
     /// A recording that is not in a library.
@@ -557,7 +697,7 @@ mod tests {
         ]);
 
         assert_eq!(
-            note_text(&metadata("Reunião de pauta"), &transcript),
+            transcript_text(&metadata("Reunião de pauta"), &transcript),
             "---\n\
              title: \"Reunião de pauta\"\n\
              date: 2026-12-22T14:30:00\n\
@@ -570,14 +710,14 @@ mod tests {
              **[0:08] Participantes:** Pode ser.\n"
         );
         assert_eq!(
-            note_name(&metadata("Reunião de pauta")),
+            note_name(&metadata("Reunião de pauta"), NoteKind::Transcript),
             "2026-12-22 Reunião de pauta"
         );
     }
 
     #[test]
     fn keeps_the_properties_valid() {
-        let text = note_text(&metadata(r#"Pauta: "A" \ B"#), &transcript(&[]));
+        let text = transcript_text(&metadata(r#"Pauta: "A" \ B"#), &transcript(&[]));
 
         assert!(
             text.contains("\ntitle: \"Pauta: \\\"A\\\" \\\\ B\"\n"),
@@ -588,7 +728,7 @@ mod tests {
     #[test]
     fn names_the_file_without_breaking_links() {
         assert_eq!(
-            note_name(&metadata("a/b #1 [[x]] ^y")),
+            note_name(&metadata("a/b #1 [[x]] ^y"), NoteKind::Transcript),
             "2026-12-22 a-b -1 --x-- -y"
         );
     }
@@ -606,7 +746,7 @@ mod tests {
             ),
             ("Gravação 22 dez", "2026-12-22 Gravação 22 dez"),
         ] {
-            assert_eq!(note_name(&metadata(title)), expected);
+            assert_eq!(note_name(&metadata(title), NoteKind::Transcript), expected);
         }
     }
 
@@ -617,7 +757,7 @@ mod tests {
 
     #[test]
     fn a_meeting_without_speech_has_a_note() {
-        let text = note_text(&metadata("Pauta"), &transcript(&[]));
+        let text = transcript_text(&metadata("Pauta"), &transcript(&[]));
 
         assert!(
             text.ends_with("## Transcrição\n\nNenhuma fala encontrada\n"),
@@ -632,8 +772,8 @@ mod tests {
             ..metadata("Pauta")
         };
 
-        assert!(!note_text(&metadata, &transcript(&[])).contains("date:"));
-        assert_eq!(note_name(&metadata), "Pauta");
+        assert!(!transcript_text(&metadata, &transcript(&[])).contains("date:"));
+        assert_eq!(note_name(&metadata, NoteKind::Transcript), "Pauta");
     }
 
     #[test]
@@ -783,7 +923,10 @@ mod tests {
         let other = "---\ngriska_id: \"other\"\n---\n";
         fs::write(&note, other).unwrap();
 
-        assert_eq!(existing_note(&setup.library.load(&id).unwrap()), None);
+        assert_eq!(
+            existing_note(&setup.library.load(&id).unwrap(), NoteKind::Transcript),
+            None
+        );
         setup.send(&id, true).unwrap();
 
         assert_eq!(fs::read_to_string(&note).unwrap(), other);
@@ -799,11 +942,14 @@ mod tests {
         fs::write(&note, format!("---\ntitle: Pauta\ngriska_id: {id}\n---\n")).unwrap();
 
         let metadata = setup.library.load(&id).unwrap();
-        assert_eq!(existing_note(&metadata), Some(note.clone()));
+        assert_eq!(
+            existing_note(&metadata, NoteKind::Transcript),
+            Some(note.clone())
+        );
 
         // Only the properties count, and not what is written in the note.
         fs::write(&note, format!("---\ntitle: Pauta\n---\ngriska_id: {id}\n")).unwrap();
-        assert_eq!(existing_note(&metadata), None);
+        assert_eq!(existing_note(&metadata, NoteKind::Transcript), None);
     }
 
     #[test]
@@ -1003,6 +1149,184 @@ mod tests {
             fs::write(dir.path().join("obsidian.json"), text).unwrap();
             assert!(vaults_in(&dirs).is_empty(), "{text}");
         }
+    }
+
+    const SUMMARY_NOTE: &str = "2026-12-22 Pauta - Resumo.md";
+
+    #[test]
+    fn writes_the_note_of_the_summary() {
+        let setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+
+        assert_eq!(setup.send_summary(&id, false).unwrap(), SENT);
+
+        // Only it: the transcript was not asked for.
+        assert_eq!(names(&setup.folder()), [SUMMARY_NOTE]);
+        let note = fs::read_to_string(setup.note(SUMMARY_NOTE)).unwrap();
+        assert!(
+            note.starts_with("---\ntitle: \"Resumo - Pauta\"\ndate: "),
+            "{note}"
+        );
+        assert!(
+            note.ends_with(&format!(
+                "griska_summary_id: \"{id}\"\n---\n\nTexto \\$1.\n\n## Decisões\n\n- Lançar\n"
+            )),
+            "{note}"
+        );
+        let metadata = setup.library.load(&id).unwrap();
+        assert_eq!(metadata.obsidian, None);
+        assert_eq!(
+            existing_note(&metadata, NoteKind::Summary),
+            Some(setup.note(SUMMARY_NOTE))
+        );
+    }
+
+    #[test]
+    fn links_to_the_transcript() {
+        let setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+        setup.send(&id, false).unwrap();
+
+        setup.send_summary(&id, false).unwrap();
+
+        let note = fs::read_to_string(setup.note(SUMMARY_NOTE)).unwrap();
+        assert!(
+            note.contains("\ntranscript: \"[[Griska/2026-12-22 Pauta]]\"\n---\n"),
+            "{note}"
+        );
+    }
+
+    #[test]
+    fn leaves_out_a_link_that_would_break() {
+        for case in ["deleted", "another vault", "folder"] {
+            let mut setup = setup();
+            let id = add_summary(&setup, "Pauta", 0);
+            if case == "folder" {
+                setup.target.folder = "A #1".to_owned();
+            }
+            setup.send(&id, false).unwrap();
+            match case {
+                "deleted" => fs::remove_file(setup.note("2026-12-22 Pauta.md")).unwrap(),
+                "another vault" => {
+                    setup.target.vault = setup.dir.path().join("other");
+                    fs::create_dir_all(setup.target.vault.join(".obsidian")).unwrap();
+                }
+                _ => {}
+            }
+
+            assert_eq!(setup.send_summary(&id, false).unwrap(), SENT);
+
+            let folder = setup.target.vault.join(&setup.target.folder);
+            let note = fs::read_to_string(folder.join(SUMMARY_NOTE)).unwrap();
+            assert!(!note.contains("transcript:"), "{case}: {note}");
+        }
+    }
+
+    #[test]
+    fn the_two_notes_do_not_mix() {
+        let setup = setup();
+        let a = add_summary(&setup, "Pauta", 0);
+        let b = add(&setup.library, "Pauta - Resumo", 1);
+
+        setup.send_summary(&a, false).unwrap();
+        setup.send(&b, false).unwrap();
+        // Of the same recording, with the names changed by hand.
+        let c = add_summary(&setup, "C", 2);
+        setup.send(&c, false).unwrap();
+        fs::rename(
+            setup.note("2026-12-22 C.md"),
+            setup.note("2026-12-22 C - Resumo.md"),
+        )
+        .unwrap();
+        setup.send_summary(&c, true).unwrap();
+
+        assert_eq!(
+            names(&setup.folder()),
+            [
+                "2026-12-22 C - Resumo (2).md",
+                "2026-12-22 C - Resumo.md",
+                "2026-12-22 Pauta - Resumo (2).md",
+                SUMMARY_NOTE,
+            ]
+        );
+        let note = |id: &str, kind| existing_note(&setup.library.load(id).unwrap(), kind);
+        assert_eq!(note(&a, NoteKind::Summary), Some(setup.note(SUMMARY_NOTE)));
+        assert_eq!(
+            note(&b, NoteKind::Transcript),
+            Some(setup.note("2026-12-22 Pauta - Resumo (2).md"))
+        );
+    }
+
+    #[test]
+    fn asks_before_replacing_a_summary() {
+        let setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+        setup.send_summary(&id, false).unwrap();
+        let note = setup.note(SUMMARY_NOTE);
+        let original = fs::read_to_string(&note).unwrap();
+        let edited = format!("{original}\nMinha anotação\n");
+        fs::write(&note, &edited).unwrap();
+
+        assert_eq!(
+            setup.send_summary(&id, false).unwrap(),
+            Sending::Exists { renames: false }
+        );
+        assert_eq!(fs::read_to_string(&note).unwrap(), edited);
+
+        assert_eq!(setup.send_summary(&id, true).unwrap(), SENT);
+        assert_eq!(fs::read_to_string(&note).unwrap(), original);
+        assert_eq!(names(&setup.folder()), [SUMMARY_NOTE]);
+    }
+
+    #[test]
+    fn renames_the_summary_with_the_recording() {
+        let setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+        setup.send_summary(&id, false).unwrap();
+        setup.library.rename(&id, "Depois").unwrap();
+
+        assert_eq!(
+            setup.send_summary(&id, false).unwrap(),
+            Sending::Exists { renames: true }
+        );
+        setup.send_summary(&id, true).unwrap();
+
+        assert_eq!(names(&setup.folder()), ["2026-12-22 Depois - Resumo.md"]);
+    }
+
+    #[test]
+    fn without_a_summary_nothing_is_written() {
+        let setup = setup();
+        let id = add(&setup.library, "Pauta", 0);
+
+        assert!(matches!(
+            setup.send_summary(&id, false),
+            Err(SendError::Library(LibraryError::NotFound))
+        ));
+        assert!(!setup.folder().exists());
+    }
+
+    #[test]
+    fn the_summary_has_its_own_template() {
+        let mut setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+        let template = setup.dir.path().join("Resumo.md");
+        fs::write(&template, "# {{title}}\n\n{{summary}}\n\nFim\n").unwrap();
+        setup.target.summary_template = Some(template);
+
+        setup.send(&id, false).unwrap();
+        setup.send_summary(&id, false).unwrap();
+
+        let transcript = fs::read_to_string(setup.note("2026-12-22 Pauta.md")).unwrap();
+        assert!(transcript.contains("## Transcrição"), "{transcript}");
+        assert_eq!(
+            fs::read_to_string(setup.note(SUMMARY_NOTE)).unwrap(),
+            format!(
+                "---\ngriska_summary_id: \"{id}\"\n\
+                 transcript: \"[[Griska/2026-12-22 Pauta]]\"\n---\n\
+                 # Pauta\n\nTexto \\$1.\n\n## Decisões\n\n- Lançar\n\nFim\n"
+            )
+        );
     }
 
     #[test]

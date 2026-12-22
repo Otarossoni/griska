@@ -28,8 +28,8 @@ use crate::{
     },
     export,
     library::{
-        title_date, title_for, title_time, Library, LibraryError, ObsidianNote, RecordingState,
-        RecordingSummary, TrackKind, TranscriptionState,
+        title_date, title_for, title_time, Library, LibraryError, NoteKind, ObsidianNote,
+        RecordingState, RecordingSummary, TrackKind, TranscriptionState,
     },
     notifications::{self, Event},
     obsidian, onboarding, pill,
@@ -1144,6 +1144,7 @@ fn notes_target(settings: Settings) -> Option<obsidian::Target> {
         vault: settings.obsidian_vault?,
         folder: settings.obsidian_folder,
         template: settings.obsidian_template,
+        summary_template: None,
     })
 }
 
@@ -1259,7 +1260,7 @@ pub fn send_to_obsidian(
     replace: bool,
 ) -> Result<obsidian::Sending, String> {
     let target = notes_target(load_settings(&app)).ok_or(tr().obsidian_vault_missing)?;
-    let result = obsidian::send(&state.library, &target, id, replace);
+    let result = obsidian::send(&state.library, &target, NoteKind::Transcript, id, replace);
     // Also after an error, which may have been a lost transcript.
     notify_library(&app);
     if matches!(result, Ok(obsidian::Sending::Sent { .. })) {
@@ -1289,7 +1290,7 @@ pub fn open_in_obsidian(state: State<'_, AppState>, id: &str) -> Result<bool, St
             return Err(obsidian::SendError::VaultMissing.to_string());
         }
     }
-    let Some(note) = obsidian::existing_note(&metadata) else {
+    let Some(note) = obsidian::existing_note(&metadata, NoteKind::Transcript) else {
         return Ok(false);
     };
     open_address(&obsidian::open_url(&note))

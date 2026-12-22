@@ -332,6 +332,7 @@ mod tests {
                     vault: "/vault".into(),
                     note: "Griska/A.md".into(),
                 });
+                metadata.obsidian_summary = Some(ObsidianNote::Pending);
             })
             .unwrap();
         back_up(&library, &disk).unwrap();
@@ -339,6 +340,7 @@ mod tests {
         import(&other, &disk).unwrap();
 
         assert_eq!(other.load(&id).unwrap().obsidian, None);
+        assert_eq!(other.load(&id).unwrap().obsidian_summary, None);
     }
 
     #[test]

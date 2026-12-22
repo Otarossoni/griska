@@ -65,7 +65,15 @@ impl TrackKind {
     }
 }
 
-/// The note of a recording in Obsidian. See `obsidian.rs`.
+/// What of a recording becomes a note in Obsidian. Each one has its own.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteKind {
+    Transcript,
+    Summary,
+}
+
+/// A note of a recording in Obsidian. See `obsidian.rs`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum ObsidianNote {
@@ -111,9 +119,28 @@ pub struct Metadata {
     /// Times that the pending transcription started and the app did not close normally.
     #[serde(default)]
     pub transcription_attempts: u32,
-    /// `None` when it was never sent.
+    /// The note of the transcript. `None` when it was never sent.
     #[serde(default)]
     pub obsidian: Option<ObsidianNote>,
+    /// The note of the summary. `None` when it was never sent.
+    #[serde(default)]
+    pub obsidian_summary: Option<ObsidianNote>,
+}
+
+impl Metadata {
+    pub fn note(&self, kind: NoteKind) -> Option<&ObsidianNote> {
+        match kind {
+            NoteKind::Transcript => self.obsidian.as_ref(),
+            NoteKind::Summary => self.obsidian_summary.as_ref(),
+        }
+    }
+
+    pub fn note_mut(&mut self, kind: NoteKind) -> &mut Option<ObsidianNote> {
+        match kind {
+            NoteKind::Transcript => &mut self.obsidian,
+            NoteKind::Summary => &mut self.obsidian_summary,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -444,6 +471,7 @@ impl Library {
             metadata.transcription_attempts = 0;
             // The vault is in the other computer.
             metadata.obsidian = None;
+            metadata.obsidian_summary = None;
             json_file::write(&partial.join(METADATA_FILE), &metadata)?;
         }
         fs::rename(partial, self.root.join(id))?;
@@ -546,6 +574,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
         transcription: TranscriptionState::None,
         transcription_attempts: 0,
         obsidian: None,
+        obsidian_summary: None,
     }
 }
 

@@ -257,7 +257,7 @@ pub fn summary_file_name(title: &str, id: &str, format: TranscriptFormat) -> Str
 }
 
 /// Tells the summary of a recording from its transcript.
-fn summary_title(title: &str) -> String {
+pub(crate) fn summary_title(title: &str) -> String {
     format!("{} - {title}", tr().summary_name)
 }
 
@@ -394,7 +394,11 @@ fn summary_as_markdown(metadata: &Metadata, summary: &Summary) -> String {
 }
 
 /// `write` prepares each text, and `mark` goes before the titles.
-fn summary_body(content: &Content, mark: &str, write: impl Fn(&str) -> String) -> String {
+pub(crate) fn summary_body(
+    content: &Content,
+    mark: &str,
+    write: impl Fn(&str) -> String,
+) -> String {
     let mut blocks = vec![write(&content.overview)];
     for section in &content.sections {
         blocks.push(format!("{mark}{}", write(&section.title)));
@@ -412,7 +416,7 @@ fn summary_body(content: &Content, mark: &str, write: impl Fn(&str) -> String) -
 }
 
 /// A line break could start a title or a list.
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
