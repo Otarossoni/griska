@@ -59,6 +59,11 @@ jobs:
             os: windows-2025
           - name: Ubuntu
             os: ubuntu-24.04
+          # An Intel machine, because GitHub rarely has a free one of Apple Silicon. The app is
+          # still for Apple Silicon.
+          - name: macOS
+            os: macos-15-intel
+            target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v7
       - name: Install the system libraries
@@ -74,16 +79,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
           cache-on-failure: true
       - run: pnpm install --frozen-lockfile
+      # Tests for another processor cannot run, so they are only compiled.
       - name: Test the backend
         working-directory: src-tauri
-        run: cargo test --locked
+        run: cargo test --locked ${{ matrix.target && format('--no-run --target {0}', matrix.target) || '' }}
       - name: Build the app
-        run: pnpm tauri build ${{ !inputs.installers && '--no-bundle' || '' }}
+        run: pnpm tauri build ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${{ !inputs.installers && '--no-bundle' || '' }}
         env:
           # The AppImage tools are AppImages too, and the runner has no FUSE.
           APPIMAGE_EXTRACT_AND_RUN: 1
@@ -110,6 +118,7 @@ jobs:
           path: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage

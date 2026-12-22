@@ -9,9 +9,8 @@ Desenvolva na `develop`. A `main` só recebe o que está pronto, quando o usuár
 O GitHub Actions é gratuito enquanto o repositório for público. Se ele voltar a ser privado, os minutos são limitados, o Windows conta em dobro e o macOS, 10 vezes. O CI roda assim:
 
 - **Push na `develop`:** não roda nada no GitHub. Antes dele, rode aqui `pnpm typecheck`, `pnpm test` e, em `src-tauri`, `cargo test`.
-- **Push na `main`:** `.github/workflows/ci.yml` testa e compila no Windows, no Ubuntu e no Arch, sem gerar instaladores. Mudanças só em documentação não contam.
-- **Botão "Run workflow" do CI, na página do Actions:** faz o mesmo em qualquer branch. Sugira ao usuário quando a mudança mexer em código próprio do Windows, que não dá para testar aqui.
-- **Botão "Run workflow" do macOS (`macos.yml`):** é a única forma de testar e compilar no macOS. Fica separado porque o GitHub muitas vezes não tem máquina livre. Sugira quando a mudança mexer em código próprio do macOS. Se `macos-15` não pegar máquina em 15 minutos, tente `macos-15-intel`, que tem outra fila, mas só compila os testes.
+- **Push na `main`:** `.github/workflows/ci.yml` testa e compila no Windows, no macOS, no Ubuntu e no Arch, sem gerar instaladores. O macOS usa a máquina `macos-15-intel`, porque a de Apple Silicon quase nunca está livre: o app sai para Apple Silicon, mas os testes do backend só são compilados. Mudanças só em documentação não contam.
+- **Botão "Run workflow" do CI, na página do Actions:** faz o mesmo em qualquer branch. Sugira ao usuário quando a mudança mexer em código próprio do Windows ou do macOS, que não dá para testar aqui.
 
 ## Licenças
 
@@ -19,7 +18,7 @@ O Griska é GPL-3.0-or-later. Só adicione uma dependência com licença compat�
 
 ## Lançar uma versão
 
-Uma tag `vX.Y.Z` dispara `.github/workflows/release.yml`, que testa, gera os instaladores e cria uma release em **rascunho**. Se algum sistema falhar, nenhuma release é criada. O macOS fica de fora: para juntar o `.dmg`, o usuário roda `macos.yml` com a tag, depois que o rascunho existir. Quando o arquivo entrar, acrescente a linha do macOS à tabela de downloads: macOS 14.6 ou mais novo, Apple Silicon, `Griska_X.Y.Z_aarch64.dmg`.
+Uma tag `vX.Y.Z` dispara `.github/workflows/release.yml`, que testa, gera os instaladores e cria uma release em **rascunho**. Se algum sistema falhar, nenhuma release é criada.
 
 **Só crie uma tag quando o usuário pedir uma versão nova.** Terminar uma funcionalidade ou fazer push não é motivo para lançar.
 

@@ -1,7 +1,6 @@
 name: Release
 
 # A tag such as v0.2.0 becomes a draft release with the installers. Publishing it is manual.
-# The installer for macOS comes later, from macos.yml.
 on:
   push:
     tags: ["v*"]
