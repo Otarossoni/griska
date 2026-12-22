@@ -12,6 +12,7 @@ fn name(provider: Provider) -> &'static str {
     match provider {
         Provider::OpenAi => "openai",
         Provider::Anthropic => "anthropic",
+        Provider::DeepSeek => "deepseek",
     }
 }
 

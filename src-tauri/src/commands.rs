@@ -1405,6 +1405,8 @@ pub enum Link {
     OpenAiPricing,
     AnthropicKeys,
     AnthropicPricing,
+    DeepSeekKeys,
+    DeepSeekPricing,
 }
 
 #[tauri::command(async)]
@@ -1416,6 +1418,8 @@ pub fn open_link(link: Link) -> Result<(), String> {
         Link::OpenAiPricing => "https://developers.openai.com/api/docs/pricing",
         Link::AnthropicKeys => "https://platform.claude.com/keys/api-keys",
         Link::AnthropicPricing => "https://platform.claude.com/docs/en/about-claude/pricing",
+        Link::DeepSeekKeys => "https://platform.deepseek.com/api_keys",
+        Link::DeepSeekPricing => "https://api-docs.deepseek.com/quick_start/pricing",
     };
     open_outside(OsStr::new(address))
         .map_err(|error| fill(tr().link_not_opened, &[("error", &error)]))

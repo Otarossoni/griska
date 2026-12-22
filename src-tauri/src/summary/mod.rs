@@ -16,6 +16,7 @@ use crate::{
 
 mod anthropic;
 mod common;
+mod deepseek;
 mod openai;
 
 pub const VERSION: u32 = 1;
@@ -26,6 +27,7 @@ pub const VERSION: u32 = 1;
 pub enum Provider {
     OpenAi,
     Anthropic,
+    DeepSeek,
 }
 
 impl Provider {
@@ -34,6 +36,7 @@ impl Provider {
         match self {
             Self::OpenAi => openai::list_models(key),
             Self::Anthropic => anthropic::list_models(key),
+            Self::DeepSeek => deepseek::list_models(key),
         }
     }
 
@@ -47,6 +50,7 @@ impl Provider {
         match self {
             Self::OpenAi => openai::summarize(key, model, title, lines),
             Self::Anthropic => anthropic::summarize(key, model, title, lines),
+            Self::DeepSeek => deepseek::summarize(key, model, title, lines),
         }
     }
 
