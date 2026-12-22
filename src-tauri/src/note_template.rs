@@ -68,11 +68,15 @@ pub fn render(template: &str, values: &Values, formats: &Formats) -> String {
     let (properties, body) = split_properties(&template);
 
     let mut note = "---\n".to_owned();
+    let mut is_ours = false;
     for line in properties.lines() {
-        // The template may have come from a note that the app wrote.
-        let is_ours = line
-            .split_once(':')
-            .is_some_and(|(name, _)| values.reserved.contains(&name));
+        // The template may have come from a note that the app wrote. What is inside a property, as
+        // the items of a list, goes with it.
+        if !line.starts_with([' ', '\t', '-']) {
+            is_ours = line
+                .split_once(':')
+                .is_some_and(|(name, _)| values.reserved.contains(&name));
+        }
         if !is_ours {
             note.push_str(&fill_property(line, values, formats));
             note.push('\n');
@@ -290,6 +294,17 @@ mod tests {
 
         assert!(note.contains("a: {{summary}}\n"), "{note}");
         assert!(note.ends_with("Texto. {{transcript}}\n"), "{note}");
+    }
+
+    #[test]
+    fn a_reserved_property_goes_with_its_list() {
+        let template =
+            "---\ntags:\n  - a\ntranscript:\n  - \"[[x]]\"\n- y\nmood: ok\n---\n{{summary}}";
+
+        assert_eq!(
+            render_summary(template),
+            "---\ntags:\n  - a\nmood: ok\ngriska_summary_id: \"a\"\n---\nTexto.\n"
+        );
     }
 
     #[test]

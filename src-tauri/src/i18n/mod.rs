@@ -172,6 +172,13 @@ pub fn tr() -> &'static Catalog {
     current().catalog()
 }
 
+/// "Summary" in every language, starting with the current one.
+pub fn summary_names() -> impl Iterator<Item = &'static str> {
+    std::iter::once(current())
+        .chain(Language::ALL)
+        .map(|language| language.catalog().summary_name)
+}
+
 /// Replaces each `{name}` in `template` by its value.
 pub fn fill(template: &str, values: &[(&str, &dyn Display)]) -> String {
     values

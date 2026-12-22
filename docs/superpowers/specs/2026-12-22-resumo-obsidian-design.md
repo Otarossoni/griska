@@ -14,7 +14,7 @@ Levar o resumo de uma gravação ao Obsidian com as mesmas funções que a trans
 - **Aba Resumo:** com um vault conectado e um resumo pronto, mostra "Enviar ao Obsidian". Depois do envio, "Abrir no Obsidian" e, no menu Exportar, "Reenviar ao Obsidian". Não depende de haver um provedor de IA conectado.
 - **Substituir e nota não encontrada:** as mesmas perguntas da transcrição.
 - **"Gerar de novo":** não altera uma nota já enviada, mesmo com o envio automático. A pessoa reenvia e confirma.
-- **Nome:** `2026-12-22 Lançamento - Resumo.md`, com a palavra no idioma do app, na mesma pasta das transcrições.
+- **Nome:** `2026-12-22 Lançamento - Resumo.md`, com a palavra no idioma do app, na mesma pasta das transcrições. Uma nota já enviada mantém a palavra do idioma em que foi criada.
 - **Envio automático:** duas opções independentes, uma para as transcrições e outra para os resumos. A dos resumos começa **desligada**. Ela vale para todo resumo que fica pronto, pedido pela pessoa ou gerado sozinho. Ligar a opção não envia os resumos antigos.
 - **Vault fora do ar:** o resumo fica pendente e é enviado depois, como a transcrição. Um pendente só é enviado com a opção dele ligada.
 - **Modelo:** um segundo arquivo, só para os resumos, com `{{summary}}`. Sem a tag, o resumo vai para o fim da nota.
@@ -40,7 +40,7 @@ Visão geral.
 ```
 
 - `griska_summary_id` é diferente de `griska_id`, para o app nunca confundir as duas notas.
-- `transcript` só existe se a nota da transcrição estiver no mesmo vault, onde o app a deixou. Reenviar o resumo atualiza o link.
+- `transcript` só existe se a nota da transcrição estiver no mesmo vault, onde o app a deixou. Reenviar o resumo atualiza o link. Quando o reenvio da transcrição muda o nome da nota dela, o app troca só essa propriedade na nota do resumo.
 - Com um modelo da pessoa, as duas propriedades também são acrescentadas.
 - O texto da IA é escapado, como o da transcrição.
 
