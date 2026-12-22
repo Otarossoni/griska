@@ -18,6 +18,9 @@ type SummarySettingsProps = {
   onError: Notify;
 };
 
+/** The next account must be charged alone only if the user asks again. */
+const NOT_CONNECTED = { summaryProvider: null, summaryModel: null, summaryAuto: false };
+
 /** Who writes the summaries, and with which model. */
 export function SummarySettings({ settings, save, onError }: SummarySettingsProps) {
   const texts = useI18n().t.settings.summaries;
@@ -55,11 +58,16 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
   const disconnect = () =>
     void run(async () => {
       await invoke("disconnect_provider", { provider });
-      // The next account must be charged alone only if the user asks again.
-      save({ summaryProvider: null, summaryModel: null, summaryAuto: false });
+      save(NOT_CONNECTED);
     });
 
-  /** The new key is already saved. */
+  /** Its key is already deleted. */
+  const forget = (forgotten: Provider) => {
+    setModels(undefined);
+    if (forgotten === provider) save(NOT_CONNECTED);
+  };
+
+  /** The key is already saved. */
   function connect(next: Provider, nextModel: string) {
     // They may be of another account.
     setModels(undefined);
@@ -68,8 +76,14 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
       return;
     }
     // The other account must be charged alone only if the user asks again.
-    save({ summaryProvider: next, summaryModel: nextModel, summaryAuto: false });
-    void run(() => invoke("disconnect_provider", { provider }));
+    save({
+      summaryProvider: next,
+      summaryModel: nextModel,
+      summaryModels: model
+        ? { ...settings?.summaryModels, [provider]: model }
+        : settings?.summaryModels,
+      summaryAuto: false,
+    });
   }
 
   // The one in use stays on the screen, even when the provider no longer has it.
@@ -143,7 +157,9 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
         <ProviderDialog
           onClose={() => setIsConnecting(false)}
           current={provider ? { provider, model: model ?? null } : null}
+          lastModels={settings?.summaryModels ?? {}}
           onConnect={connect}
+          onForget={forget}
         />
       )}
     </section>

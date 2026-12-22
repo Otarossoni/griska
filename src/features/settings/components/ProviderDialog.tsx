@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { ExternalLink, ShieldCheck, X } from "lucide-react";
+import { Check, ExternalLink, ShieldCheck, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -12,8 +12,12 @@ type ProviderDialogProps = {
   onClose: () => void;
   /** What is in use, if anything. A new key of the same provider keeps the model when it can. */
   current: { provider: Provider; model: string | null } | null;
+  /** Of the providers that were left for another. */
+  lastModels: Partial<Record<Provider, string>>;
   /** The key is already saved. */
   onConnect: (provider: Provider, model: string) => void;
+  /** The key is already deleted. */
+  onForget: (provider: Provider) => void;
 };
 
 const options = (Object.keys(providerLabels) as Provider[]).map((value) => ({
@@ -22,15 +26,27 @@ const options = (Object.keys(providerLabels) as Provider[]).map((value) => ({
 }));
 
 const linkClass =
-  "flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline";
+  "flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline disabled:opacity-50";
 
-/** Asks for the key and then for the model, and tests both. Mounted only while open, so that the key is forgotten. */
-export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogProps) {
+/** Asks for the key, unless there is a saved one, and then for the model, and tests both. Mounted only while open, so that the key is forgotten. */
+export function ProviderDialog({
+  onClose,
+  current,
+  lastModels,
+  onConnect,
+  onForget,
+}: ProviderDialogProps) {
   const { t } = useI18n();
   const texts = t.settings.summaries;
   const [provider, setProvider] = useState<Provider>(current?.provider ?? "openai");
   const currentModel = current?.provider === provider ? current.model : null;
   const [key, setKey] = useState("");
+  /** Of the provider on the screen. `undefined` until the vault answers. */
+  const [hasSavedKey, setHasSavedKey] = useState<boolean>();
+  const [wantsOtherKey, setWantsOtherKey] = useState(false);
+  const usesSavedKey = hasSavedKey === true && !wantsOtherKey;
+  /** What the commands receive: `null` means the saved one. */
+  const sentKey = usesSavedKey ? null : key;
   /** `undefined` until the key is accepted. */
   const [models, setModels] = useState<ProviderModel[]>();
   const [model, setModel] = useState<string>();
@@ -47,9 +63,24 @@ export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogPr
     };
   }, []);
 
+  useEffect(() => {
+    let isCurrent = true;
+    invoke<boolean>("has_provider_key", { provider }).then(
+      (hasKey) => isCurrent && setHasSavedKey(hasKey),
+      (reason) => {
+        if (!isCurrent) return;
+        setHasSavedKey(false);
+        setError(String(reason));
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [provider]);
+
   async function connect(chosen: string) {
     if (isClosed.current) return;
-    await invoke("connect_provider", { provider, key });
+    if (!usesSavedKey) await invoke("connect_provider", { provider, key });
     onConnect(provider, chosen);
     onClose();
   }
@@ -57,13 +88,20 @@ export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogPr
   async function advance() {
     if (models) {
       if (!model) return;
-      await invoke("check_model", { provider, key, model });
+      await invoke("check_model", { provider, key: sentKey, model });
       await connect(model);
       return;
     }
-    const found = await invoke<ProviderModel[]>("check_provider", { provider, key });
-    if (!currentModel || !found.some(({ id }) => id === currentModel)) {
+    const found = await invoke<ProviderModel[]>("check_provider", {
+      provider,
+      key: sentKey,
+    });
+    const has = (wanted: string | null) => found.some(({ id }) => id === wanted);
+    // With the saved key, who comes here wants another model.
+    if (usesSavedKey || !currentModel || !has(currentModel)) {
+      const last = currentModel ?? lastModels[provider] ?? null;
       setModels(found);
+      if (last && has(last)) setModel(last);
       return;
     }
     // The key may list the models and not be allowed to use them.
@@ -91,10 +129,27 @@ export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogPr
   }
 
   function changeProvider(next: Provider) {
+    if (next === provider) return;
     setProvider(next);
     // It must never be sent to another company.
     setKey("");
+    setHasSavedKey(undefined);
+    setWantsOtherKey(false);
     setError(undefined);
+  }
+
+  async function forgetKey() {
+    setIsBusy(true);
+    setError(undefined);
+    try {
+      await invoke("disconnect_provider", { provider });
+      setHasSavedKey(false);
+      onForget(provider);
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   const open = (page: "keys" | "pricing") =>
@@ -144,25 +199,59 @@ export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogPr
                     disabled={isBusy}
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className="flex items-center justify-between text-md">
-                    <label htmlFor="provider-key">{texts.key}</label>
-                    <button type="button" onClick={() => open("keys")} className={linkClass}>
-                      {texts.createKey}
-                      <ExternalLink size={13} aria-hidden="true" />
-                    </button>
-                  </span>
-                  <input
-                    id="provider-key"
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={key}
-                    disabled={isBusy}
-                    onChange={(event) => setKey(event.target.value)}
-                    className="h-9 rounded-md border border-line-control bg-surface px-3 text-md text-foreground outline-none transition-colors duration-120 focus:border-primary"
-                  />
-                </div>
+                {usesSavedKey ? (
+                  <div className="flex flex-col gap-1.5 text-md">
+                    <span className="flex items-center justify-between gap-4">
+                      {texts.key}
+                      <span className="flex items-center gap-1.5 text-muted">
+                        <Check size={14} aria-hidden="true" className="text-primary" />
+                        {texts.savedKey}
+                      </span>
+                    </span>
+                    <span className="flex justify-end gap-4">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setWantsOtherKey(true);
+                          setError(undefined);
+                        }}
+                        className={linkClass}
+                      >
+                        {texts.useOtherKey}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void forgetKey()}
+                        className={linkClass}
+                      >
+                        {texts.forgetKey}
+                      </button>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="flex items-center justify-between text-md">
+                      <label htmlFor="provider-key">{texts.key}</label>
+                      <button type="button" onClick={() => open("keys")} className={linkClass}>
+                        {texts.createKey}
+                        <ExternalLink size={13} aria-hidden="true" />
+                      </button>
+                    </span>
+                    <input
+                      id="provider-key"
+                      type="password"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={key}
+                      autoFocus={wantsOtherKey}
+                      disabled={isBusy || hasSavedKey === undefined}
+                      onChange={(event) => setKey(event.target.value)}
+                      className="h-9 rounded-md border border-line-control bg-surface px-3 text-md text-foreground outline-none transition-colors duration-120 focus:border-primary"
+                    />
+                  </div>
+                )}
                 <p className="flex gap-2.5 text-sm leading-[1.5] text-muted">
                   <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
                   {texts.sends(providerNames[provider])} {texts.terms[provider]}
@@ -192,7 +281,7 @@ export function ProviderDialog({ onClose, current, onConnect }: ProviderDialogPr
               <Button
                 type="submit"
                 variant="primary"
-                disabled={isBusy || (models ? !model : !key.trim())}
+                disabled={isBusy || (models ? !model : !usesSavedKey && !key.trim())}
               >
                 {isBusy ? texts.checking : models ? texts.connect : texts.continue}
               </Button>

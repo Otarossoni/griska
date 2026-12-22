@@ -26,6 +26,7 @@ async function show(changes: Partial<Settings> = {}, answers: Record<string, unk
   const settings = {
     summaryProvider: null,
     summaryModel: null,
+    summaryModels: {},
     summaryAuto: false,
     ...changes,
   } as Settings;
@@ -391,7 +392,7 @@ it("a key is never sent to another provider", async () => {
   expect(button("Continue").disabled).toBe(true);
 });
 
-it("another provider takes the place of the old one", async () => {
+it("another provider takes the place of the old one, whose key and model are kept", async () => {
   await show({ ...connected, summaryAuto: true });
   await click("Change");
   await pick("Claude", "Provider");
@@ -403,11 +404,16 @@ it("another provider takes the place of the old one", async () => {
   await click("Connect", dialog()!);
 
   expect(save.mock.calls).toEqual([
-    [{ summaryProvider: "anthropic", summaryModel: "m-1", summaryAuto: false }],
+    [
+      {
+        summaryProvider: "anthropic",
+        summaryModel: "m-1",
+        summaryModels: { openai: "m-1" },
+        summaryAuto: false,
+      },
+    ],
   ]);
-  expect(called("disconnect_provider")).toEqual([["disconnect_provider", { provider: "openai" }]]);
-  const order = invoke.mock.calls.map(([name]) => name);
-  expect(order.indexOf("connect_provider")).toBeLessThan(order.indexOf("disconnect_provider"));
+  expect(called("disconnect_provider")).toHaveLength(0);
 });
 
 it("another provider that fails leaves the old one connected", async () => {
@@ -445,4 +451,127 @@ it("forgets the models of the old provider", async () => {
 
   const items = [...document.querySelectorAll("[role=menuitemradio]")];
   expect(items.map((item) => item.textContent)).toEqual(["m-1"]);
+});
+
+const pressed = () => dialog()!.querySelector('button[aria-label^="Model:"]')!;
+
+it("goes back to a provider without its key, with the last model used there", async () => {
+  await show(
+    { ...connected, summaryModels: { deepseek: "m-2", anthropic: "m-1" } },
+    { has_provider_key: true },
+  );
+  await click("Change");
+  await pick("DeepSeek", "Provider");
+  expect(dialog()!.textContent).toContain("Key saved on this computer");
+  expect(dialog()!.querySelector("input")).toBeNull();
+  await click("Continue");
+  expect(pressed().getAttribute("aria-label")).toContain("m-2");
+  await click("Connect", dialog()!);
+
+  const commands = invoke.mock.calls.filter(([name]) => /^(check|connect|disconnect)_/.test(name));
+  expect(commands).toEqual([
+    ["check_provider", { provider: "deepseek", key: null }],
+    ["check_model", { provider: "deepseek", key: null, model: "m-2" }],
+  ]);
+  expect(save).toHaveBeenCalledWith({
+    summaryProvider: "deepseek",
+    summaryModel: "m-2",
+    summaryModels: { deepseek: "m-2", anthropic: "m-1", openai: "m-1" },
+    summaryAuto: false,
+  });
+  expect(dialog()).toBeNull();
+});
+
+it("a last model that is gone is not chosen", async () => {
+  await show({ summaryModels: { openai: "old" } }, { has_provider_key: true });
+  await click("Connect");
+  await click("Continue");
+
+  expect(button("Connect", dialog()!).disabled).toBe(true);
+});
+
+it("a saved key that is refused can be replaced", async () => {
+  await show({}, { has_provider_key: true, check_provider: new Error("The key was refused") });
+  await click("Connect");
+  await click("Continue");
+  expect(dialog()!.textContent).toContain("The key was refused");
+  await click("Use another key");
+  expect(dialog()!.textContent).not.toContain("The key was refused");
+  expect(document.activeElement).toBe(keyField());
+  await show({}, { has_provider_key: true });
+  await typeKey("sk-b");
+  await click("Continue");
+  await pick("m-1");
+  await click("Connect", dialog()!);
+
+  expect(called("connect_provider")).toEqual([
+    ["connect_provider", { provider: "openai", key: "sk-b" }],
+  ]);
+});
+
+it("forgets the key of the provider in use, and disconnects it", async () => {
+  await show(connected, { has_provider_key: true });
+  await click("Change");
+  await click("Forget key");
+
+  expect(called("disconnect_provider")).toEqual([["disconnect_provider", { provider: "openai" }]]);
+  expect(save).toHaveBeenCalledWith({
+    summaryProvider: null,
+    summaryModel: null,
+    summaryAuto: false,
+  });
+  expect(keyField().value).toBe("");
+});
+
+it("forgets the key of another provider, and stays connected", async () => {
+  await show(connected, { has_provider_key: true });
+  await click("Change");
+  await pick("DeepSeek", "Provider");
+  await click("Forget key");
+
+  expect(called("disconnect_provider")).toEqual([
+    ["disconnect_provider", { provider: "deepseek" }],
+  ]);
+  expect(save).not.toHaveBeenCalled();
+  expect(keyField()).not.toBeNull();
+});
+
+it("a key that cannot be forgotten stays", async () => {
+  await show(connected, { has_provider_key: true, disconnect_provider: new Error("Locked") });
+  await click("Change");
+  await click("Forget key");
+
+  expect(dialog()!.textContent).toContain("Locked");
+  expect(dialog()!.textContent).toContain("Key saved on this computer");
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("a vault that does not answer still lets a key be typed", async () => {
+  await show({}, { has_provider_key: new Error("Locked") });
+  await click("Connect");
+
+  expect(dialog()!.textContent).toContain("Locked");
+  expect(keyField().disabled).toBe(false);
+});
+
+it("a slow answer about one provider does not count for another", async () => {
+  let answer = (_: boolean) => {};
+  await show({}, { has_provider_key: new Promise((resolve) => (answer = resolve)) });
+  await click("Connect");
+  await show({}, { has_provider_key: false });
+  await pick("DeepSeek", "Provider");
+  await act(async () => answer(true));
+
+  expect(dialog()!.textContent).not.toContain("Key saved on this computer");
+  expect(keyField().disabled).toBe(false);
+});
+
+it("picking the same provider again changes nothing", async () => {
+  await show();
+  await click("Connect");
+  await typeKey("sk-a");
+  await pick("OpenAI", "Provider");
+
+  expect(keyField().disabled).toBe(false);
+  expect(keyField().value).toBe("sk-a");
 });

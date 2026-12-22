@@ -1,6 +1,6 @@
 # Chaves salvas: plano de implementação
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Voltar a um provedor já usado sem colar a chave de novo.
 
@@ -29,13 +29,13 @@
 
 **Interfaces, produces:** `has_provider_key(provider) -> Result<bool, String>`; `check_provider(provider, key: Option<&str>)`; `Settings::summary_models: BTreeMap<Provider, String>` (`summaryModels`).
 
-- [ ] Testes das configurações, implementar, `cargo test --lib`: PASS.
-- [ ] Commit `feat: tell whether a provider has a saved key`.
+- [x] Testes das configurações, implementar, `cargo test --lib`: PASS.
+- [x] Commit `feat: tell whether a provider has a saved key`.
 
 ### Task 2: Interface
 
 **Files:** Modify `ProviderDialog.tsx`, `SummarySettings.tsx`, `use-settings.ts`, `src/i18n/locales/*.ts` (`savedKey`, `useOtherKey`, `forgetKey`); test `SummarySettings.test.tsx`.
 
-- [ ] Testes da spec e do Review Focus, ver falhar, implementar, `pnpm typecheck` e `pnpm test`: PASS.
-- [ ] Conferir em um navegador. Atualizar `docs/PENDENCIAS.md`.
-- [ ] Commit `feat: keep the key of each provider`.
+- [x] Testes da spec e do Review Focus, ver falhar, implementar, `pnpm typecheck` e `pnpm test`: PASS.
+- [x] Conferir em um navegador. Atualizar `docs/PENDENCIAS.md`.
+- [x] Commit `feat: keep the key of each provider`.

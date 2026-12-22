@@ -80,6 +80,8 @@ export type Settings = {
   /** Who writes the summaries. `null` when no one is connected. */
   summaryProvider: Provider | null;
   summaryModel: string | null;
+  /** The last one used with each provider that was left for another. */
+  summaryModels: Partial<Record<Provider, string>>;
   /** Whether a summary is made as soon as a transcript is ready. */
   summaryAuto: boolean;
   /** Whether the welcome of a new installation is over. */
@@ -137,6 +139,7 @@ export function useSettings(onError: (message: string) => void) {
         obsidianSummaryAuto: false,
         summaryProvider: null,
         summaryModel: null,
+        summaryModels: {},
         summaryAuto: false,
         onboarded: true,
       });

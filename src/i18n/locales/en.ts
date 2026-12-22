@@ -588,6 +588,9 @@ export const en: Messages = {
       provider: "Provider",
       key: "API key",
       createKey: "Create a key",
+      savedKey: "Key saved on this computer",
+      useOtherKey: "Use another key",
+      forgetKey: "Forget key",
       sends: (provider: string) => `To make a summary, the title and the text of the transcript are sent to ${provider}. The audio is never sent. ${provider} charges your account for the use.`,
       terms: {
         openai: "OpenAI may keep the text for up to 30 days. ChatGPT subscriptions don't include the API.",

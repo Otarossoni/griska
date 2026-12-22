@@ -599,6 +599,9 @@ export const ptBR = {
       provider: "Provedor",
       key: "Chave de API",
       createKey: "Criar uma chave",
+      savedKey: "Chave salva neste computador",
+      useOtherKey: "Usar outra chave",
+      forgetKey: "Esquecer chave",
       sends: (provider: string) => `Ao gerar um resumo, o título e o texto da transcrição são enviados à ${provider}. O áudio nunca é enviado. A ${provider} cobra pelo uso na sua conta.`,
       terms: {
         openai: "A OpenAI pode guardar o texto por até 30 dias. Assinaturas do ChatGPT não incluem a API.",

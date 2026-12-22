@@ -597,6 +597,9 @@ export const es: Messages = {
       provider: "Proveedor",
       key: "Clave de API",
       createKey: "Crear una clave",
+      savedKey: "Clave guardada en este equipo",
+      useOtherKey: "Usar otra clave",
+      forgetKey: "Olvidar clave",
       sends: (provider: string) => `Al generar un resumen, el título y el texto de la transcripción se envían a ${provider}. El audio nunca se envía. ${provider} cobra el uso en tu cuenta.`,
       terms: {
         openai: "OpenAI puede conservar el texto hasta 30 días. Las suscripciones de ChatGPT no incluyen la API.",

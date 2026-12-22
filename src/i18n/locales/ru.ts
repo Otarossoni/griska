@@ -609,6 +609,9 @@ export const ru: Messages = {
       provider: "Провайдер",
       key: "Ключ API",
       createKey: "Создать ключ",
+      savedKey: "Ключ сохранён на этом компьютере",
+      useOtherKey: "Использовать другой ключ",
+      forgetKey: "Забыть ключ",
       sends: (provider: string) => `Чтобы создать резюме, название и текст расшифровки отправляются в ${provider}. Аудио никогда не отправляется. ${provider} взимает плату с вашего счёта.`,
       terms: {
         openai: "OpenAI может хранить текст до 30 дней. Подписки ChatGPT не включают API.",

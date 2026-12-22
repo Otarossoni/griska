@@ -147,6 +147,9 @@ Do protótipo, ainda não feitas.
 - [x] **Enviar o resumo ao Obsidian**
   - O quê: o resumo vira uma nota própria, com link para a da transcrição. Cada um pode ser enviado sozinho, à mão ou automaticamente.
   - Por quê: o resumo é o que mais se consulta depois, e juntar os dois mexeria em uma nota que a pessoa pode ter editado.
+- [x] **Guardar a chave de cada provedor de IA**
+  - O quê: trocar de provedor sem apagar a chave do anterior. A janela de conexão oferece a chave salva e o último modelo usado ali.
+  - Por quê: comparar provedores exigia colar a chave de novo a cada troca.
 - [ ] **Testar o Claude com uma chave real**
   - O quê: trocar da OpenAI para o Claude e voltar, com as duas chaves. Se der, usar também uma conta sem crédito. Conectar e gerar resumos já foram testados.
   - Por quê: os testes automáticos usam respostas de exemplo, e a documentação da Anthropic não diz o código do erro de falta de crédito.
