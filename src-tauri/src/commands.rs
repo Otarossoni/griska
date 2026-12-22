@@ -29,7 +29,7 @@ use crate::{
     export,
     library::{
         title_date, title_for, title_time, Library, LibraryError, NoteKind, ObsidianNote,
-        RecordingState, RecordingSummary, TrackKind, TranscriptionState,
+        RecordingState, RecordingSummary, TrackKind, TrackPeaks, TranscriptionState,
     },
     notifications::{self, Event},
     obsidian, onboarding, pill,
@@ -945,23 +945,56 @@ pub fn quit_app(app: AppHandle) {
     tray::quit_app(&app);
 }
 
-/// Amplitudes of each track, from 0 to 1. Reads all the audio, so it may take seconds.
+/// Amplitudes of each track, from 0 to 1. Reads all the audio the first time, so it may take
+/// seconds.
 #[tauri::command(async)]
 pub fn get_waveforms(
     state: State<'_, AppState>,
     id: &str,
 ) -> Result<Vec<(TrackKind, Vec<f32>)>, String> {
-    let metadata = state.library.load(id).map_err(|error| error.to_string())?;
-    let dir = state.library.dir(id).map_err(|error| error.to_string())?;
-    metadata
+    waveforms(&state.library, id)
+}
+
+/// Finds only what is not kept from another time.
+fn waveforms(library: &Library, id: &str) -> Result<Vec<(TrackKind, Vec<f32>)>, String> {
+    let metadata = library.load(id).map_err(|error| error.to_string())?;
+    let dir = library.dir(id).map_err(|error| error.to_string())?;
+    let saved = library.load_waveforms(id);
+    let mut has_new = false;
+    let waveforms = metadata
         .tracks
         .iter()
         .map(|track| {
-            let peaks = TrackReader::open(&dir.join(&track.file))?.peaks(WAVEFORM_BARS)?;
-            Ok((track.kind, peaks))
+            // Opened even when the peaks are known, to tell when the audio cannot be read.
+            let mut reader = TrackReader::open(&dir.join(&track.file))?;
+            let frames = reader.length();
+            let known = saved.iter().find(|saved| {
+                saved.kind == track.kind
+                    && saved.frames == frames
+                    && saved.peaks.len() == WAVEFORM_BARS
+            });
+            if let Some(known) = known {
+                return Ok(known.clone());
+            }
+            has_new = true;
+            Ok(TrackPeaks {
+                kind: track.kind,
+                frames,
+                peaks: reader.peaks(WAVEFORM_BARS)?,
+            })
         })
-        .collect::<std::io::Result<_>>()
-        .map_err(|error| fill(tr().audio_not_read, &[("error", &error)]))
+        .collect::<std::io::Result<Vec<_>>>()
+        .map_err(|error| fill(tr().audio_not_read, &[("error", &error)]))?;
+
+    if has_new {
+        if let Err(error) = library.save_waveforms(id, &waveforms) {
+            eprintln!("Could not save the waveforms of {id}: {error}");
+        }
+    }
+    Ok(waveforms
+        .into_iter()
+        .map(|track| (track.kind, track.peaks))
+        .collect())
 }
 
 /// Shows the files of a recording in the file manager of the system.
@@ -1633,4 +1666,105 @@ pub fn delete_dictated_text(
 #[tauri::command(async)]
 pub fn clear_dictated_texts(state: State<'_, AppState>) -> Result<Vec<DictatedText>, String> {
     state.dictation_history.clear()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{convert::encode, library::Track, settings::AudioFormat, wav::test_support::write};
+
+    const FRAMES: u64 = 3_000;
+
+    /// A ready recording with one track.
+    fn setup() -> (tempfile::TempDir, Library, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::new(dir.path().join("recordings"));
+        let id = library
+            .create(Local::now(), AudioFormat::Wav, "")
+            .unwrap()
+            .id;
+        write(
+            &library.dir(&id).unwrap().join("system.wav"),
+            &[16_384; FRAMES as usize],
+        );
+        library
+            .update(&id, |metadata| {
+                metadata.state = RecordingState::Ready;
+                metadata.tracks = vec![Track {
+                    kind: TrackKind::System,
+                    file: "system.wav".into(),
+                    device_name: String::new(),
+                }];
+            })
+            .unwrap();
+        (dir, library, id)
+    }
+
+    fn peaks(frames: u64, value: f32) -> Vec<TrackPeaks> {
+        vec![TrackPeaks {
+            kind: TrackKind::System,
+            frames,
+            peaks: vec![value; WAVEFORM_BARS],
+        }]
+    }
+
+    fn heard(value: f32) -> Vec<(TrackKind, Vec<f32>)> {
+        vec![(TrackKind::System, vec![value; WAVEFORM_BARS])]
+    }
+
+    #[test]
+    fn waveforms_are_found_once() {
+        let (_dir, library, id) = setup();
+        assert_eq!(waveforms(&library, &id).unwrap(), heard(0.5));
+        assert_eq!(library.load_waveforms(&id), peaks(FRAMES, 0.5));
+
+        // Not what the audio has, to tell where they come from.
+        library.save_waveforms(&id, &peaks(FRAMES, 0.25)).unwrap();
+        assert_eq!(waveforms(&library, &id).unwrap(), heard(0.25));
+    }
+
+    #[test]
+    fn waveforms_survive_the_conversion() {
+        let (_dir, library, id) = setup();
+        library.save_waveforms(&id, &peaks(FRAMES, 0.25)).unwrap();
+        let dir = library.dir(&id).unwrap();
+        encode(&dir.join("system.wav"), &dir.join("system.flac")).unwrap();
+        library
+            .update(&id, |metadata| {
+                metadata.tracks[0].file = "system.flac".into();
+            })
+            .unwrap();
+
+        assert_eq!(waveforms(&library, &id).unwrap(), heard(0.25));
+    }
+
+    #[test]
+    fn waveforms_of_another_audio_are_replaced() {
+        let (_dir, library, id) = setup();
+        library
+            .save_waveforms(&id, &peaks(FRAMES + 1, 0.25))
+            .unwrap();
+
+        assert_eq!(waveforms(&library, &id).unwrap(), heard(0.5));
+        assert_eq!(library.load_waveforms(&id), peaks(FRAMES, 0.5));
+    }
+
+    #[test]
+    fn damaged_waveforms_are_found_again() {
+        let (_dir, library, id) = setup();
+        let file = library.dir(&id).unwrap().join("waveforms.json");
+        std::fs::write(file, "{").unwrap();
+
+        assert_eq!(waveforms(&library, &id).unwrap(), heard(0.5));
+        assert_eq!(library.load_waveforms(&id), peaks(FRAMES, 0.5));
+    }
+
+    #[test]
+    fn unreadable_audio_is_an_error_even_with_known_waveforms() {
+        let (_dir, library, id) = setup();
+        library.save_waveforms(&id, &peaks(FRAMES, 0.25)).unwrap();
+        std::fs::remove_file(library.dir(&id).unwrap().join("system.wav")).unwrap();
+
+        assert!(waveforms(&library, &id).is_err());
+    }
 }

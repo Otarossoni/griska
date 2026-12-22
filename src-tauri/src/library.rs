@@ -19,6 +19,7 @@ use crate::{
 const METADATA_FILE: &str = "metadata.json";
 const TRANSCRIPT_FILE: &str = "transcript.json";
 const SUMMARY_FILE: &str = "summary.json";
+const WAVEFORMS_FILE: &str = "waveforms.json";
 const METADATA_VERSION: u32 = 1;
 /// Added to the folder of a recording being deleted. Ids cannot contain it, so the folder
 /// leaves the list.
@@ -63,6 +64,16 @@ impl TrackKind {
             Self::System => "system",
         }
     }
+}
+
+/// Amplitudes of a track, kept because finding them means reading all its audio.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrackPeaks {
+    pub kind: TrackKind,
+    /// Length of the track. Another length means another audio. The same in WAV and in FLAC.
+    pub frames: u64,
+    /// From 0 to 1, not normalized.
+    pub peaks: Vec<f32>,
 }
 
 /// What of a recording becomes a note in Obsidian. Each one has its own.
@@ -329,6 +340,29 @@ impl Library {
                 None
             }
         }
+    }
+
+    /// Holds the lock throughout, so that a recording deleted meanwhile does not come back.
+    pub fn save_waveforms(&self, id: &str, waveforms: &[TrackPeaks]) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        self.load(id)?;
+        json_file::write(&self.dir(id)?.join(WAVEFORMS_FILE), &waveforms)?;
+        Ok(())
+    }
+
+    /// Empty when there are none or they are damaged. They can be found again from the audio.
+    pub fn load_waveforms(&self, id: &str) -> Vec<TrackPeaks> {
+        let _guard = self.lock();
+        let Ok(dir) = self.dir(id) else {
+            return Vec::new();
+        };
+        let file = dir.join(WAVEFORMS_FILE);
+        json_file::read(&file).unwrap_or_else(|error| {
+            if error.kind() != io::ErrorKind::NotFound {
+                eprintln!("Could not read {}: {error}", file.display());
+            }
+            Vec::new()
+        })
     }
 
     /// Newest first. Folders that are not recordings are ignored.
@@ -635,8 +669,10 @@ fn audio_size(dir: &Path) -> u64 {
         .flatten()
         .filter_map(Result::ok)
         .filter(|entry| {
-            let name = entry.file_name();
-            name != METADATA_FILE && name != TRANSCRIPT_FILE
+            entry
+                .path()
+                .extension()
+                .is_none_or(|extension| extension != "json")
         })
         .filter_map(|entry| entry.metadata().ok())
         .map(|metadata| metadata.len())
@@ -970,6 +1006,34 @@ mod tests {
         fs::write(library.dir(&id).unwrap().join("summary.json"), "{").unwrap();
 
         assert_eq!(library.load_summary(&id), None);
+    }
+
+    #[test]
+    fn waveforms_do_not_bring_a_deleted_recording_back() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        library.delete(&id).unwrap();
+
+        assert!(library.save_waveforms(&id, &[]).is_err());
+
+        assert!(!library.root().join(&id).exists());
+    }
+
+    #[test]
+    fn the_size_leaves_out_every_json_file() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        fs::write(library.dir(&id).unwrap().join("system.wav"), [0; 1000]).unwrap();
+        library.save_summary(&id, &summary()).unwrap();
+        let waveforms = [TrackPeaks {
+            kind: TrackKind::System,
+            frames: 1,
+            peaks: vec![0.5],
+        }];
+        library.save_waveforms(&id, &waveforms).unwrap();
+
+        assert_eq!(library.load_waveforms(&id), waveforms);
+        assert_eq!(library.list()[0].size_bytes, 1000);
     }
 
     #[test]

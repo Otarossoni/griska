@@ -72,6 +72,11 @@ impl TrackReader {
         })
     }
 
+    /// In samples. Known from the header, without reading the audio.
+    pub fn length(&self) -> u64 {
+        self.length
+    }
+
     /// Going beyond the end is the same as going to the end.
     pub fn seek(&mut self, frame: u64) -> io::Result<()> {
         self.position = frame.min(self.length);
