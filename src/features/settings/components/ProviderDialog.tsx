@@ -56,8 +56,19 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
       return;
     }
     const found = await invoke<ProviderModel[]>("check_provider", { provider, key });
-    if (currentModel && found.some(({ id }) => id === currentModel)) await connect(currentModel);
-    else setModels(found);
+    if (!currentModel || !found.some(({ id }) => id === currentModel)) {
+      setModels(found);
+      return;
+    }
+    // The key may list the models and not be allowed to use them.
+    try {
+      await invoke("check_model", { provider, key, model: currentModel });
+    } catch (reason) {
+      setModels(found);
+      setModel(currentModel);
+      throw reason;
+    }
+    await connect(currentModel);
   }
 
   async function submit(event: FormEvent) {

@@ -190,9 +190,30 @@ it("a new key keeps the model", async () => {
   await typeKey("sk-b");
   await click("Continue");
 
-  expect(invoke).toHaveBeenCalledWith("connect_provider", { provider: "openai", key: "sk-b" });
+  const key = { provider: "openai", key: "sk-b" };
+  const commands = invoke.mock.calls.filter(([name]) => /^(check|connect)_/.test(name));
+  expect(commands).toEqual([
+    ["check_provider", key],
+    ["check_model", { ...key, model: "m-1" }],
+    ["connect_provider", key],
+  ]);
   expect(save).toHaveBeenCalledWith({ summaryProvider: "openai", summaryModel: "m-1" });
   expect(dialog()).toBeNull();
+});
+
+it("a new key that cannot make summaries does not take the place of the old one", async () => {
+  await show(connected, { check_model: new Error("Not allowed") });
+  await click("Change key");
+  await typeKey("sk-b");
+  await click("Continue");
+
+  expect(called("connect_provider")).toHaveLength(0);
+  expect(save).not.toHaveBeenCalled();
+  expect(dialog()!.textContent).toContain("Not allowed");
+  // Another model may work, and so may another key.
+  expect(dialog()!.querySelector('button[aria-label="Model: m-1"]')).not.toBeNull();
+  await click("Back");
+  expect(keyField().value).toBe("sk-b");
 });
 
 it("disconnects", async () => {
