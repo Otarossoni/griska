@@ -10,11 +10,12 @@ use serde::Serialize;
 
 use super::{
     clock::Clock,
-    track::{waveform, TrackWriter},
+    track::{waveform, waveform_from_peaks, TrackWriter},
 };
 use crate::i18n::tr;
 use crate::{
-    library::{Library, LibraryError, RecordingState, Track, TrackKind},
+    commands::WAVEFORM_BARS as TRACK_BARS,
+    library::{Library, LibraryError, RecordingState, Track, TrackKind, TrackPeaks},
     recovery::WAVEFORM_BARS,
     settings::AudioFormat,
     wav::BYTES_PER_SECOND,
@@ -24,6 +25,9 @@ pub const MIN_FREE_TO_START: u64 = 1024 * 1024 * 1024;
 pub const MIN_FREE_TO_CONTINUE: u64 = 500 * 1024 * 1024;
 /// Shorter recordings may end before a device sends anything.
 const MIN_DURATION_TO_JUDGE_SILENCE: Duration = Duration::from_secs(1);
+/// From here on, the waveform comes from the peaks found while recording, and not from the files.
+/// These are read in an instant when they are shorter, and show more detail.
+const MIN_DURATION_FOR_PEAKS: Duration = Duration::from_secs(60);
 /// A longer WAV would go beyond the 4 GB its header can describe.
 pub const MAX_DURATION: Duration = Duration::from_secs(12 * 60 * 60);
 
@@ -306,6 +310,8 @@ impl Session {
     /// Closes the files and publishes the recording in the library.
     pub fn finish(self, total: Duration, reason: StopReason) -> Result<(), LibraryError> {
         let mut paths = Vec::new();
+        let mut kinds = Vec::new();
+        let mut peaks = Vec::new();
         let mut silent = Vec::new();
         for track in self.tracks {
             // The loss of a source was already explained, and the user knows of what they turned off.
@@ -319,10 +325,16 @@ impl Session {
                     cfg!(target_os = "macos"),
                 ));
             }
-            track.writer.finish(total)?;
+            peaks.push(track.writer.finish(total)?);
+            kinds.push(track.status.kind);
             paths.push(track.path);
         }
-        let waveform = waveform(&paths, WAVEFORM_BARS)?;
+        let has_peaks = total >= MIN_DURATION_FOR_PEAKS;
+        let waveform = if has_peaks {
+            waveform_from_peaks(&peaks, WAVEFORM_BARS)
+        } else {
+            waveform(&paths, WAVEFORM_BARS)?
+        };
 
         self.library.update(&self.id, |metadata| {
             metadata.duration_seconds = total.as_secs_f64();
@@ -338,6 +350,26 @@ impl Session {
                 AudioFormat::Wav => RecordingState::Ready,
             };
         })?;
+
+        if has_peaks {
+            let tracks: Vec<_> = kinds
+                .into_iter()
+                .zip(&peaks)
+                .map(|(kind, peaks)| TrackPeaks {
+                    kind,
+                    frames: peaks.frames(),
+                    peaks: peaks
+                        .bars(TRACK_BARS)
+                        .into_iter()
+                        .map(|peak| f32::from(peak) / 32_768.0)
+                        .collect(),
+                })
+                .collect();
+            // Only spares work when the recording is opened, so it must not fail because of this.
+            if let Err(error) = self.library.save_waveforms(&self.id, &tracks) {
+                eprintln!("Could not save the waveforms of {}: {error}", self.id);
+            }
+        }
         Ok(())
     }
 
@@ -353,7 +385,7 @@ mod tests {
     use chrono::Local;
 
     use super::*;
-    use crate::wav::test_support::read;
+    use crate::{player::TrackReader, wav::test_support::read};
 
     const SECOND: usize = 48_000;
 
@@ -437,6 +469,61 @@ mod tests {
             session.last(TrackKind::Microphone, &block, duration).len()
         };
         assert_eq!([last(0), last(2_500), last(60_000)], [0, 4, 6]);
+    }
+
+    /// 61 seconds, with the system louder and only in the last ones.
+    fn long_session() -> (tempfile::TempDir, Library, String, Session) {
+        let (dir, library, id, mut session) = session(AudioFormat::Wav, &BOTH);
+        for second in 1..=61 {
+            let end = Duration::from_secs(second);
+            let system = if second > 40 { 0.5 } else { 0.0 };
+            session
+                .audio(TrackKind::Microphone, &[0.25; SECOND], end)
+                .unwrap();
+            session
+                .audio(TrackKind::System, &[system; SECOND], end)
+                .unwrap();
+        }
+        (dir, library, id, session)
+    }
+
+    #[test]
+    fn a_long_recording_keeps_the_peaks_of_its_tracks() {
+        let (_dir, library, id, session) = long_session();
+        let end = Duration::from_secs(61);
+        session.finish(end, StopReason::User).unwrap();
+
+        let waveform = library.load(&id).unwrap().waveform;
+        assert_eq!(waveform.len(), 34);
+        assert_eq!((waveform[0], waveform[33]), (0.5, 1.0));
+
+        let folder = library.dir(&id).unwrap();
+        let saved = library.load_waveforms(&id);
+        assert_eq!(saved.len(), 2);
+        for (track, kind) in saved.iter().zip(BOTH) {
+            let path = folder.join(format!("{}.wav", kind.file_stem()));
+            let mut reader = TrackReader::open(&path).unwrap();
+            assert_eq!((track.kind, track.frames), (kind, reader.length()));
+            // What opening the recording would find, but for the bars next to a change.
+            let read = reader.peaks(TRACK_BARS).unwrap();
+            assert_eq!(track.peaks.len(), read.len());
+            let different = track.peaks.iter().zip(&read).filter(|(a, b)| a != b);
+            assert!(different.count() <= 1);
+        }
+    }
+
+    #[test]
+    fn a_recording_does_not_need_its_peaks() {
+        let (_dir, library, id, session) = long_session();
+        // Makes saving them fail.
+        std::fs::create_dir(library.dir(&id).unwrap().join("waveforms.json.tmp")).unwrap();
+        let end = Duration::from_secs(61);
+        session.finish(end, StopReason::User).unwrap();
+
+        let metadata = library.load(&id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.waveform.len(), 34);
+        assert!(library.load_waveforms(&id).is_empty());
     }
 
     #[test]

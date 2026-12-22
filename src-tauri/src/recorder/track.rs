@@ -17,6 +17,55 @@ pub const MAX_DRIFT_FRAMES: u64 = 4_800;
 const TICK_PATIENCE_FRAMES: u64 = SAMPLE_RATE as u64;
 const TICK_MARGIN_FRAMES: u64 = SAMPLE_RATE as u64 / 2;
 
+/// Length of the blocks whose peaks are kept while recording: 100 ms.
+const PEAK_BLOCK_FRAMES: u64 = 4_800;
+
+/// Loudest amplitude of each block of a track, found while it is written. Reading a long file
+/// again would make the user wait.
+#[derive(Debug, Default)]
+pub struct Peaks {
+    /// Silence at the end may be missing.
+    blocks: Vec<u16>,
+    frames: u64,
+}
+
+impl Peaks {
+    /// `start` is the place of the first sample in the track.
+    fn add(&mut self, start: u64, mut samples: &[i16]) {
+        let mut position = start;
+        while !samples.is_empty() {
+            let left = PEAK_BLOCK_FRAMES - position % PEAK_BLOCK_FRAMES;
+            let (now, later) = samples.split_at(samples.len().min(left as usize));
+            let block = (position / PEAK_BLOCK_FRAMES) as usize;
+            if self.blocks.len() <= block {
+                self.blocks.resize(block + 1, 0);
+            }
+            let loudest = now.iter().map(|sample| sample.unsigned_abs()).max();
+            self.blocks[block] = self.blocks[block].max(loudest.unwrap_or(0));
+            position += now.len() as u64;
+            samples = later;
+        }
+    }
+
+    /// Length of the track.
+    pub fn frames(&self) -> u64 {
+        self.frames
+    }
+
+    /// Peak of each of the `bars` slices of the track. A block belongs to the slice where it
+    /// starts, so the track should be much longer than `bars` blocks.
+    pub fn bars(&self, bars: usize) -> Vec<u16> {
+        let mut peaks = vec![0; bars];
+        let starts = (0..self.frames).step_by(PEAK_BLOCK_FRAMES as usize);
+        for (start, block) in starts.zip(&self.blocks) {
+            let bar = (start * bars as u64 / self.frames) as usize;
+            let peak = &mut peaks[bar.min(bars - 1)];
+            *peak = (*peak).max(*block);
+        }
+        peaks
+    }
+}
+
 /// Writes one audio source to disk, kept in step with the clock of the recording.
 pub struct TrackWriter {
     wav: WavWriter,
@@ -25,6 +74,7 @@ pub struct TrackWriter {
     level: f32,
     /// Whether any sample was not zero.
     has_sound: bool,
+    peaks: Peaks,
     mono: Vec<f32>,
     resampled: Vec<f32>,
     samples: Vec<i16>,
@@ -38,6 +88,7 @@ impl TrackWriter {
             channels: usize::from(input_channels.max(1)),
             level: 0.0,
             has_sound: false,
+            peaks: Peaks::default(),
             mono: Vec::new(),
             resampled: Vec::new(),
             samples: Vec::new(),
@@ -116,11 +167,13 @@ impl TrackWriter {
         self.has_sound
     }
 
-    pub fn finish(mut self, total: Duration) -> io::Result<()> {
+    pub fn finish(mut self, total: Duration) -> io::Result<Peaks> {
         self.resampled.clear();
         self.resampler.finish(&mut self.resampled)?;
         self.write_resampled(0)?;
-        self.wav.finish(to_frames(total))
+        self.peaks.frames = to_frames(total);
+        self.wav.finish(self.peaks.frames)?;
+        Ok(self.peaks)
     }
 
     fn write_resampled(&mut self, skip: usize) -> io::Result<()> {
@@ -130,6 +183,7 @@ impl TrackWriter {
                 .iter()
                 .map(|sample| (sample * f32::from(i16::MAX)).round() as i16),
         );
+        self.peaks.add(self.wav.frames(), &self.samples);
         self.wav.write(&self.samples)
     }
 
@@ -156,11 +210,26 @@ pub fn waveform(paths: &[PathBuf], bars: usize) -> io::Result<Vec<f32>> {
         }
     }
 
+    Ok(normalize(&peaks))
+}
+
+/// The same as `waveform`, from what was found while recording.
+pub fn waveform_from_peaks(tracks: &[Peaks], bars: usize) -> Vec<f32> {
+    let mut peaks = vec![0; bars];
+    for track in tracks {
+        for (peak, other) in peaks.iter_mut().zip(track.bars(bars)) {
+            *peak = other.max(*peak);
+        }
+    }
+    normalize(&peaks)
+}
+
+fn normalize(peaks: &[u16]) -> Vec<f32> {
     let loudest = f32::from(peaks.iter().copied().max().unwrap_or(0).max(1));
-    Ok(peaks
-        .into_iter()
-        .map(|peak| f32::from(peak) / loudest)
-        .collect())
+    peaks
+        .iter()
+        .map(|peak| f32::from(*peak) / loudest)
+        .collect()
 }
 
 #[cfg(test)]
@@ -318,6 +387,68 @@ mod tests {
         write(&a, &[0, 0, 100, 0, 0, 0, 0, 0]);
         write(&b, &[0, 0, 0, 0, 0, 0, -200, 0]);
         assert_eq!(waveform(&[a, b], 4).unwrap(), [0.0, 0.5, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn peaks_match_the_waveform_of_the_file() {
+        let (_dir, path) = file();
+        let mut track = TrackWriter::create(&path, SAMPLE_RATE, 1).unwrap();
+        // Loud from 20.03 s to 25.07 s, which are not at the edge of a block.
+        let loud = 961_440..1_203_360;
+        let audio: Vec<f32> = (0..61 * SECOND)
+            .map(|i| if loud.contains(&i) { 0.8 } else { 0.1 })
+            .collect();
+        for (i, block) in audio.chunks(441).enumerate() {
+            let end = ((i * 441 + block.len()) as f64) / SECOND as f64;
+            track.push(block, seconds(end)).unwrap();
+        }
+        let peaks = track.finish(seconds(61.0)).unwrap();
+
+        assert_eq!(peaks.frames(), read(&path).len() as u64);
+        let expected = waveform(&[path], 34).unwrap();
+        let found = waveform_from_peaks(&[peaks], 34);
+        assert!(expected.contains(&1.0) && expected.iter().any(|bar| *bar < 0.2));
+        let edges = [loud.start, loud.end].map(|frame| frame * 34 / (61 * SECOND));
+        for bar in 0..34 {
+            if edges.iter().all(|edge| edge.abs_diff(bar) > 1) {
+                assert_eq!(found[bar], expected[bar], "bar {bar}");
+            }
+        }
+    }
+
+    #[test]
+    fn peaks_have_the_silence_of_a_gap_in_its_place() {
+        let (_dir, path) = file();
+        let mut track = TrackWriter::create(&path, SAMPLE_RATE, 1).unwrap();
+        track.push(&vec![0.5; SECOND], seconds(1.0)).unwrap();
+        track.push(&vec![0.5; SECOND], seconds(4.0)).unwrap();
+        let peaks = track.finish(seconds(4.0)).unwrap();
+
+        assert_eq!(peaks.bars(4), [16_384, 0, 0, 16_384]);
+        assert_eq!(waveform_from_peaks(&[peaks], 4), [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn peaks_follow_the_final_length() {
+        for (total, expected) in [(2.0, [3_277, 3_277]), (6.0, [16_384, 0])] {
+            let (_dir, path) = file();
+            let mut track = TrackWriter::create(&path, SAMPLE_RATE, 1).unwrap();
+            let mut audio = vec![0.1; 2 * SECOND];
+            audio.extend(vec![0.5; SECOND]);
+            track.push(&audio, seconds(3.0)).unwrap();
+            let peaks = track.finish(seconds(total)).unwrap();
+
+            assert_eq!(peaks.frames(), read(&path).len() as u64);
+            assert_eq!(peaks.bars(2), expected);
+        }
+    }
+
+    #[test]
+    fn peaks_of_nothing_are_zero() {
+        let (_dir, path) = file();
+        let track = TrackWriter::create(&path, SAMPLE_RATE, 1).unwrap();
+        let peaks = track.finish(Duration::ZERO).unwrap();
+        assert_eq!(waveform_from_peaks(&[peaks], 34), [0.0; 34]);
     }
 
     #[test]

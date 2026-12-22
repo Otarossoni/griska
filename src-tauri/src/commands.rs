@@ -55,7 +55,7 @@ use crate::{
 };
 
 /// Detail of the waveform on the screen of a recording.
-const WAVEFORM_BARS: usize = 150;
+pub const WAVEFORM_BARS: usize = 150;
 
 /// After this, a dictation uses its own model even with another in memory.
 const UNLOAD_TIMEOUT: Duration = Duration::from_secs(20);
