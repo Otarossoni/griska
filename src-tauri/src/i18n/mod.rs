@@ -331,6 +331,29 @@ pub struct Catalog {
     pub markdown_transcript: &'static str,
     /// Goes in the name of the file of a summary.
     pub summary_name: &'static str,
+    pub summary_choose_file: &'static str,
+    /// With `{file}`.
+    pub summary_saved: &'static str,
+    /// With `{error}`.
+    pub summary_not_saved: &'static str,
+    /// Of a summary that the user did not ask for. With `{title}` and `{error}`.
+    pub summary_failed_alone: &'static str,
+    pub summary_invalid_key: &'static str,
+    pub summary_country: &'static str,
+    pub summary_no_credit: &'static str,
+    pub summary_too_many_requests: &'static str,
+    pub summary_offline: &'static str,
+    /// With `{model}`.
+    pub summary_model_gone: &'static str,
+    /// With `{model}`.
+    pub summary_model_unfit: &'static str,
+    pub summary_refused: &'static str,
+    pub summary_bad_answer: &'static str,
+    pub summary_not_connected: &'static str,
+    /// The keys are kept by the system, and it did not answer.
+    pub summary_vault: &'static str,
+    pub summary_no_speech: &'static str,
+    pub summary_failed: &'static str,
     pub transcript_choose_file: &'static str,
     /// Kind of file in the save dialog.
     pub transcript_filter_text: &'static str,
@@ -557,6 +580,13 @@ mod tests {
             for value in ["{count}", "{total}", "{folder}"] {
                 assert!(catalog.export_done.contains(value));
                 assert!(catalog.backup_done.contains(value));
+            }
+            assert!(catalog.summary_saved.contains("{file}"));
+            assert!(catalog.summary_not_saved.contains("{error}"));
+            assert!(catalog.summary_model_gone.contains("{model}"));
+            assert!(catalog.summary_model_unfit.contains("{model}"));
+            for value in ["{title}", "{error}"] {
+                assert!(catalog.summary_failed_alone.contains(value));
             }
             for value in ["{count}", "{existing}"] {
                 assert!(catalog.import_done.contains(value));
