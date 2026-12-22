@@ -23,7 +23,11 @@ export function usePolledCommand<T>(
     const refresh = async () => {
       try {
         const next = await invoke<T>(command);
-        if (isActive) setResult(next);
+        if (!isActive) return;
+        // Each answer is a new object. Keeping an equal one spares a render of the whole app.
+        setResult((previous) =>
+          JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+        );
       } catch (error) {
         console.error(`Command "${command}" failed`, error);
         if (isActive) setResult(null);
