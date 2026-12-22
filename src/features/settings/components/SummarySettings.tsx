@@ -55,7 +55,8 @@ export function SummarySettings({ settings, save, onError }: SummarySettingsProp
   const disconnect = () =>
     void run(async () => {
       await invoke("disconnect_provider", { provider });
-      save({ summaryProvider: null, summaryModel: null });
+      // The next account must be charged alone only if the user asks again.
+      save({ summaryProvider: null, summaryModel: null, summaryAuto: false });
     });
 
   // The one in use stays on the screen, even when the provider no longer has it.

@@ -200,7 +200,44 @@ it("disconnects", async () => {
   await click("Disconnect");
 
   expect(invoke).toHaveBeenCalledWith("disconnect_provider", { provider: "openai" });
-  expect(save).toHaveBeenCalledWith({ summaryProvider: null, summaryModel: null });
+  expect(save).toHaveBeenCalledWith({
+    summaryProvider: null,
+    summaryModel: null,
+    summaryAuto: false,
+  });
+});
+
+it("giving up during the test of the key or the model connects nothing", async () => {
+  for (const [step, settings] of [
+    ["check_provider", connected],
+    ["check_model", {}],
+  ] as const) {
+    let finish = (_: unknown) => {};
+    const waiting = new Promise((resolve) => (finish = resolve));
+    await show(settings, { [step]: waiting });
+    await click(step === "check_provider" ? "Change key" : "Connect");
+    await typeKey("sk-b");
+    await click("Continue");
+    if (step === "check_model") {
+      await pick("m-1");
+      await click("Connect", dialog()!);
+    }
+    await click("Cancel");
+    await act(async () => finish(step === "check_provider" ? models : null));
+
+    expect(called("connect_provider")).toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
+  }
+});
+
+it("goes back to the key", async () => {
+  await show();
+  await click("Connect");
+  await typeKey("sk-a");
+  await click("Continue");
+  await click("Back");
+
+  expect(keyField().value).toBe("sk-a");
 });
 
 it("stays connected when the key cannot be deleted", async () => {

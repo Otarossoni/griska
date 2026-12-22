@@ -231,10 +231,11 @@ fn check(status: u16, body: &[u8]) -> Result<(), SummaryError> {
         || code == "credit_balance_exhausted"
         || (code.ends_with("_limit_exceeded") && code != "rate_limit_exceeded");
     Err(match status {
+        // Also for a model that the project of the key cannot use.
+        _ if code == "model_not_found" => SummaryError::ModelGone,
         400 => SummaryError::ModelUnfit,
         401 => SummaryError::InvalidKey,
         403 => SummaryError::Country,
-        404 if code == "model_not_found" => SummaryError::ModelGone,
         429 if is_unpaid => SummaryError::NoCredit,
         429 => SummaryError::TooManyRequests,
         _ => {
@@ -371,6 +372,8 @@ mod tests {
             (403, any.clone(), SummaryError::Country),
             (404, error("model_not_found", ""), SummaryError::ModelGone),
             (404, any.clone(), SummaryError::Other),
+            (403, error("model_not_found", ""), SummaryError::ModelGone),
+            (400, error("model_not_found", ""), SummaryError::ModelGone),
             (400, any.clone(), SummaryError::ModelUnfit),
             (
                 429,

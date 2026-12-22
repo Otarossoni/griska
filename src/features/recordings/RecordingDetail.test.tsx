@@ -487,8 +487,11 @@ it("a model that is gone leads to the choice of another", async () => {
   const errors = { a: { message: "m-1 is gone", needsModel: true } };
   await showSummary(null, { state: { ...idle, errors } });
   await pressText("Choose model");
-
   expect(onOpenIntegrations).toHaveBeenCalled();
+
+  // With the other model.
+  await pressText("Try again");
+  expect(asked()).toHaveLength(1);
 });
 
 it("reads and exports without a provider", async () => {

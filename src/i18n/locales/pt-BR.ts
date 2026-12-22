@@ -601,6 +601,7 @@ export const ptBR = {
       createKey: "Criar uma chave",
       sends: (provider: string) => `Ao gerar um resumo, o título e o texto da transcrição são enviados à ${provider}. O áudio nunca é enviado. A ${provider} pode guardar o texto por até 30 dias e cobra pelo uso na sua conta. Assinaturas do ChatGPT não incluem a API.`,
       continue: "Continuar",
+      back: "Voltar",
       checking: "Verificando…",
       connectHelp: "Escolha quem escreve os resumos. A chave fica no cofre de senhas do sistema.",
       model: "Modelo",

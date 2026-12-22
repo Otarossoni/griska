@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, ShieldCheck, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useI18n } from "@/i18n/i18n";
@@ -31,7 +31,18 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
 
+  /** Whether the user gave up, maybe during a test. */
+  const isClosed = useRef(false);
+
+  useEffect(() => {
+    isClosed.current = false;
+    return () => {
+      isClosed.current = true;
+    };
+  }, []);
+
   async function connect(chosen: string) {
+    if (isClosed.current) return;
     await invoke("connect_provider", { provider, key });
     onConnect(provider, chosen);
     onClose();
@@ -138,6 +149,19 @@ export function ProviderDialog({ onClose, currentModel, onConnect }: ProviderDia
               </p>
             )}
             <div className="flex justify-end gap-2">
+              {models && (
+                <Button
+                  variant="ghost"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setModels(undefined);
+                    setModel(undefined);
+                    setError(undefined);
+                  }}
+                >
+                  {texts.back}
+                </Button>
+              )}
               <Button onClick={onClose}>{t.common.cancel}</Button>
               <Button
                 type="submit"

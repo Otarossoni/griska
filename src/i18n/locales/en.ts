@@ -590,6 +590,7 @@ export const en: Messages = {
       createKey: "Create a key",
       sends: (provider: string) => `To make a summary, the title and the text of the transcript are sent to ${provider}. The audio is never sent. ${provider} may keep the text for up to 30 days and charges your account for the use. ChatGPT subscriptions don't include the API.`,
       continue: "Continue",
+      back: "Back",
       checking: "Checking…",
       connectHelp: "Choose who writes the summaries. The key stays in the password vault of the system.",
       model: "Model",

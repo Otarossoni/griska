@@ -599,6 +599,7 @@ export const es: Messages = {
       createKey: "Crear una clave",
       sends: (provider: string) => `Al generar un resumen, el título y el texto de la transcripción se envían a ${provider}. El audio nunca se envía. ${provider} puede conservar el texto hasta 30 días y cobra el uso en tu cuenta. Las suscripciones de ChatGPT no incluyen la API.`,
       continue: "Continuar",
+      back: "Volver",
       checking: "Comprobando…",
       connectHelp: "Elige quién escribe los resúmenes. La clave queda en el almacén de contraseñas del sistema.",
       model: "Modelo",

@@ -604,6 +604,7 @@ export const de: Messages = {
       createKey: "Schlüssel erstellen",
       sends: (provider: string) => `Für eine Zusammenfassung werden Titel und Text des Transkripts an ${provider} gesendet. Die Audiodaten werden nie gesendet. ${provider} kann den Text bis zu 30 Tage speichern und berechnet die Nutzung über Ihr Konto. ChatGPT-Abos enthalten die API nicht.`,
       continue: "Weiter",
+      back: "Zurück",
       checking: "Wird geprüft…",
       connectHelp: "Wählen Sie, wer die Zusammenfassungen schreibt. Der Schlüssel bleibt im Passwortspeicher des Systems.",
       model: "Modell",

@@ -49,15 +49,15 @@ export function SummaryView({
       {!isBusy && error && provider && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-md text-warning">
           {error.message}
-          {error.needsModel ? (
+          {error.needsModel && (
             <Button size="sm" className="text-foreground" onClick={onOpenIntegrations}>
               {texts.chooseModel}
             </Button>
-          ) : (
-            <Button size="sm" className="text-foreground" onClick={start}>
-              {texts.retry}
-            </Button>
           )}
+          {/* Also then, because the model may already be another. */}
+          <Button size="sm" className="text-foreground" onClick={start}>
+            {texts.retry}
+          </Button>
         </div>
       )}
       {summary ? (

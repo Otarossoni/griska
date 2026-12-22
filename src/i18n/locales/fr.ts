@@ -604,6 +604,7 @@ export const fr: Messages = {
       createKey: "Créer une clé",
       sends: (provider: string) => `Pour générer un résumé, le titre et le texte de la transcription sont envoyés à ${provider}. L’audio n’est jamais envoyé. ${provider} peut conserver le texte jusqu’à 30 jours et facture l’utilisation à votre compte. Les abonnements ChatGPT n’incluent pas l’API.`,
       continue: "Continuer",
+      back: "Retour",
       checking: "Vérification…",
       connectHelp: "Choisissez qui écrit les résumés. La clé reste dans le coffre de mots de passe du système.",
       model: "Modèle",

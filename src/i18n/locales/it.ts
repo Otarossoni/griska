@@ -603,6 +603,7 @@ export const it: Messages = {
       createKey: "Crea una chiave",
       sends: (provider: string) => `Per generare un riassunto, il titolo e il testo della trascrizione vengono inviati a ${provider}. L’audio non viene mai inviato. ${provider} può conservare il testo fino a 30 giorni e addebita l’uso sul tuo account. Gli abbonamenti ChatGPT non includono l’API.`,
       continue: "Continua",
+      back: "Indietro",
       checking: "Verifica…",
       connectHelp: "Scegli chi scrive i riassunti. La chiave resta nel portachiavi del sistema.",
       model: "Modello",
