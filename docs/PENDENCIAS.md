@@ -138,9 +138,18 @@ Do protótipo, ainda não feitas.
 - [ ] **Testar a integração com o Obsidian no Windows e no macOS**
   - O quê: conectar um vault detectado e um escolhido à mão, transcrever, abrir a nota pelo botão e reenviar. No Linux, repetir com o Obsidian do Flatpak e do Snap.
   - Por quê: a lista de vaults fica em outra pasta em cada sistema, e o link que abre a nota depende de como o Obsidian foi instalado.
-- [ ] **Resumir transcrições com modelos de IA** (sem previsão)
-  - O quê: gerar um resumo da reunião a partir da transcrição.
-  - Por quê: ler a transcrição inteira demora. Se o modelo for online, o texto sai do computador, e a pessoa precisa saber disso antes.
+- [x] **Resumir transcrições com modelos de IA**
+  - O quê: gerar um resumo da gravação a partir da transcrição, com a conta da pessoa na OpenAI e o modelo que ela escolher.
+  - Por quê: ler a transcrição inteira demora. O texto sai do computador, e o app avisa disso antes de conectar.
+- [ ] **Testar os resumos no Windows e no macOS**
+  - O quê: conectar, gerar um resumo, fechar e abrir o app, gerar outro e desconectar.
+  - Por quê: a chave fica no cofre de senhas do sistema, que é diferente em cada um.
+- [ ] **Enviar o resumo ao Obsidian**
+  - O quê: levar o resumo para a nota, junto com a transcrição.
+  - Por quê: a nota já tem a transcrição, e o resumo é o que mais se consulta depois.
+- [ ] **Conectar outros provedores de IA**
+  - O quê: um por vez, na mesma janela da OpenAI.
+  - Por quê: cada pessoa usa a conta que já tem.
 
 ## Modelo
 

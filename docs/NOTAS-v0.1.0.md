@@ -1,4 +1,4 @@
-Griska is a desktop app that records meetings and turns speech into text. Everything happens on your computer: your audio and texts are never sent to a server.
+Griska is a desktop app that records meetings and turns speech into text. Everything happens on your computer: your audio and texts are not sent to a server. The one exception is optional: if you connect an AI provider to make summaries, it gets the title and the text of the transcript of each one, never the audio.
 
 ## Download
 
@@ -10,7 +10,7 @@ Griska is a desktop app that records meetings and turns speech into text. Everyt
 | **Arch Linux** | `Griska_0.1.0_x86_64.tar.gz` and `PKGBUILD`, in the same folder. Then run `makepkg -si`. |
 | **Other Linux** | `Griska_0.1.0_amd64.AppImage` |
 
-When it first opens, Griska downloads the transcription model (about 670 MB). Only this step needs the internet.
+When it first opens, Griska downloads the transcription model (about 670 MB). Other than that, only AI summaries and checking for updates need the internet.
 
 ## Highlights
 
@@ -28,6 +28,7 @@ When it first opens, Griska downloads the transcription model (about 670 MB). On
 ### Transcription
 - Transcribe recordings on your own computer
 - Queue several recordings
+- Summarize a transcript with AI, using your own OpenAI account and the model you choose. The summary can be saved as Markdown or text.
 
 ### Dictation
 - Speak and see the text appear at each pause, ready to copy

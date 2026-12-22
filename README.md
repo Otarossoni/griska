@@ -8,12 +8,13 @@
 
 Aplicativo desktop para **gravar reuniões** e **transformar voz em texto**, feito com **Tauri**, **Rust** e **React**.
 
-Tudo acontece no seu computador: o áudio e os textos não são enviados para nenhum servidor.
+Tudo acontece no seu computador: o áudio e os textos não são enviados para nenhum servidor. A exceção é opcional: se você conectar um provedor de IA para gerar resumos, ele recebe o título e o texto da transcrição de cada resumo, nunca o áudio.
 
 ## ✨ O que faz
 
 - 🔴 **Grava** o microfone e o som do computador
 - 📝 **Transcreve** as gravações
+- ✨ **Resume** as transcrições com IA, se você conectar a sua conta da OpenAI
 - 🗒️ **Obsidian**: salva as transcrições como notas no seu vault, se você conectar um
 - 🎤 **Ditado**: você fala e o texto aparece na tela, pronto para copiar
 - ⌨️ **Atalhos globais**: grave, pause e dite de qualquer programa, com as teclas que você escolher
@@ -50,7 +51,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-A primeira execução demora mais, porque compila o backend. Com o app aberto, ele baixa o modelo de transcrição (cerca de 670 MB), e só essa parte precisa de internet. O app também consulta o GitHub quando você pede para verificar atualizações.
+A primeira execução demora mais, porque compila o backend. Com o app aberto, ele baixa o modelo de transcrição (cerca de 670 MB), e essa parte precisa de internet. Os resumos com IA também precisam, e o app consulta o GitHub quando você pede para verificar atualizações.
 
 ## 📦 Comandos
 
