@@ -130,7 +130,8 @@ Os provedores desligam modelos e mudam os nomes com frequência, e o usuário n�
 
 - **Lista:** vem de `GET /v1/models` cada vez que é aberta, então está sempre em dia. Um modelo com desligamento anunciado mostra a data, e um já desligado não aparece.
 - **Modelo desligado:** ao gerar um resumo, a API responde `model_not_found`. O app diz "O modelo X não está mais disponível. Escolha outro." e oferece o botão "Escolher modelo", que leva a Integrações. O resumo anterior continua lá.
-- **Modelo que não serve:** a API não informa capacidades, então a lista pode ter modelos de imagem ou de voz. Se o escolhido recusar o pedido, a mensagem também pede outro.
+- **Só texto:** a API não informa capacidades. A lista esconde os modelos cujo nome diz que são de outra coisa (`image`, `tts`, `audio`, `transcribe`, `whisper`, `realtime`, `embedding`, `moderation`, `sora`, `dall-e`). O filtro só esconde: um tipo novo aparece a mais, e um modelo de texto novo nunca depende de atualizar o app.
+- **Teste na escolha:** ao escolher um modelo, o app faz um pedido mínimo, com uma frase fixa e o mesmo formato de resposta, sem nada das gravações. Só um modelo que responde é salvo. Se não servir, a mensagem pede outro, e o anterior continua valendo.
 
 Foram recusados: modelos fixos e listas de preferência, que exigiriam atualizar o app; a versão mais nova de uma linha pelo nome, porque os nomes mudam; e o mais barato segundo um catálogo público, que dependeria de um site de terceiros.
 
