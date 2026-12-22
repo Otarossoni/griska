@@ -138,9 +138,6 @@ Do protótipo, ainda não feitas.
 - [ ] **Testar a integração com o Obsidian no Windows e no macOS**
   - O quê: conectar um vault detectado e um escolhido à mão, transcrever, abrir a nota pelo botão e reenviar. No Linux, repetir com o Obsidian do Flatpak e do Snap.
   - Por quê: a lista de vaults fica em outra pasta em cada sistema, e o link que abre a nota depende de como o Obsidian foi instalado.
-- [ ] **Enviar transcrições para o Notion** (sem previsão)
-  - O quê: criar uma página com a transcrição na conta da pessoa.
-  - Por quê: o mesmo do Obsidian, para quem usa o Notion. Exige conta e internet.
 - [ ] **Resumir transcrições com modelos de IA** (sem previsão)
   - O quê: gerar um resumo da reunião a partir da transcrição.
   - Por quê: ler a transcrição inteira demora. Se o modelo for online, o texto sai do computador, e a pessoa precisa saber disso antes.
