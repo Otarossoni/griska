@@ -220,12 +220,29 @@ fn parse_models(status: u16, body: &[u8], today: &str) -> Result<Vec<ProviderMod
         .collect())
 }
 
+/// A code or a type of the API, such as `rate_limit_exceeded`. Anything else could have a part of the
+/// key, and must not go to the log.
+fn name_of(value: &Value) -> &str {
+    value
+        .as_str()
+        .filter(|name| {
+            let is_name = |character: char| character.is_ascii_lowercase() || character == '_';
+            !name.is_empty() && name.chars().all(is_name)
+        })
+        .unwrap_or("?")
+}
+
 fn check(status: u16, body: &[u8]) -> Result<(), SummaryError> {
     if status == 200 {
         return Ok(());
     }
     let answer: Value = serde_json::from_slice(body).unwrap_or_default();
     let code = answer["error"]["code"].as_str().unwrap_or_default();
+    eprintln!(
+        "OpenAI answered with status {status}, code {}, type {}",
+        name_of(&answer["error"]["code"]),
+        name_of(&answer["error"]["type"]),
+    );
     let is_unpaid = answer["error"]["type"] == "insufficient_quota"
         || code == "insufficient_quota"
         || code == "credit_balance_exhausted"
@@ -238,10 +255,7 @@ fn check(status: u16, body: &[u8]) -> Result<(), SummaryError> {
         403 => SummaryError::Country,
         429 if is_unpaid => SummaryError::NoCredit,
         429 => SummaryError::TooManyRequests,
-        _ => {
-            eprintln!("OpenAI answered with status {status}");
-            SummaryError::Other
-        }
+        _ => SummaryError::Other,
     })
 }
 
@@ -419,6 +433,20 @@ mod tests {
             assert_eq!(got, expected, "{status} {}", String::from_utf8_lossy(&body));
             assert!(!format!("{got:?} {}", got.message("m-1")).contains("sk-secret"));
         }
+    }
+
+    #[test]
+    fn the_log_has_only_names_of_errors() {
+        let error = |code: &str| json!({ "code": code, "type": "a_type", "message": "sk-secret" });
+
+        assert_eq!(
+            name_of(&error("credit_balance_exhausted")["code"]),
+            "credit_balance_exhausted"
+        );
+        for strange in ["sk-secret", "Bad key sk-secret", ""] {
+            assert_eq!(name_of(&error(strange)["code"]), "?");
+        }
+        assert_eq!(name_of(&Value::Null), "?");
     }
 
     fn listed(models: Value) -> Vec<String> {
