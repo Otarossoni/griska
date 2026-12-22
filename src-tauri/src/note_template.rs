@@ -49,12 +49,16 @@ pub struct Values<'a> {
     pub title: &'a str,
     /// When the recording started.
     pub date: Option<DateTime<FixedOffset>>,
+    /// The one that `content` takes the place of: `transcript` or `summary`.
+    pub variable: &'a str,
     /// Markdown.
-    pub transcript: &'a str,
-    /// Of the section with the transcript, when the template does not say where it goes.
+    pub content: &'a str,
+    /// Of the section with the content, when the template does not say where it goes.
     pub heading: &'a str,
-    /// A property that the note always has, as `name: value`.
-    pub property: &'a str,
+    /// The ones that the note always has, as `name: value`.
+    pub properties: &'a [String],
+    /// Names of properties that only the app writes, and that the template must not bring.
+    pub reserved: &'a [&'a str],
 }
 
 pub fn render(template: &str, values: &Values, formats: &Formats) -> String {
@@ -62,33 +66,29 @@ pub fn render(template: &str, values: &Values, formats: &Formats) -> String {
         .trim_start_matches('\u{feff}')
         .replace("\r\n", "\n");
     let (properties, body) = split_properties(&template);
-    let name = values.property.split(':').next().unwrap_or_default();
 
     let mut note = "---\n".to_owned();
     for line in properties.lines() {
         // The template may have come from a note that the app wrote.
         let is_ours = line
-            .strip_prefix(name)
-            .is_some_and(|rest| rest.starts_with(':'));
+            .split_once(':')
+            .is_some_and(|(name, _)| values.reserved.contains(&name));
         if !is_ours {
             note.push_str(&fill_property(line, values, formats));
             note.push('\n');
         }
     }
-    note.push_str(&format!("{}\n---\n", values.property));
+    note.push_str(&format!("{}\n---\n", values.properties.join("\n")));
 
-    let mut has_transcript = false;
+    let mut has_content = false;
     note.push_str(&replace(body, |variable, format| {
-        has_transcript |= variable == "transcript";
+        has_content |= variable == values.variable;
         value(variable, format, values, formats)
     }));
-    if !has_transcript {
+    if !has_content {
         let end = note.trim_end().len();
         note.truncate(end);
-        note.push_str(&format!(
-            "\n\n## {}\n\n{}",
-            values.heading, values.transcript
-        ));
+        note.push_str(&format!("\n\n## {}\n\n{}", values.heading, values.content));
     }
     format!("{}\n", note.trim_end())
 }
@@ -121,7 +121,7 @@ fn fill_property(line: &str, values: &Values, formats: &Formats) -> String {
         // Inside the quotes that the user wrote.
         "title" if line.contains('"') => Some(quoted[1..quoted.len() - 1].to_owned()),
         // Many lines do not fit in a property.
-        "transcript" => None,
+        name if name == values.variable => None,
         _ => value(variable, format, values, formats),
     })
 }
@@ -144,7 +144,7 @@ fn value(
         // and Obsidian only fills what it inserts itself.
         "title" => Some(values.title.to_owned()),
         "time" => Some(date(&formats.time_format)),
-        "transcript" => Some(values.transcript.trim_end().to_owned()),
+        name if name == values.variable => Some(values.content.trim_end().to_owned()),
         _ => None,
     }
 }
@@ -253,11 +253,53 @@ mod tests {
         let values = Values {
             title,
             date: DateTime::parse_from_rfc3339("2026-12-22T14:05:09-03:00").ok(),
-            transcript: TRANSCRIPT,
+            variable: "transcript",
+            content: TRANSCRIPT,
             heading: "Transcrição",
-            property: "griska_id: \"a\"",
+            properties: &["griska_id: \"a\"".to_owned()],
+            reserved: &["griska_id"],
         };
         render(template, &values, &Formats::default())
+    }
+
+    fn render_summary(template: &str) -> String {
+        let values = Values {
+            title: "Pauta",
+            date: None,
+            variable: "summary",
+            content: "Texto.\n",
+            heading: "Resumo",
+            properties: &["griska_summary_id: \"a\"".to_owned()],
+            reserved: &["griska_id", "griska_summary_id", "transcript"],
+        };
+        render(template, &values, &Formats::default())
+    }
+
+    #[test]
+    fn fills_the_summary() {
+        assert_eq!(
+            render_summary("# {{title}}\n\n{{summary}}\n\nFim"),
+            "---\ngriska_summary_id: \"a\"\n---\n# Pauta\n\nTexto.\n\nFim\n"
+        );
+        assert!(render_summary("Olá").ends_with("Olá\n\n## Resumo\n\nTexto.\n"));
+    }
+
+    #[test]
+    fn the_other_variable_stays_as_it_is() {
+        let note = render_summary("---\na: {{summary}}\n---\n{{summary}} {{transcript}}");
+
+        assert!(note.contains("a: {{summary}}\n"), "{note}");
+        assert!(note.ends_with("Texto. {{transcript}}\n"), "{note}");
+    }
+
+    #[test]
+    fn a_template_never_brings_an_id_of_the_app() {
+        let template = "---\ngriska_id: \"b\"\ntranscript: \"[[x]]\"\nmood: ok\n---\n{{summary}}";
+
+        assert_eq!(
+            render_summary(template),
+            "---\nmood: ok\ngriska_summary_id: \"a\"\n---\nTexto.\n"
+        );
     }
 
     #[test]

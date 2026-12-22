@@ -335,9 +335,11 @@ fn templated_text(
     let values = Values {
         title: &metadata.title,
         date: DateTime::parse_from_rfc3339(&metadata.recorded_at).ok(),
-        transcript: &said(transcript),
+        variable: "transcript",
+        content: &said(transcript),
         heading: tr().markdown_transcript,
-        property: &format!("{ID_PROPERTY} {}", quoted(&metadata.id)),
+        properties: &[format!("{ID_PROPERTY} {}", quoted(&metadata.id))],
+        reserved: &["griska_id"],
     };
     render(template, &values, formats)
 }
