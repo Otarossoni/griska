@@ -2,9 +2,17 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+const { invoke, listeners } = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  listeners: new Map<string, (event: { payload: unknown }) => void>(),
+}));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
+    listeners.set(name, handler);
+    return () => {};
+  },
+}));
 
 import type { Recording } from "@/lib/recording";
 import { RecordingDetail } from "./RecordingDetail";
@@ -36,14 +44,21 @@ const recording = (changes: Partial<Recording> = {}): Recording => ({
 let root: Root;
 let container: HTMLElement;
 const onError = vi.fn();
+const onOpenIntegrations = vi.fn();
 
-async function show(changes: Partial<Recording> = {}, obsidianVault: string | null = null) {
+async function show(
+  changes: Partial<Recording> = {},
+  obsidianVault: string | null = null,
+  summaryProvider: "openai" | null = null,
+) {
   await act(async () =>
     root.render(
       <RecordingDetail
         recording={recording(changes)}
         isPlayerLocked={false}
         obsidianVault={obsidianVault}
+        summaryProvider={summaryProvider}
+        onOpenIntegrations={onOpenIntegrations}
         onBack={() => {}}
         onError={onError}
       />,
@@ -354,4 +369,145 @@ it("warns when the note was saved without the template", async () => {
   await clickButton("Send to Obsidian");
 
   expect(onError.mock.calls).toEqual([["no template"]]);
+});
+
+const summary = {
+  provider: "openai",
+  model: "m-1",
+  createdAt: "2026-12-21T15:00:00-03:00",
+  overview: "A equipe remarcou a reunião.",
+  sections: [{ title: "Próximos passos", paragraphs: ["Até terça."], bullets: ["Avisar a Ana"] }],
+};
+const idle = { active: null, queued: [], errors: {} };
+
+/** Opens the tab of the summary. */
+async function showSummary(
+  saved: unknown,
+  { provider = "openai" as "openai" | null, state = idle as unknown, said = lines as unknown } = {},
+) {
+  onOpenIntegrations.mockReset();
+  const usual = invoke.getMockImplementation()!;
+  invoke.mockImplementation(async (command: string, ...rest: unknown[]) => {
+    if (command === "get_summary") return saved;
+    if (command === "get_summary_state") return state;
+    if (command === "get_transcript") return said;
+    return usual(command, ...rest);
+  });
+  await show({}, null, provider);
+  await choose(tab("Summary")!);
+}
+const pressText = (text: string) =>
+  act(async () =>
+    [...document.querySelectorAll("button")].find((element) => element.textContent === text)!.click(),
+  );
+const send = (name: string, payload: unknown) =>
+  act(async () => listeners.get(name)!({ payload }));
+const asked = () => invoke.mock.calls.filter(([command]) => command === "summarize_recording");
+
+it("has no summary tab without a transcript", async () => {
+  await show({ transcription: "none" }, null, "openai");
+
+  expect(tab("Summary")).toBeUndefined();
+});
+
+it("without a provider leads to the settings", async () => {
+  await showSummary(null, { provider: null });
+  await pressText("Open Integrations");
+
+  expect(onOpenIntegrations).toHaveBeenCalled();
+});
+
+it("says who receives the text before the first summary", async () => {
+  await showSummary(null);
+  expect(container.textContent).toContain("will be sent to OpenAI");
+
+  await pressText("Make summary");
+
+  expect(invoke).toHaveBeenCalledWith("summarize_recording", { id: "a" });
+});
+
+it("shows progress and can be cancelled", async () => {
+  await showSummary(null, { state: { ...idle, queued: ["a"] } });
+  expect(container.textContent).toContain("Making the summary…");
+
+  await pressText("Cancel");
+
+  expect(invoke).toHaveBeenCalledWith("cancel_summary", { id: "a" });
+  await send("summary-state", idle);
+  expect(container.textContent).not.toContain("Making the summary…");
+});
+
+it("shows a summary as soon as it is saved", async () => {
+  let saved: unknown = null;
+  await showSummary(null);
+  const usual = invoke.getMockImplementation()!;
+  invoke.mockImplementation(async (command: string, ...rest: unknown[]) =>
+    command === "get_summary" ? saved : usual(command, ...rest),
+  );
+  saved = summary;
+
+  await send("summary-saved", "another");
+  expect(container.textContent).not.toContain(summary.overview);
+  await send("summary-saved", "a");
+
+  expect(container.textContent).toContain(summary.overview);
+  expect(container.textContent).toContain("Avisar a Ana");
+  expect(container.textContent).toContain("m-1");
+});
+
+it("shows only the sections that came", async () => {
+  await showSummary({ ...summary, sections: [] });
+
+  expect(container.textContent).toContain(summary.overview);
+  expect(container.querySelectorAll('[role="tabpanel"] h3')).toHaveLength(0);
+});
+
+it("asks before making it again", async () => {
+  await showSummary(summary);
+  await pressText("Make again");
+  expect(asked()).toHaveLength(0);
+
+  const confirm = document.querySelector('[role="alertdialog"]')!;
+  await act(async () => [...confirm.querySelectorAll("button")].at(-1)!.click());
+
+  expect(asked()).toHaveLength(1);
+});
+
+it("an error does not hide the old summary", async () => {
+  const errors = { a: { message: "No credit", needsModel: false } };
+  await showSummary(summary, { state: { ...idle, errors } });
+
+  expect(container.querySelector('[role="alert"]')!.textContent).toContain("No credit");
+  expect(container.textContent).toContain(summary.overview);
+  await pressText("Try again");
+  expect(asked()).toHaveLength(1);
+});
+
+it("a model that is gone leads to the choice of another", async () => {
+  const errors = { a: { message: "m-1 is gone", needsModel: true } };
+  await showSummary(null, { state: { ...idle, errors } });
+  await pressText("Choose model");
+
+  expect(onOpenIntegrations).toHaveBeenCalled();
+});
+
+it("reads and exports without a provider", async () => {
+  await showSummary(summary, { provider: null });
+  expect(container.textContent).toContain(summary.overview);
+  expect(container.textContent).not.toContain("Make again");
+
+  await act(async () => {
+    container
+      .querySelector('button[aria-label="Export"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')!.click());
+
+  expect(invoke).toHaveBeenCalledWith("save_summary", { id: "a", format: "markdown" });
+});
+
+it("a recording with nothing said has nothing to summarize", async () => {
+  await showSummary(null, { said: [] });
+
+  expect(container.querySelector('[role="tabpanel"][data-state="active"]')!.textContent).toBe("No speech found");
 });

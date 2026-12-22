@@ -15,12 +15,14 @@ import { useTranscriptSearch } from "@/lib/transcript-search";
 import { useObsidianNote } from "@/lib/use-obsidian-note";
 import { useFolderAction } from "@/lib/use-folder-action";
 import { usePlayer } from "@/lib/use-player";
+import { type Provider, useSummary } from "@/lib/use-summary";
 import { useTranscription } from "@/lib/use-transcription";
 import { useWaveforms } from "@/lib/use-waveforms";
 import { FileInfoDialog } from "./components/FileInfoDialog";
 import { MiniPlayer } from "./components/MiniPlayer";
 import { Player } from "./components/Player";
 import { RecordingMenu } from "./components/RecordingMenu";
+import { SummaryView } from "./components/SummaryView";
 import { TrackList } from "./components/TrackList";
 import { TranscribeButton } from "./components/TranscribeButton";
 import { TranscriptToolbar } from "./components/TranscriptToolbar";
@@ -33,6 +35,9 @@ type RecordingDetailProps = {
   isPlayerLocked: boolean;
   /** `null` when Obsidian is not connected. */
   obsidianVault: string | null;
+  /** `null` when no one is connected. */
+  summaryProvider: Provider | null;
+  onOpenIntegrations: () => void;
   onBack: () => void;
   /** A problem, unless a copy says it worked. */
   onError: Notify;
@@ -42,6 +47,8 @@ export function RecordingDetail({
   recording,
   isPlayerLocked,
   obsidianVault,
+  summaryProvider,
+  onOpenIntegrations,
   onBack,
   onError,
 }: RecordingDetailProps) {
@@ -64,6 +71,8 @@ export function RecordingDetail({
   /** Each Ctrl+F, so that the field takes the focus after the tab changes. */
   const [findRequests, setFindRequests] = useState(0);
   const exporting = useFolderAction("save_transcript", onError);
+  const summary = useSummary(id);
+  const exportingSummary = useFolderAction("save_summary", onError);
   const obsidian = useObsidianNote(recording, obsidianVault, onError);
   const question = obsidian?.question;
   const playerRef = useRef<HTMLDivElement>(null);
@@ -256,13 +265,13 @@ export function RecordingDetail({
             )}
           </div>
           <Tabs.List className="flex gap-1 border-b border-line">
-            {(state === "failed" ? (["transcript"] as const) : (["transcript", "audio"] as const)).map((value) => (
+            {(state === "failed" ? (["transcript", "summary"] as const) : (["transcript", "summary", "audio"] as const)).map((value) => (
               <Tabs.Trigger
                 key={value}
                 value={value}
                 className="-mb-px border-b-2 border-transparent px-3.5 py-2 text-md text-muted transition-colors duration-120 hover:text-foreground data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-foreground"
               >
-                {texts.sections[value]}
+                {value === "summary" ? texts.summary.tab : texts.sections[value]}
               </Tabs.Trigger>
             ))}
           </Tabs.List>
@@ -292,6 +301,16 @@ export function RecordingDetail({
               isLocked={isPlayerLocked || state === "failed"}
               hits={search.hits}
               current={search.current}
+            />
+          </Tabs.Content>
+          <Tabs.Content value="summary" className="outline-none">
+            <SummaryView
+              summary={summary}
+              provider={summaryProvider}
+              hasSpeech={transcription.lines.length > 0}
+              isExporting={exportingSummary.isRunning}
+              onExport={(format) => exportingSummary.start({ id, format })}
+              onOpenIntegrations={onOpenIntegrations}
             />
           </Tabs.Content>
           <Tabs.Content value="audio" className="pt-3.5 outline-none">

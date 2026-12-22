@@ -113,6 +113,11 @@ export function App() {
     setSettingsCategory("storage");
   }
 
+  function openIntegrations() {
+    navigate("settings");
+    setSettingsCategory("integrations");
+  }
+
   function handleQueryChange(query: string) {
     library.setQuery(query);
     navigate("recordings");
@@ -159,6 +164,8 @@ export function App() {
           recording={openRecording}
           isPlayerLocked={isRecording || isDictating}
           obsidianVault={settings?.obsidianVault ?? null}
+          summaryProvider={settings?.summaryProvider ?? null}
+          onOpenIntegrations={openIntegrations}
           onBack={() => setOpenId(undefined)}
           onError={notify}
         />

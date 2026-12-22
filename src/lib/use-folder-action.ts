@@ -7,7 +7,8 @@ export type FolderCommand =
   | "export_recordings"
   | "back_up_recordings"
   | "import_backup"
-  | "save_transcript";
+  | "save_transcript"
+  | "save_summary";
 
 /** What Rust says about a copy. */
 type Report = { message: string; isComplete: boolean };
