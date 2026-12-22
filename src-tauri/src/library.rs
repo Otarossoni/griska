@@ -12,11 +12,13 @@ use crate::{
     export::{copy_audio, copy_file},
     json_file,
     settings::AudioFormat,
+    summary::Summary,
     transcription::transcript::Transcript,
 };
 
 const METADATA_FILE: &str = "metadata.json";
 const TRANSCRIPT_FILE: &str = "transcript.json";
+const SUMMARY_FILE: &str = "summary.json";
 const METADATA_VERSION: u32 = 1;
 /// Added to the folder of a recording being deleted. Ids cannot contain it, so the folder
 /// leaves the list.
@@ -279,6 +281,29 @@ impl Library {
         })
     }
 
+    /// Holds the lock throughout, so that a recording deleted meanwhile does not come back.
+    pub fn save_summary(&self, id: &str, summary: &Summary) -> Result<(), LibraryError> {
+        let _guard = self.lock();
+        self.load(id)?;
+        json_file::write(&self.dir(id)?.join(SUMMARY_FILE), summary)?;
+        Ok(())
+    }
+
+    /// `None` when there is none. A damaged one can only be made again.
+    pub fn load_summary(&self, id: &str) -> Option<Summary> {
+        let _guard = self.lock();
+        let file = self.dir(id).ok()?.join(SUMMARY_FILE);
+        match json_file::read(&file) {
+            Ok(summary) => Some(summary),
+            Err(error) => {
+                if error.kind() != io::ErrorKind::NotFound {
+                    eprintln!("Could not read {}: {error}", file.display());
+                }
+                None
+            }
+        }
+    }
+
     /// Newest first. Folders that are not recordings are ignored.
     pub fn list(&self) -> Vec<RecordingSummary> {
         let Ok(entries) = fs::read_dir(&self.root) else {
@@ -327,8 +352,10 @@ impl Library {
     pub fn copy_data(&self, id: &str, target: &Path) -> Result<(), LibraryError> {
         let _guard = self.lock();
         let dir = self.dir(id)?;
-        if dir.join(TRANSCRIPT_FILE).is_file() {
-            copy_file(&dir.join(TRANSCRIPT_FILE), &target.join(TRANSCRIPT_FILE))?;
+        for file in [TRANSCRIPT_FILE, SUMMARY_FILE] {
+            if dir.join(file).is_file() {
+                copy_file(&dir.join(file), &target.join(file))?;
+            }
         }
         copy_file(&dir.join(METADATA_FILE), &target.join(METADATA_FILE))?;
         Ok(())
@@ -590,7 +617,10 @@ fn audio_size(dir: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transcription::transcript::Line;
+    use crate::{
+        summary::{Content, Provider},
+        transcription::transcript::Line,
+    };
 
     fn library() -> (tempfile::TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
@@ -872,5 +902,49 @@ mod tests {
             let metadata = library.load(&id).unwrap();
             assert_eq!(metadata.transcription, TranscriptionState::None);
         }
+    }
+
+    fn summary() -> Summary {
+        Summary {
+            version: 1,
+            provider: Provider::OpenAi,
+            model: "test".into(),
+            created_at: "2026-12-22T10:00:00-03:00".into(),
+            content: Content {
+                overview: "Texto.".into(),
+                sections: vec![],
+            },
+        }
+    }
+
+    #[test]
+    fn keeps_the_summary_next_to_the_transcript() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        assert_eq!(library.load_summary(&id), None);
+
+        library.save_summary(&id, &summary()).unwrap();
+
+        assert_eq!(library.load_summary(&id), Some(summary()));
+    }
+
+    #[test]
+    fn a_damaged_summary_is_as_none() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        fs::write(library.dir(&id).unwrap().join("summary.json"), "{").unwrap();
+
+        assert_eq!(library.load_summary(&id), None);
+    }
+
+    #[test]
+    fn a_summary_does_not_bring_a_deleted_recording_back() {
+        let (_dir, library) = library();
+        let id = create_ready(&library, at(16, 5));
+        library.delete(&id).unwrap();
+
+        assert!(library.save_summary(&id, &summary()).is_err());
+
+        assert!(!library.root().join(&id).exists());
     }
 }

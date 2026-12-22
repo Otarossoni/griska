@@ -1,5 +1,5 @@
 //! Copies of the recordings for use outside the app: one folder each, with the audio and the
-//! transcript as text. Also the transcript alone as Markdown.
+//! transcript and the summary as text. Also each of these two alone, as Markdown or text.
 
 use std::{
     fs::{self, File},
@@ -17,10 +17,12 @@ use crate::{
         TranscriptionState,
     },
     storage::available_bytes,
+    summary::{Content, Summary},
     transcription::transcript::Transcript,
 };
 
 const TRANSCRIPT_FILE: &str = "transcript.txt";
+const SUMMARY_FILE: &str = "summary.txt";
 /// Marks a folder still being copied, so that an interrupted copy does not look complete.
 pub const PARTIAL_SUFFIX: &str = ".griska-partial";
 /// File systems allow 255 bytes in a name. Leaves room for the suffixes.
@@ -165,6 +167,8 @@ fn export_one(
         TranscriptionState::None | TranscriptionState::Pending => None,
     };
 
+    let summary = library.load_summary(&metadata.id);
+
     let name = folder_name(&metadata.title, &metadata.id);
     let partial = create_folder(destination, &name, PARTIAL_SUFFIX)?;
     let result = copy_audio(&source, &partial)
@@ -172,6 +176,13 @@ fn export_one(
             Some(transcript) => {
                 fs::write(partial.join(TRANSCRIPT_FILE), as_text(metadata, transcript))
             }
+            None => Ok(()),
+        })
+        .and_then(|()| match &summary {
+            Some(summary) => fs::write(
+                partial.join(SUMMARY_FILE),
+                summary_as_text(metadata, summary),
+            ),
             None => Ok(()),
         })
         .and_then(|()| finish(&partial, destination, &name).map(drop));
@@ -182,7 +193,7 @@ fn export_one(
     Ok(result?)
 }
 
-/// How the transcript alone is saved.
+/// How the transcript or the summary alone is saved.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TranscriptFormat {
@@ -219,6 +230,30 @@ pub fn save_transcript(
 /// The name suggested when saving the transcript of a recording.
 pub fn transcript_file_name(title: &str, id: &str, format: TranscriptFormat) -> String {
     format!("{}.{}", folder_name(title, id), format.extension())
+}
+
+/// Writes the summary of `id` to `file`, which the user chose.
+pub fn save_summary(
+    library: &Library,
+    id: &str,
+    format: TranscriptFormat,
+    file: &Path,
+) -> Result<(), LibraryError> {
+    let metadata = library.load(id)?;
+    let summary = library.load_summary(id).ok_or(LibraryError::NotFound)?;
+    let text = match format {
+        TranscriptFormat::Markdown => summary_as_markdown(&metadata, &summary),
+        TranscriptFormat::Text => summary_as_text(&metadata, &summary),
+    };
+    fs::write(file, text)?;
+    Ok(())
+}
+
+/// The name suggested when saving the summary of a recording. Not the one of the transcript, which
+/// may go to the same folder.
+pub fn summary_file_name(title: &str, id: &str, format: TranscriptFormat) -> String {
+    let name = folder_name(title, id);
+    format!("{name} - {}.{}", tr().summary_name, format.extension())
 }
 
 /// Every audio file, even of a recording whose metadata is damaged.
@@ -336,15 +371,62 @@ fn as_text(metadata: &Metadata, transcript: &Transcript) -> String {
     text
 }
 
-fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
+fn summary_as_text(metadata: &Metadata, summary: &Summary) -> String {
+    let body = summary_body(&summary.content, "", one_line);
+    format!(
+        "{}\n{}\n\n{body}\n",
+        metadata.title,
+        recorded_date(metadata)
+    )
+}
+
+fn summary_as_markdown(metadata: &Metadata, summary: &Summary) -> String {
+    let body = summary_body(&summary.content, "## ", |text| {
+        escape_markdown(&one_line(text))
+    });
+    format!("{}\n{body}\n", markdown_heading(metadata))
+}
+
+/// `write` prepares each text, and `mark` goes before the titles.
+fn summary_body(content: &Content, mark: &str, write: impl Fn(&str) -> String) -> String {
+    let mut blocks = vec![write(&content.overview)];
+    for section in &content.sections {
+        blocks.push(format!("{mark}{}", write(&section.title)));
+        blocks.extend(section.paragraphs.iter().map(|text| write(text)));
+        if !section.bullets.is_empty() {
+            let bullets: Vec<_> = section
+                .bullets
+                .iter()
+                .map(|text| format!("- {}", write(text)))
+                .collect();
+            blocks.push(bullets.join("\n"));
+        }
+    }
+    blocks.join("\n\n")
+}
+
+/// A line break could start a title or a list.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn markdown_heading(metadata: &Metadata) -> String {
     let catalog = tr();
-    let mut text = format!(
-        "# {}\n\n- **{}:** {}\n- **{}:** {}\n\n## {}\n",
+    format!(
+        "# {}\n\n- **{}:** {}\n- **{}:** {}\n",
         escape_markdown(&metadata.title),
         catalog.markdown_date,
         recorded_date(metadata),
         catalog.markdown_duration,
         format_duration(metadata.duration_seconds),
+    )
+}
+
+fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
+    let catalog = tr();
+    let mut text = format!(
+        "{}\n## {}\n",
+        markdown_heading(metadata),
         catalog.markdown_transcript,
     );
     if transcript.lines.is_empty() {
@@ -403,7 +485,11 @@ mod tests {
     use chrono::{Local, TimeZone};
 
     use super::*;
-    use crate::{settings::AudioFormat, transcription::transcript::Line};
+    use crate::{
+        settings::AudioFormat,
+        summary::{Content, Provider, Section},
+        transcription::transcript::Line,
+    };
 
     struct Setup {
         _dir: tempfile::TempDir,
@@ -694,5 +780,86 @@ mod tests {
             assert_eq!(folder_name(title, "id"), expected);
         }
         assert!(folder_name(&"😀".repeat(120), "id").len() <= MAX_NAME_BYTES);
+    }
+
+    fn summary(bullet: &str) -> Summary {
+        Summary {
+            version: 1,
+            provider: Provider::OpenAi,
+            model: "test".into(),
+            created_at: "2026-12-22T10:00:00-03:00".into(),
+            content: Content {
+                overview: "Texto.".into(),
+                sections: vec![Section {
+                    title: "Decisões".into(),
+                    paragraphs: vec![],
+                    bullets: vec![bullet.into()],
+                }],
+            },
+        }
+    }
+
+    /// What `format` writes for a summary with one bullet.
+    fn saved_summary(bullet: &str, format: TranscriptFormat) -> String {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 21, "Pauta #1", RecordingState::Ready);
+        library
+            .update(&id, |metadata| metadata.duration_seconds = 130.0)
+            .unwrap();
+        library.save_summary(&id, &summary(bullet)).unwrap();
+        let file = destination.join("file");
+        save_summary(&library, &id, format, &file).unwrap();
+        fs::read_to_string(file).unwrap()
+    }
+
+    #[test]
+    fn writes_a_summary_as_markdown() {
+        assert_eq!(
+            saved_summary("Lançar a 0.1.0", TranscriptFormat::Markdown),
+            "# Pauta \\#1\n\n- **Data:** 2026-12-21 14:30\n- **Duração:** 2:10\n\n\
+             Texto.\n\n## Decisões\n\n- Lançar a 0.1.0\n"
+        );
+        assert_eq!(
+            summary_file_name("a/b", "id", TranscriptFormat::Markdown),
+            "a-b - Resumo.md"
+        );
+    }
+
+    #[test]
+    fn writes_a_summary_as_text() {
+        assert_eq!(
+            saved_summary("Lançar a *0.1.0*", TranscriptFormat::Text),
+            "Pauta #1\n2026-12-21 14:30\n\nTexto.\n\nDecisões\n\n- Lançar a *0.1.0*\n"
+        );
+    }
+
+    #[test]
+    fn a_line_break_does_not_open_a_markdown_block() {
+        let text = saved_summary("a\n# b", TranscriptFormat::Markdown);
+        assert!(text.ends_with("- a \\# b\n"), "{text}");
+    }
+
+    #[test]
+    fn exports_the_summary_too() {
+        let Setup {
+            library,
+            destination,
+            _dir,
+        } = setup();
+        let id = add(&library, 17, "A", RecordingState::Ready);
+        add(&library, 18, "B", RecordingState::Ready);
+        library.save_summary(&id, &summary("a")).unwrap();
+
+        export(&library, None, &destination).unwrap();
+
+        assert_eq!(
+            names(&destination.join("A")),
+            ["microphone.flac", "summary.txt"]
+        );
+        assert_eq!(names(&destination.join("B")), ["microphone.flac"]);
     }
 }

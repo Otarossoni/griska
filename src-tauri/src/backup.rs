@@ -140,6 +140,7 @@ mod tests {
     use crate::{
         library::{ObsidianNote, RecordingState, Track, TrackKind, TranscriptionState},
         settings::AudioFormat,
+        summary::{Content, Provider, Summary},
         transcription::transcript::{Line, Transcript},
     };
 
@@ -194,6 +195,19 @@ mod tests {
         }
     }
 
+    fn summary() -> Summary {
+        Summary {
+            version: 1,
+            provider: Provider::OpenAi,
+            model: "test".into(),
+            created_at: "2026-12-22T10:00:00-03:00".into(),
+            content: Content {
+                overview: "Texto.".into(),
+                sections: vec![],
+            },
+        }
+    }
+
     fn titles(library: &Library) -> Vec<String> {
         let mut titles: Vec<_> = library
             .list()
@@ -214,6 +228,7 @@ mod tests {
         } = setup();
         let id = add(&library, "Reunião", 10.0);
         library.save_transcript(&id, &transcript()).unwrap();
+        library.save_summary(&id, &summary()).unwrap();
 
         assert!(back_up(&library, &disk).unwrap().is_complete);
         // The disk itself, and not the folder of the backup.
@@ -221,6 +236,7 @@ mod tests {
 
         assert_eq!(other.load(&id).unwrap(), library.load(&id).unwrap());
         assert_eq!(other.load_transcript(&id).unwrap(), transcript());
+        assert_eq!(other.load_summary(&id), Some(summary()));
         let audio = other.dir(&id).unwrap().join("microphone.flac");
         assert_eq!(fs::read_to_string(audio).unwrap(), "Reunião");
     }

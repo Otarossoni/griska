@@ -26,6 +26,7 @@ mod shortcuts;
 mod startup;
 mod storage;
 mod stretch;
+mod summary;
 mod transcription;
 mod tray;
 mod updates;

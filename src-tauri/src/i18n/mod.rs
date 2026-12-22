@@ -329,6 +329,8 @@ pub struct Catalog {
     pub markdown_date: &'static str,
     pub markdown_duration: &'static str,
     pub markdown_transcript: &'static str,
+    /// Goes in the name of the file of a summary.
+    pub summary_name: &'static str,
     pub transcript_choose_file: &'static str,
     /// Kind of file in the save dialog.
     pub transcript_filter_text: &'static str,
