@@ -11,6 +11,7 @@ const SERVICE: &str = "com.otarossoni.griska";
 fn name(provider: Provider) -> &'static str {
     match provider {
         Provider::OpenAi => "openai",
+        Provider::Anthropic => "anthropic",
     }
 }
 

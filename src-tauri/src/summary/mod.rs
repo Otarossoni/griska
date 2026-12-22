@@ -10,11 +10,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     i18n::{fill, tr},
-    library::{Library, LibraryError},
+    library::{Library, LibraryError, TrackKind},
     transcription::transcript::Line,
 };
 
-pub mod openai;
+mod anthropic;
+mod common;
+mod openai;
 
 pub const VERSION: u32 = 1;
 
@@ -23,6 +25,41 @@ pub const VERSION: u32 = 1;
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenAi,
+    Anthropic,
+}
+
+impl Provider {
+    /// The ones that seem able to make a summary, newest first.
+    pub fn list_models(self, key: &str) -> Result<Vec<ProviderModel>, SummaryError> {
+        match self {
+            Self::OpenAi => openai::list_models(key),
+            Self::Anthropic => anthropic::list_models(key),
+        }
+    }
+
+    pub fn summarize(
+        self,
+        key: &str,
+        model: &str,
+        title: &str,
+        lines: &[Line],
+    ) -> Result<Content, SummaryError> {
+        match self {
+            Self::OpenAi => openai::summarize(key, model, title, lines),
+            Self::Anthropic => anthropic::summarize(key, model, title, lines),
+        }
+    }
+
+    /// Asks for the summary of a fixed sentence, to know whether the model can make one.
+    pub fn check_model(self, key: &str, model: &str) -> Result<(), SummaryError> {
+        let line = Line {
+            kind: TrackKind::Microphone,
+            start: 0.0,
+            end: 1.0,
+            text: "Let's meet on Friday at ten.".to_owned(),
+        };
+        self.summarize(key, model, "Test", &[line]).map(drop)
+    }
 }
 
 /// Mirrors `Summary` in src/lib/use-summary.ts.
@@ -378,9 +415,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        library::{RecordingState, TrackKind},
-        settings::AudioFormat,
-        transcription::transcript::Transcript,
+        library::RecordingState, settings::AudioFormat, transcription::transcript::Transcript,
     };
 
     const PATIENCE: Duration = Duration::from_secs(5);

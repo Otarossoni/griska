@@ -42,7 +42,7 @@ use crate::{
     settings::{self, CloseAction, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
     summary::{
-        openai, Backend, Options, Provider, ProviderModel, Summarizer, Summary, SummaryError,
+        Backend, Options, Provider, ProviderModel, Summarizer, Summary, SummaryError,
         SummaryObserver, SummaryState,
     },
     transcription::{
@@ -205,8 +205,8 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Backend {
             options: Box::new(move || summary_options(settings::load(&options_path))),
             key: Box::new(secrets::load),
-            summarize: Box::new(|provider, key, model, title, lines| match provider {
-                Provider::OpenAi => openai::summarize(key, model, title, lines),
+            summarize: Box::new(|provider, key, model, title, lines| {
+                provider.summarize(key, model, title, lines)
             }),
         },
     );
@@ -1070,9 +1070,7 @@ fn choose_new_file(
 #[tauri::command(async)]
 pub fn check_provider(provider: Provider, key: &str) -> Result<Vec<ProviderModel>, String> {
     secrets::clean_key(key)
-        .and_then(|key| match provider {
-            Provider::OpenAi => openai::list_models(key),
-        })
+        .and_then(|key| provider.list_models(key))
         .map_err(|error| error.message(""))
 }
 
@@ -1084,9 +1082,7 @@ pub fn check_model(provider: Provider, key: Option<&str>, model: &str) -> Result
             Some(key) => secrets::clean_key(key)?.to_owned(),
             None => secrets::load(provider)?,
         };
-        match provider {
-            Provider::OpenAi => openai::check_model(&key, model),
-        }
+        provider.check_model(&key, model)
     };
     check().map_err(|error: SummaryError| error.message(model))
 }
@@ -1108,9 +1104,7 @@ pub fn disconnect_provider(provider: Provider) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn list_provider_models(provider: Provider) -> Result<Vec<ProviderModel>, String> {
     secrets::load(provider)
-        .and_then(|key| match provider {
-            Provider::OpenAi => openai::list_models(&key),
-        })
+        .and_then(|key| provider.list_models(&key))
         .map_err(|error| error.message(""))
 }
 
@@ -1409,6 +1403,8 @@ pub enum Link {
     Releases,
     OpenAiKeys,
     OpenAiPricing,
+    AnthropicKeys,
+    AnthropicPricing,
 }
 
 #[tauri::command(async)]
@@ -1418,6 +1414,8 @@ pub fn open_link(link: Link) -> Result<(), String> {
         Link::Releases => "https://github.com/Otarossoni/griska/releases",
         Link::OpenAiKeys => "https://platform.openai.com/api-keys",
         Link::OpenAiPricing => "https://developers.openai.com/api/docs/pricing",
+        Link::AnthropicKeys => "https://platform.claude.com/keys/api-keys",
+        Link::AnthropicPricing => "https://platform.claude.com/docs/en/about-claude/pricing",
     };
     open_outside(OsStr::new(address))
         .map_err(|error| fill(tr().link_not_opened, &[("error", &error)]))
