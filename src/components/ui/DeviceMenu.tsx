@@ -40,6 +40,8 @@ type DeviceMenuProps = {
   align?: "start" | "end";
   /** While recording, the devices in use cannot change. */
   isLocked?: boolean;
+  /** As wide as the trigger, for one that is a field. */
+  fitsTrigger?: boolean;
   /** A single button, which must forward its props. */
   children: ReactElement;
 };
@@ -50,6 +52,7 @@ export function DeviceMenu({
   side = "bottom",
   align = "end",
   isLocked = false,
+  fitsTrigger = false,
   children,
 }: DeviceMenuProps) {
   const { t } = useI18n();
@@ -64,7 +67,10 @@ export function DeviceMenu({
           align={align}
           sideOffset={6}
           collisionPadding={12}
-          className="z-40 flex max-h-(--radix-dropdown-menu-content-available-height) w-96 flex-col rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu"
+          className={cn(
+            "z-40 flex max-h-(--radix-dropdown-menu-content-available-height) flex-col rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu",
+            fitsTrigger ? "w-(--radix-dropdown-menu-trigger-width)" : "w-96",
+          )}
         >
           <DropdownMenu.RadioGroup
             value={source.isFollowingDefault ? DEFAULT : source.selected?.id}

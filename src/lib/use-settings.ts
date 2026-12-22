@@ -64,6 +64,8 @@ export type Settings = {
   /** For the recording or the dictation in progress. */
   pauseShortcut: string | null;
   dictateShortcut: string | null;
+  /** Whether the welcome of a new installation is over. */
+  onboarded: boolean;
 };
 
 /** Settings are saved as soon as they change. */
@@ -109,6 +111,7 @@ export function useSettings(onError: (message: string) => void) {
         recordShortcut: "Meta+Ctrl+Alt+G",
         pauseShortcut: "Meta+Ctrl+Alt+P",
         dictateShortcut: "Meta+Ctrl+Alt+D",
+        onboarded: true,
       });
   }, []);
 

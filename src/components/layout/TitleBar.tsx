@@ -7,8 +7,11 @@ import { hasNativeControls } from "@/lib/native-controls";
 import { GriskaMark } from "./GriskaMark";
 
 type TitleBarProps = {
-  isSidebarExpanded: boolean;
-  onToggleSidebar: () => void;
+  isSidebarExpanded?: boolean;
+  /** Without it, there is no sidebar to toggle. */
+  onToggleSidebar?: () => void;
+  /** For a small window of fixed size: only the buttons that make sense in it. */
+  isCompact?: boolean;
 };
 
 const controlClass =
@@ -24,7 +27,7 @@ function minimize() {
   if (isTauri()) void invoke("minimize_window");
 }
 
-export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) {
+export function TitleBar({ isSidebarExpanded = false, onToggleSidebar, isCompact = false }: TitleBarProps) {
   const { t } = useI18n();
   const toggleLabel = isSidebarExpanded ? t.window.collapseSidebar : t.window.expandSidebar;
 
@@ -37,17 +40,19 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
         hasNativeControls() ? "pl-20" : "pl-3",
       )}
     >
-      <GriskaMark />
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        aria-label={toggleLabel}
-        aria-expanded={isSidebarExpanded}
-        title={toggleLabel}
-        className="ml-3 grid h-6 w-7 place-items-center rounded-sm text-subtle hover:bg-foreground/7"
-      >
-        <PanelLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      {!isCompact && <GriskaMark />}
+      {onToggleSidebar && (
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={toggleLabel}
+          aria-expanded={isSidebarExpanded}
+          title={toggleLabel}
+          className="ml-3 grid h-6 w-7 place-items-center rounded-sm text-subtle hover:bg-foreground/7"
+        >
+          <PanelLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      )}
 
       {!hasNativeControls() && (
         <div className="ml-auto flex h-full">
@@ -59,14 +64,16 @@ export function TitleBar({ isSidebarExpanded, onToggleSidebar }: TitleBarProps) 
           >
             <Minus size={13} strokeWidth={1.6} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={t.window.maximize}
-            onClick={() => controlWindow("toggleMaximize")}
-            className={controlClass}
-          >
-            <Square size={11} strokeWidth={2} aria-hidden="true" />
-          </button>
+          {!isCompact && (
+            <button
+              type="button"
+              aria-label={t.window.maximize}
+              onClick={() => controlWindow("toggleMaximize")}
+              className={controlClass}
+            >
+              <Square size={11} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             aria-label={t.window.close}

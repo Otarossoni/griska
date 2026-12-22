@@ -144,6 +144,20 @@ export const fr: Messages = {
     saved: "Enregistrement sauvegardé",
   },
 
+  onboarding: {
+    welcome: "Bienvenue dans Griska",
+    description: "Enregistrez et transcrivez vos réunions sur votre ordinateur.",
+    whileDownloading: "Vous pouvez déjà enregistrer pendant le téléchargement de la transcription.",
+    step: (step, total) => `Étape ${step} sur ${total}`,
+    continue: "Continuer",
+    back: "Retour",
+    devices: "Que voulez-vous enregistrer ?",
+    noMicrophone: "Aucun micro trouvé.",
+    noOutput: "Aucune sortie audio trouvée.",
+    done: "Tout est prêt",
+    start: "Commencer à utiliser Griska",
+  },
+
   home: {
     hero: "Enregistrement",
     readiness: {

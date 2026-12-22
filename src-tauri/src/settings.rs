@@ -136,6 +136,14 @@ pub struct Settings {
     /// For the recording or the dictation in progress.
     pub pause_shortcut: Option<String>,
     pub dictate_shortcut: Option<String>,
+    /// Whether the welcome of a new installation is over. A file from before it existed belongs to
+    /// someone who already knows the app.
+    #[serde(default = "already")]
+    pub onboarded: bool,
+}
+
+fn already() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -161,6 +169,7 @@ impl Default for Settings {
             record_shortcut: Some(default_shortcut('G')),
             pause_shortcut: Some(default_shortcut('P')),
             dictate_shortcut: Some(default_shortcut('D')),
+            onboarded: false,
         }
     }
 }
@@ -224,6 +233,7 @@ mod tests {
             record_shortcut: Some("Ctrl+Alt+F9".to_owned()),
             pause_shortcut: Some("F8".to_owned()),
             dictate_shortcut: None,
+            onboarded: true,
         };
 
         save(&path, &settings).unwrap();
@@ -241,6 +251,7 @@ mod tests {
         let expected = Settings {
             audio_format: AudioFormat::Wav,
             confirm_stop: false,
+            onboarded: true,
             ..Settings::default()
         };
         assert_eq!(load(&path), expected);
@@ -270,6 +281,7 @@ mod tests {
             record_shortcut: keys('G'),
             pause_shortcut: keys('P'),
             dictate_shortcut: keys('D'),
+            onboarded: false,
         };
         assert_eq!(Settings::default(), expected);
     }

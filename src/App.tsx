@@ -1,8 +1,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { WindowFrame } from "@/components/layout/WindowFrame";
 import { Dictation } from "@/features/dictation/Dictation";
 import { Home } from "@/features/home/Home";
+import { Onboarding } from "@/features/onboarding/Onboarding";
 import { RecordingDetail } from "@/features/recordings/RecordingDetail";
 import { Recordings } from "@/features/recordings/Recordings";
 import { useLibrary } from "@/features/recordings/use-library";
@@ -74,6 +76,18 @@ export function App() {
   const isRecording = recorder.state.status === "recording";
   const isDictating = dictation.state.status !== "idle";
   const [openId, setOpenId] = useState<string>();
+  const isOnboarding = settings?.onboarded === false;
+  // Its content stays until the small window is out of sight. Rust then tells it.
+  const [hasSmallWindow, setHasSmallWindow] = useState(false);
+  useEffect(() => {
+    if (isOnboarding) setHasSmallWindow(true);
+  }, [isOnboarding]);
+  useTauriEvent("onboarding-closed", () => setHasSmallWindow(false));
+  // Started from the tray, the pill or a shortcut. Who does that needs no welcome.
+  const isPastOnboarding = isOnboarding && (isRecording || isDictating);
+  useEffect(() => {
+    if (isPastOnboarding) save({ onboarded: true });
+  });
   const { recordings, isLoading } = useRecordings(openId);
   const library = useLibrary(recordings);
 
@@ -96,6 +110,25 @@ export function App() {
     navigate("recordings");
   }
 
+  function dismissNotice(id: number) {
+    setNotices((notices) => notices.filter((notice) => notice.id !== id));
+  }
+
+  // Nothing until the settings come, so that a new user does not see the home for an instant.
+  if (!settings || isOnboarding || hasSmallWindow) {
+    return (
+      <WindowFrame isCompact={settings !== undefined} notices={notices} onDismissNotice={dismissNotice}>
+        {settings && (
+          <Onboarding
+            audioSources={defaultSources}
+            onFinish={() => save({ onboarded: true })}
+            onError={notify}
+          />
+        )}
+      </WindowFrame>
+    );
+  }
+
   return (
     <AppShell
       audioSources={audioSources}
@@ -103,7 +136,7 @@ export function App() {
       isDictating={isDictating}
       recordings={recordings}
       notices={notices}
-      onDismissNotice={(id) => setNotices((notices) => notices.filter((notice) => notice.id !== id))}
+      onDismissNotice={dismissNotice}
       screen={screen}
       openTitle={openRecording?.title}
       onNavigate={navigate}

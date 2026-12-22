@@ -32,7 +32,7 @@ use crate::{
         TrackKind, TranscriptionState,
     },
     notifications::{self, Event},
-    pill,
+    onboarding, pill,
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Ending, Recorder, RecorderObserver, RecorderState,
@@ -841,6 +841,7 @@ pub fn save_settings(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<(), String> {
+    let ends_onboarding = settings.onboarded && !load_settings(&app).onboarded;
     settings::save(&state.settings_path, &settings)
         .map_err(|error| fill(tr().settings_not_saved, &[("error", &error)]))?;
     apply_texts(&settings);
@@ -849,6 +850,9 @@ pub fn save_settings(
     let _ = app.run_on_main_thread(move || tray::set_visible(&current, settings.tray));
     tray::refresh(&app);
     pill::refresh(&app);
+    if ends_onboarding {
+        onboarding::open_app(&app);
+    }
     Ok(())
 }
 

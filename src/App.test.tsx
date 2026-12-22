@@ -17,6 +17,7 @@ const backend = vi.hoisted(() => {
     settings: undefined as Record<string, unknown> | undefined,
     dictated: [] as { id: string; text: string; isPinned: boolean; updatedAt: string }[],
     clipboard: "",
+    modelDownload: null as unknown,
   };
   const emit = (name: string, payload?: unknown) => {
     for (const handler of handlers.get(name) ?? []) handler({ payload });
@@ -111,10 +112,14 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
         recordShortcut: null,
         pauseShortcut: null,
         dictateShortcut: null,
+        onboarded: true,
       });
-    case "save_settings":
+    case "save_settings": {
+      const wasOnboarding = state.settings?.onboarded === false;
       state.settings = structuredClone(input.settings) as Record<string, unknown>;
+      if (wasOnboarding && state.settings.onboarded) emit("onboarding-closed");
       return null;
+    }
     case "get_language":
       return state.settings?.language ?? "en";
     case "preview_title":
@@ -168,6 +173,14 @@ async function invoke(command: string, args?: unknown): Promise<unknown> {
       return state.recorder;
     case "get_dictation_state":
       return { status: "idle" };
+    case "get_model_download":
+      return state.modelDownload;
+    case "start_device_test":
+      emit("device-test-state", true);
+      return null;
+    case "stop_device_test":
+      emit("device-test-state", false);
+      return null;
     case "is_model_installed":
     case "is_pill_supported":
       return true;
@@ -266,6 +279,7 @@ beforeEach(async () => {
   state.settings = undefined;
   state.dictated = [];
   state.clipboard = "";
+  state.modelDownload = null;
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(async () => root.render(<App />));
@@ -699,5 +713,66 @@ describe("the settings", () => {
     await click(button("Stop recording"));
     expect(dialog()).not.toBeNull();
     expect(calls("stop_recording")).toHaveLength(0);
+  });
+});
+
+describe("the welcome of a new installation", () => {
+  const calls = (name: string) => state.calls.filter(([command]) => command === name);
+  const levels = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-level]")].map((bar) => Number(bar.dataset.level));
+
+  /** Opens the app again, as in a new installation. */
+  async function open(settings: Record<string, unknown> = {}) {
+    await act(async () => root.unmount());
+    state.settings = { ...state.settings, captureSystem: true, onboarded: false, ...settings };
+    state.calls = [];
+    root = createRoot(container);
+    await act(async () => root.render(<App />));
+    await settle();
+  }
+
+  it("does not wait for the model, tests the devices and never comes back", async () => {
+    state.modelDownload = { status: "downloading", progress: 0.42 };
+    await open();
+    expect(headings()).toEqual(["Welcome to Griska"]);
+    expect(text()).toContain("You can already record while transcription downloads.");
+    expect(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow")).toBe("42");
+    expect(button("Collapse sidebar")).toBeUndefined();
+    expect(button("Maximize or restore")).toBeUndefined();
+    expect(calls("start_device_test")).toEqual([]);
+
+    await click(button("Continue"));
+    expect(document.activeElement?.textContent).toBe("What do you want to record?");
+    expect(calls("start_device_test")).toEqual([
+      ["start_device_test", { microphoneId: "mic", systemId: "out" }],
+    ]);
+    await act(async () => emit("device-test-levels", { microphone: 0.1, system: 0 }));
+    expect(levels()).toEqual([67, 0]);
+
+    await click(button("Continue"));
+    expect(calls("stop_device_test").length).toBeGreaterThan(0);
+    expect(headings()).toEqual(["All set"]);
+    expect(state.settings?.onboarded).toBe(false);
+
+    await click(button("Start using Griska"));
+    expect(state.settings?.onboarded).toBe(true);
+    expect(button("Start recording")).toBeDefined();
+    expect(button("Maximize or restore")).toBeDefined();
+  });
+
+  it("says when the model is ready and when there is no connection", async () => {
+    await open();
+    expect(text()).toContain("Record and transcribe meetings on your computer.");
+    await act(async () => emit("model-download", { status: "offline", progress: 0.1 }));
+    expect(text()).toContain("No connection. Trying again soon.");
+    expect(button("Continue")?.disabled).toBe(false);
+  });
+
+  it("ends when a recording starts from elsewhere", async () => {
+    await open();
+    await act(async () => emit("recorder-state", active()));
+    await settle();
+    expect(state.settings?.onboarded).toBe(true);
+    expect(button("Stop recording")).toBeDefined();
   });
 });

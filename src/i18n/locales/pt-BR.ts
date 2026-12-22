@@ -150,6 +150,20 @@ export const ptBR = {
     saved: "Gravação salva",
   },
 
+  onboarding: {
+    welcome: "Boas-vindas ao Griska",
+    description: "Grave e transcreva reuniões no seu computador.",
+    whileDownloading: "Já dá para gravar enquanto a transcrição é baixada.",
+    step: (step: number, total: number) => `Passo ${step} de ${total}`,
+    continue: "Continuar",
+    back: "Voltar",
+    devices: "O que você quer gravar?",
+    noMicrophone: "Nenhum microfone encontrado.",
+    noOutput: "Nenhuma saída de áudio encontrada.",
+    done: "Tudo pronto",
+    start: "Começar a usar",
+  },
+
   home: {
     hero: "Gravação",
     /** Each one comes before `action`, in larger letters below. */

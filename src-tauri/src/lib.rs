@@ -11,6 +11,7 @@ mod library;
 mod notifications;
 #[cfg(target_os = "linux")]
 mod nvidia;
+mod onboarding;
 mod pill;
 mod player;
 #[cfg(target_os = "linux")]
@@ -57,6 +58,7 @@ pub fn run() {
             pill::setup(app.handle());
             commands::setup(app.handle())?;
             tray::set_visible(app.handle(), commands::wants_tray(app.handle()));
+            onboarding::prepare_window(app.handle());
             startup::open_window(app.handle());
             pill::refresh(app.handle());
             shortcuts::setup(app.handle())?;

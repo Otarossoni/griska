@@ -153,6 +153,20 @@ export const ru: Messages = {
     saved: "Запись сохранена",
   },
 
+  onboarding: {
+    welcome: "Добро пожаловать в Griska",
+    description: "Записывайте и расшифровывайте встречи на своём компьютере.",
+    whileDownloading: "Записывать можно уже сейчас, пока загружается расшифровка.",
+    step: (step, total) => `Шаг ${step} из ${total}`,
+    continue: "Продолжить",
+    back: "Назад",
+    devices: "Что вы хотите записывать?",
+    noMicrophone: "Микрофон не найден.",
+    noOutput: "Аудиовыход не найден.",
+    done: "Всё готово",
+    start: "Начать работу",
+  },
+
   home: {
     hero: "Запись",
     readiness: {

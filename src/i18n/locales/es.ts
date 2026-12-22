@@ -144,6 +144,20 @@ export const es: Messages = {
     saved: "Grabación guardada",
   },
 
+  onboarding: {
+    welcome: "Te damos la bienvenida a Griska",
+    description: "Graba y transcribe reuniones en tu equipo.",
+    whileDownloading: "Ya puedes grabar mientras se descarga la transcripción.",
+    step: (step, total) => `Paso ${step} de ${total}`,
+    continue: "Continuar",
+    back: "Volver",
+    devices: "¿Qué quieres grabar?",
+    noMicrophone: "No se encontró ningún micrófono.",
+    noOutput: "No se encontró ninguna salida de audio.",
+    done: "Todo listo",
+    start: "Empezar a usar Griska",
+  },
+
   home: {
     hero: "Grabación",
     readiness: {

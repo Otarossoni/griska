@@ -145,6 +145,20 @@ export const de: Messages = {
     saved: "Aufnahme gespeichert",
   },
 
+  onboarding: {
+    welcome: "Willkommen bei Griska",
+    description: "Besprechungen auf Ihrem Computer aufnehmen und transkribieren.",
+    whileDownloading: "Sie können schon aufnehmen, während die Transkription geladen wird.",
+    step: (step, total) => `Schritt ${step} von ${total}`,
+    continue: "Weiter",
+    back: "Zurück",
+    devices: "Was möchten Sie aufnehmen?",
+    noMicrophone: "Kein Mikrofon gefunden.",
+    noOutput: "Keine Audioausgabe gefunden.",
+    done: "Alles bereit",
+    start: "Griska verwenden",
+  },
+
   home: {
     hero: "Aufnahme",
     readiness: {

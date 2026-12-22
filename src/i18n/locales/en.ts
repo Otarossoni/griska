@@ -144,6 +144,20 @@ export const en: Messages = {
     saved: "Recording saved",
   },
 
+  onboarding: {
+    welcome: "Welcome to Griska",
+    description: "Record and transcribe meetings on your computer.",
+    whileDownloading: "You can already record while transcription downloads.",
+    step: (step, total) => `Step ${step} of ${total}`,
+    continue: "Continue",
+    back: "Back",
+    devices: "What do you want to record?",
+    noMicrophone: "No microphone found.",
+    noOutput: "No audio output found.",
+    done: "All set",
+    start: "Start using Griska",
+  },
+
   home: {
     hero: "Recording",
     readiness: {
