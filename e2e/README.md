@@ -1,6 +1,6 @@
 # Testes no app real
 
-`app.e2e.mjs` usa o Griska compilado, com o Rust e o áudio de verdade, como uma pessoa usaria: grava, transcreve com o modelo, toca, renomeia e exclui com F2 e Del, desliga e liga cada fonte, desconecta e reconecta o microfone no meio, dita, troca as configurações, reabre o app e grava pela pílula.
+`app.e2e.mjs` usa o Griska compilado, com o Rust e o áudio de verdade, como uma pessoa usaria: grava, transcreve com o modelo, toca, renomeia e exclui com F2 e Del, desliga e liga cada fonte, desconecta e reconecta o microfone no meio, dita, troca as configurações, reabre o app, passa pelo onboarding e grava pela pílula.
 
 Roda num Ubuntu 24.04 dentro do Distrobox. Cada execução tem tela (Xvfb), servidor de áudio (PipeWire) e dados próprios, então nada do computador é tocado: nem a biblioteca, nem as configurações, nem as placas de som. O microfone e os alto-falantes são virtuais, e a fala vem do `espeak-ng`.
 

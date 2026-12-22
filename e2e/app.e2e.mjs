@@ -305,6 +305,41 @@ describe("the settings", () => {
   });
 });
 
+describe("the welcome", () => {
+  test("tests the devices, and does not come back once finished", async () => {
+    const settings = await app.invoke("get_settings");
+    await app.invoke("save_settings", { settings: { ...settings, onboarded: false } });
+    await app.close();
+    app = await openApp(process.env.APP);
+    await waitText("Welcome to Griska", 30_000);
+    await click("Continue");
+    await waitText("Virtual_Microphone", 30_000);
+    await waitText("Virtual_Speakers");
+    const width = () => app.run(() => innerWidth);
+    assert.ok((await width()) < 500, "a small window");
+    const heard = (name) =>
+      waitFor(
+        app,
+        (label) => document.querySelector(`section[aria-label="${label}"] [data-level]`)?.dataset.level > 20,
+        { label: `sound in ${name}`, args: [name] },
+      );
+    const sound = Promise.all([play(SPEECH, "mic_feed"), play(TONE, "speakers")]);
+    await heard("Microphone");
+    await heard("System audio");
+    await sound;
+    await click("Continue");
+    await waitText("All set");
+    await click("Start using Griska");
+    await waitText("Recent recordings");
+    await waitFor(app, () => innerWidth >= 960, { label: "the size of the app" });
+
+    await app.close();
+    app = await openApp(process.env.APP);
+    await waitText("Recent recordings", 30_000);
+    assert.equal((await app.invoke("get_settings")).onboarded, true);
+  });
+});
+
 describe("the pill", () => {
   test("records from the pill, stops there and says that it was saved", async () => {
     const settings = await app.invoke("get_settings");
