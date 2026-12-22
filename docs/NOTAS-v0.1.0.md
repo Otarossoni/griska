@@ -22,6 +22,9 @@ When it first opens, Griska downloads the transcription model (about 670 MB). On
 - Recover recordings that were interrupted
 - Start and stop from the system tray
 
+### First run
+- See the transcription model download while you choose and test your microphone and speakers
+
 ### Transcription
 - Transcribe recordings on your own computer
 - Queue several recordings

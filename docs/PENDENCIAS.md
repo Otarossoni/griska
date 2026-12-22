@@ -100,9 +100,12 @@ Do protótipo, ainda não feitas.
 
 ## Instalação
 
-- [ ] **Wizard de instalação**
-  - O quê: instalar o app no Linux e no Windows já com tudo o que ele precisa, incluindo o modelo de transcrição.
-  - Por quê: o app é distribuído como executável, e a pessoa não deve precisar instalar nem baixar nada depois.
+- [x] **Onboarding na primeira abertura**
+  - O quê: em uma janela pequena, com três passos: o download do modelo de transcrição, sem esperar por ele; a escolha e o teste do microfone e da saída; e a conclusão.
+  - Por quê: substitui o wizard de instalação. É a mesma tela em todos os sistemas, e o instalador continua pequeno, sem baixar o modelo de novo a cada versão.
+- [ ] **Testar o onboarding no Windows e no macOS**
+  - O quê: em uma instalação nova, passar pelos três passos, com e sem internet, e conferir que a janela cresce no fim. No macOS, conferir o pedido de permissão do microfone.
+  - Por quê: só foi testado no Linux.
 - [x] **Compilar a versão distribuída em um Linux mais antigo**
   - O quê: gerar o executável em um sistema com uma versão antiga da glibc. A release é compilada no Ubuntu 24.04, com a glibc 2.39.
   - Por quê: compilado no computador de desenvolvimento, ele exige glibc 2.43 e não abre em distribuições mais antigas.
