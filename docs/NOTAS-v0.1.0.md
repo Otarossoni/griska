@@ -29,6 +29,7 @@ When it first opens, Griska downloads the transcription model (about 670 MB). Ot
 - Transcribe recordings on your own computer
 - Queue several recordings
 - Summarize a transcript with AI, using your own OpenAI account and the model you choose. The summary can be saved as Markdown or text.
+- Save transcripts and summaries as notes in your Obsidian vault, by hand or automatically.
 
 ### Dictation
 - Speak and see the text appear at each pause, ready to copy

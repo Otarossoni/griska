@@ -136,7 +136,7 @@ Do protótipo, ainda não feitas.
   - O quê: salvar a transcrição como nota em Markdown, em uma pasta dentro do vault escolhido pela pessoa. A nota é criada quando a transcrição termina, ou pelo botão na tela da gravação.
   - Por quê: quem organiza as reuniões em notas não precisa copiar o texto à mão.
 - [ ] **Testar a integração com o Obsidian no Windows e no macOS**
-  - O quê: conectar um vault detectado e um escolhido à mão, transcrever, abrir a nota pelo botão e reenviar. No Linux, repetir com o Obsidian do Flatpak e do Snap.
+  - O quê: conectar um vault detectado e um escolhido à mão, transcrever, gerar um resumo, abrir as duas notas pelos botões e reenviar. Conferir se o link do resumo abre a transcrição. No Linux, repetir com o Obsidian do Flatpak e do Snap.
   - Por quê: a lista de vaults fica em outra pasta em cada sistema, e o link que abre a nota depende de como o Obsidian foi instalado.
 - [x] **Resumir transcrições com modelos de IA**
   - O quê: gerar um resumo da gravação a partir da transcrição, com a conta da pessoa na OpenAI e o modelo que ela escolher.
@@ -144,9 +144,9 @@ Do protótipo, ainda não feitas.
 - [ ] **Testar os resumos no Windows e no macOS**
   - O quê: conectar, gerar um resumo, fechar e abrir o app, gerar outro e desconectar.
   - Por quê: a chave fica no cofre de senhas do sistema, que é diferente em cada um.
-- [ ] **Enviar o resumo ao Obsidian**
-  - O quê: levar o resumo para a nota, junto com a transcrição.
-  - Por quê: a nota já tem a transcrição, e o resumo é o que mais se consulta depois.
+- [x] **Enviar o resumo ao Obsidian**
+  - O quê: o resumo vira uma nota própria, com link para a da transcrição. Cada um pode ser enviado sozinho, à mão ou automaticamente.
+  - Por quê: o resumo é o que mais se consulta depois, e juntar os dois mexeria em uma nota que a pessoa pode ter editado.
 - [ ] **Conectar outros provedores de IA**
   - O quê: um por vez, na mesma janela da OpenAI.
   - Por quê: cada pessoa usa a conta que já tem.
