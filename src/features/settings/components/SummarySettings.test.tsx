@@ -315,6 +315,30 @@ it("each provider has its own terms and pages", async () => {
   ]);
 });
 
+it("connects DeepSeek, after telling where the text goes", async () => {
+  await show();
+  await click("Connect");
+  await pick("DeepSeek", "Provider");
+  expect(dialog()!.textContent).toContain("sent to DeepSeek");
+  expect(dialog()!.textContent).toContain("China");
+  expect(dialog()!.textContent).toContain("train its models");
+  await click("Create a key");
+  await typeKey("sk-d");
+  await click("Continue");
+  await click("See prices");
+  await pick("m-2");
+  await click("Connect", dialog()!);
+
+  expect(called("open_link").map(([, { link }]) => link)).toEqual([
+    "deepseekkeys",
+    "deepseekpricing",
+  ]);
+  expect(called("connect_provider")).toEqual([
+    ["connect_provider", { provider: "deepseek", key: "sk-d" }],
+  ]);
+  expect(save).toHaveBeenCalledWith({ summaryProvider: "deepseek", summaryModel: "m-2" });
+});
+
 it("a key is never sent to another provider", async () => {
   await show();
   await click("Connect");

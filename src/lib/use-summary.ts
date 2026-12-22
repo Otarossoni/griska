@@ -3,18 +3,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTauriEvent } from "./use-tauri-event";
 
 /** Mirrors `Provider` in src-tauri/src/summary/mod.rs. */
-export type Provider = "openai" | "anthropic";
+export type Provider = "openai" | "anthropic" | "deepseek";
 
 /** Who gets the text and charges for it. */
 export const providerNames: Record<Provider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
+  deepseek: "DeepSeek",
 };
 
 /** To choose one: Claude is better known than who makes it. */
 export const providerLabels: Record<Provider, string> = {
   openai: "OpenAI",
   anthropic: "Claude (Anthropic)",
+  deepseek: "DeepSeek",
 };
 
 /** Mirrors `ProviderModel` in src-tauri/src/summary/mod.rs. */

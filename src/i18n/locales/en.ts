@@ -592,6 +592,7 @@ export const en: Messages = {
       terms: {
         openai: "OpenAI may keep the text for up to 30 days. ChatGPT subscriptions don't include the API.",
         anthropic: "Anthropic deletes the text within 30 days, but may keep it for longer if it is flagged for breaking its usage policy. The Max, Ultra and Team plans of Claude include monthly API credits, which must be claimed on claude.ai.",
+        deepseek: "DeepSeek processes and stores data in China. Its policy allows it to use what is sent to train its models, with no stated exception for the API.",
       },
       continue: "Continue",
       back: "Back",

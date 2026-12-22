@@ -603,6 +603,7 @@ export const ptBR = {
       terms: {
         openai: "A OpenAI pode guardar o texto por até 30 dias. Assinaturas do ChatGPT não incluem a API.",
         anthropic: "A Anthropic apaga o texto em até 30 dias, mas pode guardá-lo por mais tempo se ele for sinalizado por violar as regras de uso. Os planos Max, Ultra e Team do Claude incluem créditos mensais de API, que precisam ser resgatados no claude.ai.",
+        deepseek: "A DeepSeek trata e guarda os dados na China. A política dela permite usar o que é enviado para treinar os modelos, sem indicar exceção para a API.",
       },
       continue: "Continuar",
       back: "Voltar",

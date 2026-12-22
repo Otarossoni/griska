@@ -606,6 +606,7 @@ export const de: Messages = {
       terms: {
         openai: "OpenAI kann den Text bis zu 30 Tage speichern. ChatGPT-Abos enthalten die API nicht.",
         anthropic: "Anthropic löscht den Text innerhalb von 30 Tagen, kann ihn aber länger speichern, wenn er als Verstoß gegen die Nutzungsrichtlinie markiert wird. Die Claude-Tarife Max, Ultra und Team enthalten monatliches API-Guthaben, das auf claude.ai angefordert werden muss.",
+        deepseek: "DeepSeek verarbeitet und speichert Daten in China. Laut Datenschutzrichtlinie darf DeepSeek gesendete Inhalte zum Trainieren der eigenen Modelle verwenden. Eine Ausnahme für die API wird nicht genannt.",
       },
       continue: "Weiter",
       back: "Zurück",
