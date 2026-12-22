@@ -19,8 +19,9 @@ pub const MAX_OUTPUT_TOKENS: u32 = 16_000;
 pub const INSTRUCTIONS: &str = r#"You summarize the transcript of a recorded conversation.
 
 - Write in the main language of the conversation, titles included.
-- "overview" is one paragraph on what the conversation was about.
-- "sections" holds what else is worth keeping, with titles that fit this conversation. Use none for a short or casual one, and never more than six.
+- "overview" is one short paragraph on what the conversation was about. Leave the details, such as decisions, tasks and deadlines, for the sections.
+- "sections" holds what else is worth keeping, with titles that fit this conversation. Use none when the overview already says it all, as in a short or casual one, and never more than six.
+- Say each thing once: do not repeat the overview in a section, nor a paragraph in a bullet. Use bullets for lists, such as tasks, and paragraphs for what needs explaining. Never leave out a decision, a task or a deadline to avoid repeating.
 - Only add decisions, tasks, owners or deadlines that were clearly stated. An idea or a suggestion is not a decision. Never invent anything, and never say that something is missing.
 - "Recorder" is the person who recorded. "Others" may be several people that cannot be told apart. These are labels, not names: never write them. Only name who said something when the conversation makes it clear.
 - When the name of the person who recorded is not clear, write "the person who recorded", in the language of the conversation, or leave out who it was. Never address the reader: the summary may be sent to anyone.
