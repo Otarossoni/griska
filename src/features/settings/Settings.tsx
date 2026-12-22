@@ -9,6 +9,7 @@ import { GeneralSettings } from "./components/GeneralSettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
 import { LicensesSettings } from "./components/LicensesSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
+import { SummarySettings } from "./components/SummarySettings";
 import { StorageSettings } from "./components/StorageSettings";
 import type { Notify } from "@/lib/notices";
 
@@ -107,7 +108,10 @@ export function Settings({
         ) : category === "licenses" ? (
           <LicensesSettings />
         ) : (
-          <IntegrationSettings settings={settings} save={save} onError={onError} />
+          <>
+            <IntegrationSettings settings={settings} save={save} onError={onError} />
+            <SummarySettings settings={settings} save={save} onError={onError} />
+          </>
         )}
       </section>
     </div>

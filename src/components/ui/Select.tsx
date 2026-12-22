@@ -20,6 +20,8 @@ type SelectProps<T extends string> = {
   options: SelectOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** To ask for the options only when they are needed. */
+  onOpenChange?: (isOpen: boolean) => void;
 };
 
 /** Picks one of a few options from a menu. */
@@ -29,11 +31,12 @@ export function Select<T extends string>({
   options,
   onChange,
   disabled = false,
+  onOpenChange,
 }: SelectProps<T>) {
   const selected = options.find((option) => option.value === value);
 
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger
         disabled={disabled}
         aria-label={`${label}: ${selected?.label ?? ""}`}
@@ -47,7 +50,7 @@ export function Select<T extends string>({
           align="end"
           sideOffset={6}
           collisionPadding={12}
-          className="z-40 flex min-w-(--radix-dropdown-menu-trigger-width) flex-col rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu"
+          className="z-50 flex max-h-(--radix-dropdown-menu-content-available-height) min-w-(--radix-dropdown-menu-trigger-width) flex-col overflow-y-auto rounded-lg border border-line-strong bg-menu p-1.25 shadow-menu"
         >
           <DropdownMenu.RadioGroup
             value={value}
@@ -59,7 +62,7 @@ export function Select<T extends string>({
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className="flex h-8.5 items-center gap-2.5 rounded-sm px-2.5 text-md text-soft outline-none data-disabled:opacity-40 data-highlighted:bg-surface-hover data-highlighted:text-foreground"
+                className="flex h-8.5 shrink-0 items-center gap-2.5 rounded-sm px-2.5 text-md text-soft outline-none data-disabled:opacity-40 data-highlighted:bg-surface-hover data-highlighted:text-foreground"
               >
                 <span className="flex-1 truncate">{option.label}</span>
                 <span className="size-3.5 shrink-0 text-primary">

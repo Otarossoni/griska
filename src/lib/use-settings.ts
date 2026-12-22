@@ -4,6 +4,7 @@ import { syncLanguage } from "@/i18n/i18n";
 import type { Language } from "@/i18n/languages";
 import { type ClockChoice, syncClock } from "./clock";
 import type { AudioFormat } from "./recording";
+import type { Provider } from "./use-summary";
 import { applyTheme, storedTheme, type Theme } from "./theme";
 import { useTauriEvent } from "./use-tauri-event";
 
@@ -72,6 +73,11 @@ export type Settings = {
   obsidianTemplate: string | null;
   /** Whether a transcript is sent as soon as it is ready. */
   obsidianAuto: boolean;
+  /** Who writes the summaries. `null` when no one is connected. */
+  summaryProvider: Provider | null;
+  summaryModel: string | null;
+  /** Whether a summary is made as soon as a transcript is ready. */
+  summaryAuto: boolean;
   /** Whether the welcome of a new installation is over. */
   onboarded: boolean;
 };
@@ -123,6 +129,9 @@ export function useSettings(onError: (message: string) => void) {
         obsidianFolder: "Griska",
         obsidianTemplate: null,
         obsidianAuto: true,
+        summaryProvider: null,
+        summaryModel: null,
+        summaryAuto: false,
         onboarded: true,
       });
   }, []);
