@@ -14,7 +14,7 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 
 - 🔴 **Grava** o microfone e o som do computador
 - 📝 **Transcreve** as gravações
-- ✨ **Resume** as transcrições com IA, se você conectar a sua conta da OpenAI, do Claude ou da DeepSeek
+- ✨ **Resume** as transcrições com IA, se você conectar a sua conta da OpenAI, do Claude, da DeepSeek ou da OpenRouter
 - 🗒️ **Obsidian**: salva as transcrições e os resumos como notas no seu vault, se você conectar um
 - 🎤 **Ditado**: você fala e o texto aparece na tela, pronto para copiar
 - ⌨️ **Atalhos globais**: grave, pause e dite de qualquer programa, com as teclas que você escolher

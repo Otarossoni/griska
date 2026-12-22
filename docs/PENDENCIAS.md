@@ -153,8 +153,11 @@ Do protótipo, ainda não feitas.
 - [ ] **Testar a DeepSeek com uma chave real**
   - O quê: trocar para outro provedor e voltar, com as duas chaves. Se der, usar também uma conta sem saldo. Conectar e gerar resumos curtos e longos, com os dois modelos, já foram testados.
   - Por quê: os testes automáticos usam respostas de exemplo.
-- [ ] **Conectar outros provedores de IA**
-  - O quê: um por vez, na mesma janela da OpenAI, do Claude e da DeepSeek, que já estão prontos.
+- [ ] **Testar a OpenRouter com uma chave real**
+  - O quê: conectar, buscar na lista, gerar resumos curtos e longos com modelos de empresas diferentes, incluindo um gratuito, e trocar de provedor. Conferir a rolagem da lista no app. Se der, usar também uma conta sem crédito.
+  - Por quê: os testes automáticos usam respostas de exemplo, e a documentação não diz qual erro vem quando nenhuma empresa aceita não coletar dados.
+- [x] **Conectar outros provedores de IA**
+  - O quê: um por vez, na mesma janela. Prontos: OpenAI, Claude, DeepSeek e OpenRouter.
   - Por quê: cada pessoa usa a conta que já tem.
 
 ## Modelo

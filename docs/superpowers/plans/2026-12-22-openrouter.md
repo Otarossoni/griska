@@ -1,6 +1,6 @@
 # OpenRouter como provedor: plano de implementação
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Gerar resumos com qualquer modelo do OpenRouter que sirva, com uma lista fácil de percorrer.
 
@@ -31,27 +31,27 @@
 
 **Interfaces, produces:** `Provider::OpenRouter` (`"openrouter"` em JSON); `SummaryError::NoHost`, com `needs_model`; `list_models(key)`; `summarize(key, model, title, lines)`.
 
-- [ ] Testes: pedido inteiro, resposta, lista e a tabela de erros da spec.
-- [ ] Ver falhar, implementar, `cargo test --lib`: PASS.
-- [ ] Commit `feat: ask OpenRouter for a summary`.
+- [x] Testes: pedido inteiro, resposta, lista e a tabela de erros da spec.
+- [x] Ver falhar, implementar, `cargo test --lib`: PASS.
+- [x] Commit `feat: ask OpenRouter for a summary`.
 
 ### Task 2: Busca no menu de modelos
 
 **Files:** Modify `src/components/ui/Select.tsx` (`search?: { label: string; empty: string }`), `ModelSelect.tsx`, `src/i18n/locales/*.ts` (`searchModel`, `noModels`); test `src/components/ui/Select.test.tsx`.
 
-- [ ] Testes: filtra por palavras, Enter escolhe o primeiro, lista vazia, setas, e a busca que aparece com o menu aberto.
-- [ ] Ver falhar, implementar, conferir em um navegador.
-- [ ] Commit `feat: search in a long list of models`.
+- [x] Testes: filtra por palavras, Enter escolhe o primeiro, lista vazia, setas, e a busca que aparece com o menu aberto.
+- [x] Ver falhar, implementar, conferir em um navegador.
+- [x] Commit `feat: search in a long list of models`.
 
 ### Task 3: Interface do provedor
 
 **Files:** Modify `src/lib/use-summary.ts`, `src/i18n/locales/*.ts`; test `SummarySettings.test.tsx`.
 
-- [ ] Teste: conectar o OpenRouter, com o aviso e os links dele.
-- [ ] Commit `feat: connect OpenRouter in the settings`.
+- [x] Teste: conectar o OpenRouter, com o aviso e os links dele.
+- [x] Commit `feat: connect OpenRouter in the settings`.
 
 ### Task 4: Documentação e verificação
 
-- [ ] `README.md`, `docs/NOTAS-v0.1.0.md` e `docs/PENDENCIAS.md` citam o OpenRouter.
-- [ ] `cargo test`, `cargo clippy`, `cargo fmt --check`, `pnpm typecheck`, `pnpm test`.
-- [ ] Commit `docs: tell that OpenRouter makes summaries too`.
+- [x] `README.md`, `docs/NOTAS-v0.1.0.md` e `docs/PENDENCIAS.md` citam o OpenRouter.
+- [x] `cargo test`, `cargo clippy`, `cargo fmt --check`, `pnpm typecheck`, `pnpm test`.
+- [x] Commit `docs: tell that OpenRouter makes summaries too`.
