@@ -19,5 +19,12 @@
         "hiddenTitle": true
       }
     ]
+  },
+  "bundle": {
+    "macOS": {
+      "minimumSystemVersion": "14.6",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    }
   }
 }

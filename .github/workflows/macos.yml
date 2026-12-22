@@ -1,0 +1,55 @@
+name: macOS
+
+# Apart from the other systems, because GitHub may have no machine for it, and a release must not
+# wait for that to be solved.
+on:
+  workflow_call:
+    inputs:
+      installers:
+        description: Build the installer and keep it as an artifact of the run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# The same as in ci.yml, which does not pass them on.
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1
+
+jobs:
+  app:
+    name: App
+    # Apple Silicon.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: pnpm install --frozen-lockfile
+      - name: Test the backend
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Build the app
+        run: pnpm tauri build ${{ inputs.installers && '--bundles dmg' || '--no-bundle' }}
+      - name: Keep the installer
+        if: inputs.installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-macOS
+          # The release keeps it. Here it only goes from one job to another.
+          retention-days: 1
+          if-no-files-found: error
+          path: src-tauri/target/release/bundle/dmg/*.dmg

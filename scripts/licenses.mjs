@@ -1,5 +1,5 @@
 // Writes the list of licenses that the app shows. Run it with `pnpm licenses:update` when a
-// dependency changes. It needs the packages of both systems, which Cargo downloads if missing.
+// dependency changes. It needs the packages of every system, which Cargo downloads if missing.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,7 +8,7 @@ import { lockHash } from "./lock-hash.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, "src/features/settings/licenses.json");
-const targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
+const targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"];
 
 /** Not in any list of dependencies. The two of `featured` come first on the screen. */
 const featured = [
@@ -109,8 +109,9 @@ function fromFile({ name, version, license, file, note }) {
 
 function fromPackage({ name, version, license, dir }) {
   let found = packageTexts(dir);
-  // For a package that comes without it.
-  const added = join(root, "scripts/licenses", `${name.replaceAll("/", "__")}.txt`);
+  // For a package that comes without it. The ones of objc2 are from the same project.
+  const project = /^(objc2-.+|block2|dispatch2)$/.test(name) ? "objc2" : name.replaceAll("/", "__");
+  const added = join(root, "scripts/licenses", `${project}.txt`);
   if (found.length === 0 && existsSync(added)) found = [readFileSync(added, "utf8")];
   if (!license || license === "Unknown") problems.push(`${name} ${version}: unknown license`);
   if (found.length === 0) problems.push(`${name} ${version}: no text, add ${added}`);
