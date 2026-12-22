@@ -8,6 +8,7 @@ import type { Notify } from "@/lib/notices";
 import { splitPath } from "@/lib/split-path";
 import type { Settings } from "@/lib/use-settings";
 import { InfoPopover } from "./InfoPopover";
+import { IntegrationGroup, IntegrationSection } from "./IntegrationSection";
 import { SettingRow } from "./SettingsCard";
 import { VaultDialog } from "./VaultDialog";
 
@@ -51,99 +52,86 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
   }
 
   return (
-    <section
-      aria-labelledby="obsidian-title"
-      className="overflow-hidden rounded-xl border border-line bg-surface-translucent"
-    >
-      <div className="flex items-center gap-4 px-4.5 py-4.5">
-        <span
-          data-tone="violet"
-          className="cover-gradient grid size-11 shrink-0 place-items-center rounded-xl border border-line-strong text-(--tone-highlight)"
-        >
-          <Gem size={21} strokeWidth={1.6} aria-hidden="true" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-          <span className="flex items-center gap-2.5">
-            <h3 id="obsidian-title" className="text-xl font-semibold">
-              Obsidian
-            </h3>
-            {vault && (
-              <span className="flex items-center gap-1.5 rounded-full bg-primary/12 px-2 py-0.5 text-2xs font-medium text-primary">
-                <span className="size-1.5 rounded-full bg-primary" />
-                {texts.connected}
-              </span>
-            )}
-          </span>
-          <span className="text-sm leading-[1.45] text-muted">{texts.help}</span>
-        </div>
-        {vault ? (
+    <IntegrationSection
+      icon={Gem}
+      tone="violet"
+      title="Obsidian"
+      help={texts.help}
+      connected={vault ? texts.connected : undefined}
+      action={
+        vault ? (
           <Button onClick={() => save({ obsidianVault: null })}>{texts.disconnect}</Button>
         ) : (
           <Button variant="primary" disabled={!settings} onClick={() => setIsPicking(true)}>
             {texts.connect}
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {settings && vault && (
-        <div className="flex flex-col divide-y divide-line-subtle border-t border-line px-4.5">
-          <SettingRow
-            label={texts.vault}
-            labelAction={<InfoPopover label={texts.cloudAbout}>{texts.cloudHelp}</InfoPopover>}
-            help={
-              <span title={vault} className="block truncate">
-                {vault}
-              </span>
-            }
-          >
-            <Button onClick={() => setIsPicking(true)}>{texts.change}</Button>
-          </SettingRow>
-          <SettingRow
-            label={texts.folder}
-            help={
-              <span className="break-words">
-                {vaultName} / <span className="text-soft">{settings.obsidianFolder}</span>
-              </span>
-            }
-          >
-            <Button onClick={() => void chooseFolder()}>{texts.choose}</Button>
-          </SettingRow>
-          <TemplateRow
-            label={texts.template}
-            about={texts.templateAbout}
-            content="transcript"
-            file={settings.obsidianTemplate}
-            onChoose={async () => {
-              const file = await chooseTemplate();
-              if (file) save({ obsidianTemplate: file });
-            }}
-            onReset={() => save({ obsidianTemplate: null })}
-          />
-          <TemplateRow
-            label={texts.summaryTemplate}
-            about={texts.summaryTemplateAbout}
-            content="summary"
-            file={settings.obsidianSummaryTemplate}
-            onChoose={async () => {
-              const file = await chooseTemplate();
-              if (file) save({ obsidianSummaryTemplate: file });
-            }}
-            onReset={() => save({ obsidianSummaryTemplate: null })}
-          />
-          <SettingRow label={texts.auto} help={texts.autoHelp}>
-            <Switch
-              label={texts.auto}
-              isOn={settings.obsidianAuto}
-              onChange={(obsidianAuto) => save({ obsidianAuto })}
+        <>
+          <IntegrationGroup title={texts.groups.where}>
+            <SettingRow
+              label={texts.vault}
+              labelAction={<InfoPopover label={texts.cloudAbout}>{texts.cloudHelp}</InfoPopover>}
+              help={
+                <span title={vault} className="block truncate">
+                  {vault}
+                </span>
+              }
+            >
+              <Button onClick={() => setIsPicking(true)}>{texts.change}</Button>
+            </SettingRow>
+            <SettingRow
+              label={texts.folder}
+              help={
+                <span className="break-words">
+                  {vaultName} / <span className="text-soft">{settings.obsidianFolder}</span>
+                </span>
+              }
+            >
+              <Button onClick={() => void chooseFolder()}>{texts.choose}</Button>
+            </SettingRow>
+          </IntegrationGroup>
+          <IntegrationGroup title={texts.groups.transcripts}>
+            <SettingRow label={texts.send} help={texts.autoHelp}>
+              <Switch
+                label={texts.auto}
+                isOn={settings.obsidianAuto}
+                onChange={(obsidianAuto) => save({ obsidianAuto })}
+              />
+            </SettingRow>
+            <TemplateRow
+              about={texts.templateAbout}
+              content="transcript"
+              file={settings.obsidianTemplate}
+              onChoose={async () => {
+                const file = await chooseTemplate();
+                if (file) save({ obsidianTemplate: file });
+              }}
+              onReset={() => save({ obsidianTemplate: null })}
             />
-          </SettingRow>
-          <SettingRow label={texts.summaryAuto} help={texts.summaryAutoHelp}>
-            <Switch
-              label={texts.summaryAuto}
-              isOn={settings.obsidianSummaryAuto}
-              onChange={(obsidianSummaryAuto) => save({ obsidianSummaryAuto })}
+          </IntegrationGroup>
+          <IntegrationGroup title={texts.groups.summaries}>
+            <SettingRow label={texts.send} help={texts.summaryAutoHelp}>
+              <Switch
+                label={texts.summaryAuto}
+                isOn={settings.obsidianSummaryAuto}
+                onChange={(obsidianSummaryAuto) => save({ obsidianSummaryAuto })}
+              />
+            </SettingRow>
+            <TemplateRow
+              about={texts.summaryTemplateAbout}
+              content="summary"
+              file={settings.obsidianSummaryTemplate}
+              onChoose={async () => {
+                const file = await chooseTemplate();
+                if (file) save({ obsidianSummaryTemplate: file });
+              }}
+              onReset={() => save({ obsidianSummaryTemplate: null })}
             />
-          </SettingRow>
-        </div>
+          </IntegrationGroup>
+        </>
       )}
       <VaultDialog
         isOpen={isPicking}
@@ -152,12 +140,11 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
         onPick={connect}
         onChoose={() => void chooseVault()}
       />
-    </section>
+    </IntegrationSection>
   );
 }
 
 type TemplateRowProps = {
-  label: string;
   /** Names the button that explains the tags. */
   about: string;
   /** The tag that the text of the note takes the place of. */
@@ -168,14 +155,14 @@ type TemplateRowProps = {
   onReset: () => void;
 };
 
-function TemplateRow({ label, about, content, file, onChoose, onReset }: TemplateRowProps) {
+function TemplateRow({ about, content, file, onChoose, onReset }: TemplateRowProps) {
   const texts = useI18n().t.settings.obsidian;
   /** The name of the recording is the name of the file, which Obsidian shows as the title. */
   const variables = ["date", content] as const;
 
   return (
     <SettingRow
-      label={label}
+      label={texts.template}
       labelAction={
         <InfoPopover label={about}>
           <span>{texts.templateHelp}</span>
