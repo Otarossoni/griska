@@ -39,6 +39,8 @@ export function useSummary(id: string) {
   const [state, setState] = useState<SummaryState>();
   /** `null` when there is none, and `undefined` while loading. */
   const [summary, setSummary] = useState<Summary | null>();
+  /** Whether there is a new one, which was not read yet. Until then, it would seem that there is none. */
+  const [isReading, setIsReading] = useState(false);
   /** Of the last read, so that a slower one before it is ignored. */
   const reads = useRef(0);
 
@@ -61,12 +63,14 @@ export function useSummary(id: string) {
   }, []);
   useTauriEvent<SummaryState>("summary-state", setState);
   useTauriEvent<string>("summary-saved", (saved) => {
-    if (saved === id) void load();
+    if (saved !== id) return;
+    setIsReading(true);
+    void load().finally(() => setIsReading(false));
   });
 
   return {
     summary,
-    isBusy: state?.active === id || state?.queued.includes(id) === true,
+    isBusy: isReading || state?.active === id || state?.queued.includes(id) === true,
     error: state?.errors[id],
     start: () => void invoke("summarize_recording", { id }),
     cancel: () => void invoke("cancel_summary", { id }),

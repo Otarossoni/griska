@@ -461,6 +461,25 @@ it("shows a summary as soon as it is saved", async () => {
   expect(container.textContent).toContain("m-1");
 });
 
+it("never offers the first summary again while the new one is read", async () => {
+  let finish = (_: unknown) => {};
+  await showSummary(null, { state: { ...idle, active: "a" } });
+  const usual = invoke.getMockImplementation()!;
+  invoke.mockImplementation((command: string, ...rest: unknown[]) =>
+    command === "get_summary"
+      ? new Promise((resolve) => (finish = resolve))
+      : usual(command, ...rest),
+  );
+
+  await send("summary-saved", "a");
+  await send("summary-state", idle);
+  expect(container.textContent).not.toContain("Make summary");
+
+  await act(async () => finish(summary));
+  expect(container.textContent).toContain(summary.overview);
+  expect(container.textContent).not.toContain("Making the summary…");
+});
+
 it("shows only the sections that came", async () => {
   await showSummary({ ...summary, sections: [] });
 

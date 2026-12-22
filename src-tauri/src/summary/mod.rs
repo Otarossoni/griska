@@ -303,17 +303,19 @@ impl Shared {
             return;
         }
         let result = result.and_then(|summary| Ok(self.library.save_summary(&job.id, &summary)?));
-        state.active = None;
-        let is_saved = result.is_ok();
+        if result.is_ok() {
+            // Still active, so that no one asks for it again before knowing that it is there.
+            drop(state);
+            self.observer.saved(&job.id);
+            state = self.lock();
+        }
+        state.active.take_if(|active| *active == job);
         let failure = result.err().and_then(|problem| describe(problem, &job));
         if let Some(failure) = &failure {
             state.errors.insert(job.id.clone(), failure.clone());
         }
         self.show(state);
 
-        if is_saved {
-            self.observer.saved(&job.id);
-        }
         if let (Some(failure), true) = (failure, job.is_automatic) {
             let title = self.library.load(&job.id).map(|metadata| metadata.title);
             self.observer.failed_alone(&fill(
@@ -528,6 +530,46 @@ mod tests {
         assert_eq!(summary.model, "m-1");
         assert_eq!(summary.content, content("Texto."));
         assert_eq!(setup.wait_idle(), SummaryState::default());
+    }
+
+    #[test]
+    fn a_request_while_it_is_told_that_it_was_saved_is_not_another() {
+        /// Asks again at the worst moment.
+        struct Impatient(Mutex<Option<Arc<Summarizer>>>, Mutex<Sender<()>>);
+        impl SummaryObserver for Impatient {
+            fn state_changed(&self, _: &SummaryState) {}
+            fn saved(&self, id: &str) {
+                self.0.lock().unwrap().as_ref().unwrap().request(id, false);
+                self.1.lock().unwrap().send(()).unwrap();
+            }
+            fn failed_alone(&self, _: &str) {}
+        }
+        let setup = setup();
+        let id = setup.add(1, "A", &["Oi."]);
+        let (send, saved) = channel();
+        let observer = Arc::new(Impatient(Mutex::new(None), Mutex::new(send)));
+        let backend = Backend {
+            options: Box::new(|| {
+                Some(Options {
+                    provider: Provider::OpenAi,
+                    model: "m-1".into(),
+                })
+            }),
+            key: Box::new(|_| Ok("key".into())),
+            summarize: Box::new(|_, _, _, _, _| Ok(content("a"))),
+        };
+        let summarizer = Arc::new(Summarizer::new(
+            setup.library.clone(),
+            observer.clone(),
+            backend,
+        ));
+        *observer.0.lock().unwrap() = Some(summarizer.clone());
+
+        summarizer.request(&id, false);
+
+        saved.recv_timeout(PATIENCE).unwrap();
+        assert!(saved.recv_timeout(Duration::from_millis(200)).is_err());
+        assert_eq!(summarizer.state(), SummaryState::default());
     }
 
     #[test]
