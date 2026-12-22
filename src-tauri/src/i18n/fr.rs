@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc",
     ],
+    full_months: ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"],
+    weekdays: ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"],
+    ordinal: "{day}",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "Impossible de sauvegarder les paramètres : {error}",
@@ -113,6 +116,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Texte",
     transcript_saved: "Transcription enregistrée : {file}.",
     transcript_not_saved: "Impossible d’enregistrer la transcription : {error}.",
+    obsidian_choose_vault: "Choisissez le coffre Obsidian",
+    obsidian_choose_folder: "Choisissez le dossier des notes",
+    obsidian_choose_template: "Choisissez le modèle des notes",
+    obsidian_template_unreadable: "Impossible de lire ce fichier. Choisissez un fichier Markdown (.md).",
+    obsidian_template_missing: "Le modèle des notes est introuvable. La note a été enregistrée au format par défaut de Griska.",
+    obsidian_not_a_vault: "Ce dossier n’est pas un coffre Obsidian.",
+    obsidian_vault_missing: "Le coffre Obsidian est introuvable. Vérifiez que le dossier existe toujours et que le disque est connecté.",
+    obsidian_folder_invalid: "Le dossier des notes doit se trouver dans le coffre. Ce ne peut être ni le coffre lui-même ni un dossier caché.",
+    obsidian_not_sent: "Impossible d’enregistrer la note dans Obsidian : {error}",
 
     recording_while_dictating: "Terminez la dictée en cours pour enregistrer.",
     shortcuts_not_available: "Les raccourcis globaux ne sont pas disponibles sur ce système.",

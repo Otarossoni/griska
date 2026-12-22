@@ -28,11 +28,11 @@ use crate::{
     },
     export,
     library::{
-        title_date, title_for, title_time, Library, LibraryError, RecordingState, RecordingSummary,
-        TrackKind, TranscriptionState,
+        title_date, title_for, title_time, Library, LibraryError, ObsidianNote, RecordingState,
+        RecordingSummary, TrackKind, TranscriptionState,
     },
     notifications::{self, Event},
-    onboarding, pill,
+    obsidian, onboarding, pill,
     player::{Mixer, Player, PlayerObserver, PlayerState, TrackReader},
     recorder::{
         capture::open_sources, session::Levels, Ending, Recorder, RecorderObserver, RecorderState,
@@ -560,6 +560,16 @@ impl TranscriptionObserver for TranscriptionEvents {
         notify_library(&self.0);
     }
 
+    fn transcribed(&self, id: &str) {
+        let Some((library, target)) = automatic_notes(&self.0) else {
+            return;
+        };
+        match obsidian::mark_pending(&library, id, &target.vault) {
+            Ok(()) => send_notes_later(&self.0),
+            Err(error) => self.notice(&error.to_string()),
+        }
+    }
+
     fn notice(&self, message: &str) {
         emit(&self.0, "notice", message);
     }
@@ -979,6 +989,165 @@ pub fn save_transcript(
     }))
 }
 
+/// Where the notes go. `None` when Obsidian is not connected.
+fn notes_target(settings: Settings) -> Option<obsidian::Target> {
+    Some(obsidian::Target {
+        vault: settings.obsidian_vault?,
+        folder: settings.obsidian_folder,
+        template: settings.obsidian_template,
+    })
+}
+
+/// What sends notes without being asked to. `None` when the user does not want it.
+fn automatic_notes(app: &AppHandle) -> Option<(Library, obsidian::Target)> {
+    let settings = load_settings(app);
+    if !settings.obsidian_auto {
+        return None;
+    }
+    let library = app.try_state::<AppState>()?.library.clone();
+    Some((library, notes_target(settings)?))
+}
+
+/// Without waiting: the vault may be in a slow disk.
+fn send_notes_later(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Some(message) = send_pending_notes(app.clone()) {
+            emit(&app, "notice", message);
+        }
+    });
+}
+
+/// The vaults that Obsidian knows in this computer.
+#[tauri::command(async)]
+pub fn list_obsidian_vaults(app: AppHandle) -> Vec<String> {
+    let mut dirs: Vec<PathBuf> = app
+        .path()
+        .config_dir()
+        .into_iter()
+        .map(|dir| dir.join("obsidian"))
+        .collect();
+    if cfg!(target_os = "linux") {
+        // Flatpak and Snap.
+        let home = app.path().home_dir().into_iter();
+        dirs.extend(home.flat_map(|home| {
+            [
+                home.join(".var/app/md.obsidian/config/obsidian"),
+                home.join("snap/obsidian/current/.config/obsidian"),
+            ]
+        }));
+    }
+    obsidian::vaults_in(&dirs)
+        .into_iter()
+        .filter_map(|vault| vault.into_os_string().into_string().ok())
+        .collect()
+}
+
+/// `None` when the user chooses none.
+#[tauri::command(async)]
+pub fn choose_obsidian_vault(window: WebviewWindow) -> Result<Option<String>, String> {
+    let Some(folder) = choose_folder(&window, tr().obsidian_choose_vault)? else {
+        return Ok(None);
+    };
+    match folder.to_str() {
+        Some(path) if obsidian::is_vault(&folder) => Ok(Some(path.to_owned())),
+        _ => Err(tr().obsidian_not_a_vault.to_owned()),
+    }
+}
+
+/// The folder of the notes, relative to the vault. `None` when the user chooses none.
+#[tauri::command(async)]
+pub fn choose_obsidian_folder(
+    window: WebviewWindow,
+    vault: &str,
+) -> Result<Option<String>, String> {
+    let vault = Path::new(vault);
+    if !obsidian::is_vault(vault) {
+        return Err(obsidian::SendError::VaultMissing.to_string());
+    }
+    let Some(folder) = choose_folder_from(&window, tr().obsidian_choose_folder, Some(vault))?
+    else {
+        return Ok(None);
+    };
+    obsidian::relative_folder(vault, &folder)
+        .map(Some)
+        .map_err(|error| error.to_string())
+}
+
+/// The Markdown file that the notes will follow. `None` when the user chooses none.
+#[tauri::command(async)]
+pub fn choose_obsidian_template(
+    window: WebviewWindow,
+    vault: PathBuf,
+) -> Result<Option<String>, String> {
+    let chosen = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(tr().obsidian_choose_template)
+        .set_directory(vault)
+        .add_filter("Markdown", &["md"])
+        .blocking_pick_file()
+        .map(|file| file.into_path())
+        .transpose()
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
+    let Some(file) = chosen else {
+        return Ok(None);
+    };
+    // Better to know now than when a meeting ends.
+    match (std::fs::read_to_string(&file), file.to_str()) {
+        (Ok(_), Some(path)) => Ok(Some(path.to_owned())),
+        _ => Err(tr().obsidian_template_unreadable.to_owned()),
+    }
+}
+
+/// Writes the note of a recording. Without `replace`, only says when there is one already.
+#[tauri::command(async)]
+pub fn send_to_obsidian(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: &str,
+    replace: bool,
+) -> Result<obsidian::Sending, String> {
+    let target = notes_target(load_settings(&app)).ok_or(tr().obsidian_vault_missing)?;
+    let result = obsidian::send(&state.library, &target, id, replace);
+    // Also after an error, which may have been a lost transcript.
+    notify_library(&app);
+    if matches!(result, Ok(obsidian::Sending::Sent { .. })) {
+        // The vault is within reach again.
+        send_notes_later(&app);
+    }
+    result.map_err(|error| error.to_string())
+}
+
+/// Tries again what could not be sent before. Called when the interface opens, which can then show
+/// what went wrong.
+#[tauri::command(async)]
+pub fn send_pending_notes(app: AppHandle) -> Option<String> {
+    let (library, target) = automatic_notes(&app)?;
+    let failure = obsidian::send_pending(&library, &target);
+    notify_library(&app);
+    failure
+}
+
+/// `false` when the note is no longer there.
+#[tauri::command(async)]
+pub fn open_in_obsidian(state: State<'_, AppState>, id: &str) -> Result<bool, String> {
+    let metadata = state.library.load(id).map_err(|error| error.to_string())?;
+    // Otherwise it would seem that the user deleted the note.
+    if let Some(ObsidianNote::Sent { vault, .. }) = &metadata.obsidian {
+        if !obsidian::is_vault(vault) {
+            return Err(obsidian::SendError::VaultMissing.to_string());
+        }
+    }
+    let Some(note) = obsidian::existing_note(&metadata) else {
+        return Ok(false);
+    };
+    open_address(&obsidian::open_url(&note))
+        .map(|()| true)
+        .map_err(|error| fill(tr().link_not_opened, &[("error", &error)]))
+}
+
 /// Copies the complete recordings to a folder that the user chooses, for `import_backup`.
 #[tauri::command(async)]
 pub fn back_up_recordings(
@@ -1008,11 +1177,20 @@ pub fn import_backup(
 
 /// Waits for the user. `None` when they give up.
 fn choose_folder(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>, String> {
-    window
-        .dialog()
-        .file()
-        .set_parent(window)
-        .set_title(title)
+    choose_folder_from(window, title, None)
+}
+
+/// The dialog opens in `start`.
+fn choose_folder_from(
+    window: &WebviewWindow,
+    title: &str,
+    start: Option<&Path>,
+) -> Result<Option<PathBuf>, String> {
+    let mut dialog = window.dialog().file().set_parent(window).set_title(title);
+    if let Some(start) = start {
+        dialog = dialog.set_directory(start);
+    }
+    dialog
         .blocking_pick_folder()
         .map(|folder| folder.into_path())
         .transpose()
@@ -1022,6 +1200,18 @@ fn choose_folder(window: &WebviewWindow, title: &str) -> Result<Option<PathBuf>,
 fn open_folder(dir: &Path) -> Result<(), String> {
     open_outside(dir.as_os_str())
         .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))
+}
+
+/// Like `open_outside`, for an address with parameters: Explorer cuts it at the `=`.
+fn open_address(address: &str) -> std::io::Result<()> {
+    if !cfg!(target_os = "windows") {
+        return open_outside(address.as_ref());
+    }
+    let mut child = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", address])
+        .spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// Opens a folder or an address in the program that the system uses for it.

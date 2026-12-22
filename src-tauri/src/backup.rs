@@ -138,7 +138,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        library::{RecordingState, Track, TrackKind, TranscriptionState},
+        library::{ObsidianNote, RecordingState, Track, TrackKind, TranscriptionState},
         settings::AudioFormat,
         transcription::transcript::{Line, Transcript},
     };
@@ -299,6 +299,30 @@ mod tests {
 
         let imported = other.load(&id).unwrap();
         assert_eq!(imported.transcription, TranscriptionState::None);
+    }
+
+    #[test]
+    fn a_note_of_another_computer_does_not_come_along() {
+        let Setup {
+            library,
+            other,
+            disk,
+            dir: _dir,
+        } = setup();
+        let id = add(&library, "A", 10.0);
+        library
+            .update(&id, |metadata| {
+                metadata.obsidian = Some(ObsidianNote::Sent {
+                    vault: "/vault".into(),
+                    note: "Griska/A.md".into(),
+                });
+            })
+            .unwrap();
+        back_up(&library, &disk).unwrap();
+
+        import(&other, &disk).unwrap();
+
+        assert_eq!(other.load(&id).unwrap().obsidian, None);
     }
 
     #[test]

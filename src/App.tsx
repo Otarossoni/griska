@@ -34,6 +34,14 @@ export function App() {
   const { settings, save } = useSettings(notify);
   const { inUse: audioSources, defaults: defaultSources } = useAudioSources(settings, save);
   useTauriEvent("notice", notify);
+  // From here, because a notice sent while the app starts could come before anyone listens.
+  useEffect(() => {
+    if (!isTauri()) return;
+    invoke<string | null>("send_pending_notes").then(
+      (failure) => failure && notify(failure),
+      console.error,
+    );
+  }, []);
   // A notice on the screen stays in the language it came in. It goes away instead.
   useEffect(() => setNotices([]), [language]);
   /** Also out of this window, which may be hidden. */
@@ -150,6 +158,7 @@ export function App() {
           key={openRecording.id}
           recording={openRecording}
           isPlayerLocked={isRecording || isDictating}
+          obsidianVault={settings?.obsidianVault ?? null}
           onBack={() => setOpenId(undefined)}
           onError={notify}
         />

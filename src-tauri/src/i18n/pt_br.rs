@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
     ],
+    full_months: ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"],
+    weekdays: ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"],
+    ordinal: "{day}º",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "Não foi possível salvar as configurações: {error}",
@@ -109,6 +112,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Texto",
     transcript_saved: "Transcrição salva: {file}.",
     transcript_not_saved: "Não foi possível salvar a transcrição: {error}.",
+    obsidian_choose_vault: "Escolha o vault do Obsidian",
+    obsidian_choose_folder: "Escolha a pasta das notas",
+    obsidian_choose_template: "Escolha o modelo das notas",
+    obsidian_template_unreadable: "Não foi possível ler este arquivo. Escolha um arquivo Markdown (.md).",
+    obsidian_template_missing: "O modelo das notas não foi encontrado. A nota foi salva no formato padrão do Griska.",
+    obsidian_not_a_vault: "Esta pasta não é um vault do Obsidian.",
+    obsidian_vault_missing: "O vault do Obsidian não foi encontrado. Confira se a pasta ainda existe e se o disco está conectado.",
+    obsidian_folder_invalid: "A pasta das notas precisa ficar dentro do vault, e não pode ser o próprio vault nem uma pasta oculta.",
+    obsidian_not_sent: "Não foi possível salvar a nota no Obsidian: {error}",
 
     recording_while_dictating: "Finalize o ditado atual para gravar.",
     shortcuts_not_available: "Os atalhos globais não estão disponíveis neste sistema.",

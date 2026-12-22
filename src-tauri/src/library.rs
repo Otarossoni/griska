@@ -63,6 +63,19 @@ impl TrackKind {
     }
 }
 
+/// The note of a recording in Obsidian. See `obsidian.rs`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "lowercase")]
+pub enum ObsidianNote {
+    /// Not sent yet, because the vault could not be reached.
+    Pending,
+    Sent {
+        vault: PathBuf,
+        /// Relative to the vault.
+        note: PathBuf,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
@@ -96,6 +109,9 @@ pub struct Metadata {
     /// Times that the pending transcription started and the app did not close normally.
     #[serde(default)]
     pub transcription_attempts: u32,
+    /// `None` when it was never sent.
+    #[serde(default)]
+    pub obsidian: Option<ObsidianNote>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -399,6 +415,8 @@ impl Library {
                 metadata.transcription = TranscriptionState::None;
             }
             metadata.transcription_attempts = 0;
+            // The vault is in the other computer.
+            metadata.obsidian = None;
             json_file::write(&partial.join(METADATA_FILE), &metadata)?;
         }
         fs::rename(partial, self.root.join(id))?;
@@ -500,6 +518,7 @@ fn blank_metadata(id: &str, date: DateTime<Local>) -> Metadata {
         waveform: Vec::new(),
         transcription: TranscriptionState::None,
         transcription_attempts: 0,
+        obsidian: None,
     }
 }
 

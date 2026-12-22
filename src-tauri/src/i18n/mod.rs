@@ -16,6 +16,7 @@ use std::{
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
+use chrono::{DateTime, Datelike, FixedOffset, Timelike};
 use serde::{Deserialize, Serialize};
 
 /// A language of the interface. Mirrors `Language` in src/i18n/languages.ts.
@@ -210,6 +211,12 @@ pub struct Catalog {
     /// What `{date}` becomes in a title.
     pub date: &'static str,
     pub months: [&'static str; 12],
+    /// As in a date with the day.
+    pub full_months: [&'static str; 12],
+    /// From Sunday.
+    pub weekdays: [&'static str; 7],
+    /// `{day}`. English has its own rule.
+    pub ordinal: &'static str,
     /// For a system that does not say how it writes the time.
     pub usual_clock: Clock,
 
@@ -330,6 +337,18 @@ pub struct Catalog {
     /// `{error}`.
     pub transcript_not_saved: &'static str,
 
+    // Obsidian.
+    pub obsidian_choose_vault: &'static str,
+    pub obsidian_choose_folder: &'static str,
+    pub obsidian_choose_template: &'static str,
+    pub obsidian_template_unreadable: &'static str,
+    pub obsidian_template_missing: &'static str,
+    pub obsidian_not_a_vault: &'static str,
+    pub obsidian_vault_missing: &'static str,
+    pub obsidian_folder_invalid: &'static str,
+    /// `{error}`.
+    pub obsidian_not_sent: &'static str,
+
     // Tray menu.
     pub recording_while_dictating: &'static str,
     pub shortcuts_not_available: &'static str,
@@ -373,6 +392,21 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    pub fn ordinal_day(&self, day: u32) -> String {
+        let english = match (day % 10, day) {
+            (1, 1 | 21 | 31) => "{day}st",
+            (2, 2 | 22) => "{day}nd",
+            (3, 3 | 23) => "{day}rd",
+            _ => "{day}th",
+        };
+        let template = if self.ordinal.is_empty() {
+            english
+        } else {
+            self.ordinal
+        };
+        fill(template, &[("day", &day)])
+    }
+
     /// In the same order in every language.
     fn saved_warnings(&self) -> [&'static str; 11] {
         [
@@ -389,6 +423,23 @@ impl Catalog {
             self.system_audio_silent,
         ]
     }
+}
+
+/// `Recording 14:30` for `Recording Dec 22, 14:30`. `None` when it is not the default title of a
+/// recording of that moment, in any language, since it does not change with the one of the app.
+pub fn default_title_without_date(title: &str, date: DateTime<FixedOffset>) -> Option<String> {
+    let clocks = [Clock::TwentyFourHour, Clock::TwelveHour];
+    Language::ALL.iter().find_map(|language| {
+        let catalog = language.catalog();
+        let month = catalog.months[date.month0() as usize];
+        let day = fill(catalog.date, &[("day", &date.day()), ("month", &month)]);
+        clocks.iter().find_map(|&clock| {
+            let time = format_time(clock, date.hour(), date.minute());
+            let full = fill(catalog.default_title, &[("date", &day), ("time", &time)]);
+            let name = catalog.default_title.split_whitespace().next()?;
+            (full == title).then(|| format!("{name} {time}"))
+        })
+    })
 }
 
 /// `14:30`, or `2:30 PM` with a 12-hour clock. The interface writes it the same way.

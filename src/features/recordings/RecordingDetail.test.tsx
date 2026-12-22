@@ -37,12 +37,13 @@ let root: Root;
 let container: HTMLElement;
 const onError = vi.fn();
 
-async function show(changes: Partial<Recording> = {}) {
+async function show(changes: Partial<Recording> = {}, obsidianVault: string | null = null) {
   await act(async () =>
     root.render(
       <RecordingDetail
         recording={recording(changes)}
         isPlayerLocked={false}
+        obsidianVault={obsidianVault}
         onBack={() => {}}
         onError={onError}
       />,
@@ -257,4 +258,100 @@ it("does not delete a recording being saved", async () => {
   await press("Delete");
 
   expect(deleteQuestion()).toBeNull();
+});
+
+const sent = { state: "sent", vault: "/v", note: "Griska/Pauta.md" } as const;
+const withText = (selector: string, text: string) =>
+  [...document.querySelectorAll<HTMLElement>(selector)].find(
+    (element) => element.textContent === text,
+  );
+const clickButton = (text: string) => act(async () => withText("button", text)!.click());
+const answer = (command: string, ...results: unknown[]) => {
+  const usual = invoke.getMockImplementation();
+  invoke.mockImplementation(async (name: string, args: unknown) =>
+    name === command ? results.shift() : usual?.(name, args),
+  );
+};
+const sends = () => invoke.mock.calls.filter(([name]) => name === "send_to_obsidian");
+
+it("says nothing about Obsidian when it is not connected", async () => {
+  await show({ obsidian: sent });
+
+  expect(container.textContent).not.toContain("Obsidian");
+});
+
+it("sends the recording to Obsidian", async () => {
+  answer("send_to_obsidian", { status: "sent" });
+  await show({}, "/v");
+
+  await clickButton("Send to Obsidian");
+
+  expect(sends()).toEqual([["send_to_obsidian", { id: "a", replace: false }]]);
+  expect(onError).toHaveBeenCalledWith("Note saved in Obsidian.", "success");
+});
+
+it("asks before replacing a note", async () => {
+  answer(
+    "send_to_obsidian",
+    { status: "exists", renames: false },
+    { status: "exists", renames: true },
+    { status: "sent" },
+  );
+  await show({}, "/v");
+
+  await clickButton("Send to Obsidian");
+  expect(document.querySelector("[role=alertdialog]")!.textContent).not.toContain("links");
+  await clickButton("Cancel");
+  expect(sends()).toHaveLength(1);
+
+  await clickButton("Send to Obsidian");
+  expect(document.querySelector("[role=alertdialog]")!.textContent).toContain("links");
+  await clickButton("Replace");
+  expect(sends()[2]).toEqual(["send_to_obsidian", { id: "a", replace: true }]);
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+});
+
+it("opens the note, and offers to send it again", async () => {
+  answer("open_in_obsidian", true);
+  answer("send_to_obsidian", { status: "exists", renames: false });
+  await show({ obsidian: sent }, "/v");
+
+  await clickButton("Open in Obsidian");
+  expect(invoke).toHaveBeenCalledWith("open_in_obsidian", { id: "a" });
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+
+  await act(async () => {
+    container
+      .querySelector('button[aria-label="Export"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await act(async () => withText('[role="menuitem"]', "Send to Obsidian again")!.click());
+  expect(sends()).toHaveLength(1);
+});
+
+it("offers to send a note that is gone", async () => {
+  answer("open_in_obsidian", false);
+  answer("send_to_obsidian", { status: "sent" });
+  await show({ obsidian: sent }, "/v");
+
+  await clickButton("Open in Obsidian");
+  await clickButton("Send again");
+
+  expect(sends()).toEqual([["send_to_obsidian", { id: "a", replace: false }]]);
+});
+
+it("sends again to another vault", async () => {
+  await show({ obsidian: sent }, "/other");
+
+  expect(withText("button", "Send to Obsidian")).toBeDefined();
+  expect(withText("button", "Open in Obsidian")).toBeUndefined();
+});
+
+it("warns when the note was saved without the template", async () => {
+  answer("send_to_obsidian", { status: "sent", warning: "no template" });
+  await show({}, "/v");
+
+  await clickButton("Send to Obsidian");
+
+  expect(onError.mock.calls).toEqual([["no template"]]);
 });

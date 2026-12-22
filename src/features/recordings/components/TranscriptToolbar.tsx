@@ -1,5 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronUp, FileDown, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink, FileDown, NotebookPen, Search } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/i18n/i18n";
@@ -12,6 +12,8 @@ type TranscriptToolbarProps = {
   search: ReturnType<typeof useTranscriptSearch>;
   isExporting: boolean;
   onExport: (format: TranscriptFormat) => void;
+  /** `undefined` when it is not connected. */
+  obsidian?: { isSent: boolean; isBusy: boolean; onSend: () => void; onOpen: () => void };
   inputRef: Ref<HTMLInputElement>;
   className?: string;
 };
@@ -19,15 +21,19 @@ type TranscriptToolbarProps = {
 const moveClass =
   "grid size-6 place-items-center rounded-sm text-muted transition-colors duration-120 enabled:hover:bg-surface-active enabled:hover:text-foreground disabled:opacity-40";
 
+const itemClass =
+  "flex h-8.5 items-center rounded-md px-2.5 text-md text-soft outline-none data-disabled:opacity-40 data-highlighted:bg-surface-hover data-highlighted:text-foreground";
+
 /** Search in the transcript, and what can be made of it. */
 export function TranscriptToolbar({
   search,
   isExporting,
   onExport,
+  obsidian,
   inputRef,
   className,
 }: TranscriptToolbarProps) {
-  const texts = useI18n().t.recording.transcript;
+  const { transcript: texts, obsidian: obsidianTexts } = useI18n().t.recording;
   const { term, hits, current } = search;
   const hasTerm = term.trim() !== "";
 
@@ -94,6 +100,20 @@ export function TranscriptToolbar({
         </span>
       </label>
       <span className="flex-1" />
+      {obsidian && (
+        <Button
+          size="sm"
+          disabled={obsidian.isBusy}
+          onClick={obsidian.isSent ? obsidian.onOpen : obsidian.onSend}
+        >
+          {obsidian.isSent ? (
+            <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <NotebookPen size={14} strokeWidth={1.75} aria-hidden="true" />
+          )}
+          {obsidian.isSent ? obsidianTexts.open : obsidianTexts.send}
+        </Button>
+      )}
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <Button size="sm" aria-label={texts.export.label} disabled={isExporting}>
@@ -113,11 +133,23 @@ export function TranscriptToolbar({
               <DropdownMenu.Item
                 key={format}
                 onSelect={() => onExport(format)}
-                className="flex h-8.5 items-center rounded-md px-2.5 text-md text-soft outline-none data-highlighted:bg-surface-hover data-highlighted:text-foreground"
+                className={itemClass}
               >
                 {texts.export[format]}
               </DropdownMenu.Item>
             ))}
+            {obsidian?.isSent && (
+              <>
+                <DropdownMenu.Separator className="mx-1 my-1.25 h-px bg-line" />
+                <DropdownMenu.Item
+                  disabled={obsidian.isBusy}
+                  onSelect={obsidian.onSend}
+                  className={itemClass}
+                >
+                  {obsidianTexts.sendAgain}
+                </DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

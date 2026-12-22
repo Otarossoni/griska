@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic",
     ],
+    full_months: ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"],
+    weekdays: ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"],
+    ordinal: "{day}º",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "No se pudo guardar la configuración: {error}",
@@ -111,6 +114,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Texto",
     transcript_saved: "Transcripción guardada: {file}.",
     transcript_not_saved: "No se pudo guardar la transcripción: {error}.",
+    obsidian_choose_vault: "Elige la bóveda de Obsidian",
+    obsidian_choose_folder: "Elige la carpeta de las notas",
+    obsidian_choose_template: "Elige la plantilla de las notas",
+    obsidian_template_unreadable: "No se pudo leer este archivo. Elige un archivo Markdown (.md).",
+    obsidian_template_missing: "No se encontró la plantilla de las notas. La nota se guardó en el formato predeterminado de Griska.",
+    obsidian_not_a_vault: "Esta carpeta no es una bóveda de Obsidian.",
+    obsidian_vault_missing: "No se encontró la bóveda de Obsidian. Comprueba que la carpeta aún existe y que el disco está conectado.",
+    obsidian_folder_invalid: "La carpeta de las notas debe estar dentro de la bóveda, y no puede ser la propia bóveda ni una carpeta oculta.",
+    obsidian_not_sent: "No se pudo guardar la nota en Obsidian: {error}",
 
     recording_while_dictating: "Finaliza el dictado actual para grabar.",
     shortcuts_not_available: "Los atajos globales no están disponibles en este sistema.",

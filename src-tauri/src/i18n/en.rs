@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ],
+    full_months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
+    weekdays: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
+    ordinal: "",
     usual_clock: Clock::TwelveHour,
 
     settings_not_saved: "Couldn't save the settings: {error}",
@@ -111,6 +114,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Text",
     transcript_saved: "Transcript saved: {file}.",
     transcript_not_saved: "Couldn't save the transcript: {error}.",
+    obsidian_choose_vault: "Choose the Obsidian vault",
+    obsidian_choose_folder: "Choose the folder for the notes",
+    obsidian_choose_template: "Choose the template for the notes",
+    obsidian_template_unreadable: "This file could not be read. Choose a Markdown file (.md).",
+    obsidian_template_missing: "The template for the notes was not found. The note was saved in Griska's default format.",
+    obsidian_not_a_vault: "This folder is not an Obsidian vault.",
+    obsidian_vault_missing: "The Obsidian vault was not found. Check that the folder still exists and that its disk is connected.",
+    obsidian_folder_invalid: "The folder for the notes must be inside the vault. It cannot be the vault itself or a hidden folder.",
+    obsidian_not_sent: "Could not save the note in Obsidian: {error}",
 
     recording_while_dictating: "Finish the current dictation to record.",
     shortcuts_not_available: "Global shortcuts aren't available on this system.",

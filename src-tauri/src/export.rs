@@ -245,7 +245,7 @@ pub fn copy_file(source: &Path, target: &Path) -> io::Result<()> {
 }
 
 /// `name`, or `name (2)` and so on when it is taken.
-fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
+pub fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
     (1..).map(move |number: u32| match number {
         1 => name.to_owned(),
         _ => format!("{name} ({number})"),
@@ -276,7 +276,7 @@ pub fn finish(partial: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> 
 }
 
 /// The title as a name that Windows and Linux accept.
-fn folder_name(title: &str, id: &str) -> String {
+pub fn folder_name(title: &str, id: &str) -> String {
     let mut name = String::new();
     for character in title.chars().take(MAX_NAME_CHARS) {
         let character = match character {
@@ -360,7 +360,7 @@ fn as_markdown(metadata: &Metadata, transcript: &Transcript) -> String {
 
 /// So that the text shows as it was said: `#` would close a title, `&` start an entity and `~`
 /// strike the text.
-fn escape_markdown(text: &str) -> String {
+pub fn escape_markdown(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
         if matches!(
@@ -380,7 +380,7 @@ fn recorded_date(metadata: &Metadata) -> String {
         .unwrap_or_else(|_| metadata.recorded_at.clone())
 }
 
-fn speaker(kind: TrackKind) -> &'static str {
+pub fn speaker(kind: TrackKind) -> &'static str {
     match kind {
         TrackKind::Microphone => tr().speaker_microphone,
         TrackKind::System => tr().speaker_system,

@@ -8,9 +8,11 @@ mod export;
 mod i18n;
 mod json_file;
 mod library;
+mod note_template;
 mod notifications;
 #[cfg(target_os = "linux")]
 mod nvidia;
+mod obsidian;
 mod onboarding;
 mod pill;
 mod player;
@@ -155,6 +157,13 @@ pub fn run() {
             commands::check_for_updates,
             commands::export_recordings,
             commands::save_transcript,
+            commands::list_obsidian_vaults,
+            commands::choose_obsidian_vault,
+            commands::choose_obsidian_folder,
+            commands::choose_obsidian_template,
+            commands::send_to_obsidian,
+            commands::send_pending_notes,
+            commands::open_in_obsidian,
             commands::back_up_recordings,
             commands::import_backup,
             commands::transcribe_recording,

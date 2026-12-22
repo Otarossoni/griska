@@ -6,10 +6,10 @@ import { AboutSettings } from "./components/AboutSettings";
 import { AudioSettings } from "./components/AudioSettings";
 import { ControlSettings } from "./components/ControlSettings";
 import { GeneralSettings } from "./components/GeneralSettings";
+import { IntegrationSettings } from "./components/IntegrationSettings";
 import { LicensesSettings } from "./components/LicensesSettings";
 import { RecordingSettings } from "./components/RecordingSettings";
 import { StorageSettings } from "./components/StorageSettings";
-import { UnderConstruction } from "./components/UnderConstruction";
 import type { Notify } from "@/lib/notices";
 
 /**
@@ -107,7 +107,7 @@ export function Settings({
         ) : category === "licenses" ? (
           <LicensesSettings />
         ) : (
-          <UnderConstruction />
+          <IntegrationSettings settings={settings} save={save} onError={onError} />
         )}
       </section>
     </div>

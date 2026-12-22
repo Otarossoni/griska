@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
     ],
+    full_months: ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
+    weekdays: ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"],
+    ordinal: "{day}.",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "Die Einstellungen konnten nicht gespeichert werden: {error}",
@@ -116,6 +119,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Text",
     transcript_saved: "Transkript gespeichert: {file}.",
     transcript_not_saved: "Das Transkript konnte nicht gespeichert werden: {error}.",
+    obsidian_choose_vault: "Obsidian-Vault auswählen",
+    obsidian_choose_folder: "Ordner für die Notizen auswählen",
+    obsidian_choose_template: "Vorlage für die Notizen auswählen",
+    obsidian_template_unreadable: "Diese Datei konnte nicht gelesen werden. Wählen Sie eine Markdown-Datei (.md).",
+    obsidian_template_missing: "Die Vorlage für die Notizen wurde nicht gefunden. Die Notiz wurde im Standardformat von Griska gespeichert.",
+    obsidian_not_a_vault: "Dieser Ordner ist kein Obsidian-Vault.",
+    obsidian_vault_missing: "Der Obsidian-Vault wurde nicht gefunden. Prüfen Sie, ob der Ordner noch existiert und das Laufwerk verbunden ist.",
+    obsidian_folder_invalid: "Der Ordner für die Notizen muss im Vault liegen. Er darf weder der Vault selbst noch ein versteckter Ordner sein.",
+    obsidian_not_sent: "Die Notiz konnte nicht in Obsidian gespeichert werden: {error}",
 
     recording_while_dictating: "Beenden Sie das aktuelle Diktat, um aufzunehmen.",
     shortcuts_not_available: "Globale Tastenkürzel sind auf diesem System nicht verfügbar.",

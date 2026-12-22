@@ -14,6 +14,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic",
     ],
+    full_months: ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"],
+    weekdays: ["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"],
+    ordinal: "{day}º",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "Impossibile salvare le impostazioni: {error}",
@@ -114,6 +117,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Testo",
     transcript_saved: "Trascrizione salvata: {file}.",
     transcript_not_saved: "Impossibile salvare la trascrizione: {error}.",
+    obsidian_choose_vault: "Scegli il vault di Obsidian",
+    obsidian_choose_folder: "Scegli la cartella delle note",
+    obsidian_choose_template: "Scegli il modello delle note",
+    obsidian_template_unreadable: "Impossibile leggere questo file. Scegli un file Markdown (.md).",
+    obsidian_template_missing: "Il modello delle note non è stato trovato. La nota è stata salvata nel formato predefinito di Griska.",
+    obsidian_not_a_vault: "Questa cartella non è un vault di Obsidian.",
+    obsidian_vault_missing: "Il vault di Obsidian non è stato trovato. Controlla che la cartella esista ancora e che il disco sia collegato.",
+    obsidian_folder_invalid: "La cartella delle note deve trovarsi nel vault. Non può essere il vault stesso né una cartella nascosta.",
+    obsidian_not_sent: "Impossibile salvare la nota in Obsidian: {error}",
 
     recording_while_dictating: "Termina la dettatura in corso per registrare.",
     shortcuts_not_available: "Le scorciatoie globali non sono disponibili su questo sistema.",

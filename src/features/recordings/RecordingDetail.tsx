@@ -12,6 +12,7 @@ import { formatFullDate } from "@/lib/format-recorded-at";
 import { recordingKey } from "@/lib/key-target";
 import { recordingBadge, recordingTone, type Recording } from "@/lib/recording";
 import { useTranscriptSearch } from "@/lib/transcript-search";
+import { useObsidianNote } from "@/lib/use-obsidian-note";
 import { useFolderAction } from "@/lib/use-folder-action";
 import { usePlayer } from "@/lib/use-player";
 import { useTranscription } from "@/lib/use-transcription";
@@ -30,6 +31,8 @@ type RecordingDetailProps = {
   recording: Recording;
   /** Whether it cannot be played, because the microphone is in use. */
   isPlayerLocked: boolean;
+  /** `null` when Obsidian is not connected. */
+  obsidianVault: string | null;
   onBack: () => void;
   /** A problem, unless a copy says it worked. */
   onError: Notify;
@@ -38,6 +41,7 @@ type RecordingDetailProps = {
 export function RecordingDetail({
   recording,
   isPlayerLocked,
+  obsidianVault,
   onBack,
   onError,
 }: RecordingDetailProps) {
@@ -60,6 +64,8 @@ export function RecordingDetail({
   /** Each Ctrl+F, so that the field takes the focus after the tab changes. */
   const [findRequests, setFindRequests] = useState(0);
   const exporting = useFolderAction("save_transcript", onError);
+  const obsidian = useObsidianNote(recording, obsidianVault, onError);
+  const question = obsidian?.question;
   const playerRef = useRef<HTMLDivElement>(null);
   const [isPlayerInView, setIsPlayerInView] = useState(true);
   const hasTranscript = transcription.lines !== undefined;
@@ -272,6 +278,7 @@ export function RecordingDetail({
                 search={search}
                 isExporting={exporting.isRunning}
                 onExport={(format) => exporting.start({ id, format })}
+                obsidian={obsidian}
                 inputRef={searchRef}
                 className="py-3"
               />
@@ -300,6 +307,29 @@ export function RecordingDetail({
         cancelLabel={texts.corrupted.keep}
         confirmLabel={t.common.delete}
         onConfirm={() => void remove()}
+      />
+      <ConfirmDialog
+        isOpen={question?.kind === "replace"}
+        onOpenChange={() => obsidian?.onDismiss()}
+        title={texts.obsidian.replace.title}
+        description={
+          question?.kind === "replace" && question.renames
+            ? `${texts.obsidian.replace.description} ${texts.obsidian.replace.renames}`
+            : texts.obsidian.replace.description
+        }
+        cancelLabel={t.common.cancel}
+        confirmLabel={texts.obsidian.replace.confirm}
+        onConfirm={() => obsidian?.onConfirm()}
+      />
+      <ConfirmDialog
+        isOpen={question?.kind === "missing"}
+        onOpenChange={() => obsidian?.onDismiss()}
+        title={texts.obsidian.missing.title}
+        description={texts.obsidian.missing.description}
+        cancelLabel={t.common.cancel}
+        confirmLabel={texts.obsidian.missing.confirm}
+        confirmVariant="primary"
+        onConfirm={() => obsidian?.onConfirm()}
       />
     </div>
   );

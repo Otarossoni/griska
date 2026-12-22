@@ -64,6 +64,14 @@ export type Settings = {
   /** For the recording or the dictation in progress. */
   pauseShortcut: string | null;
   dictateShortcut: string | null;
+  /** Where the transcripts become notes. `null` when Obsidian is not connected. */
+  obsidianVault: string | null;
+  /** Inside the vault. */
+  obsidianFolder: string;
+  /** Markdown file that the notes follow. `null` for the ones of the app. */
+  obsidianTemplate: string | null;
+  /** Whether a transcript is sent as soon as it is ready. */
+  obsidianAuto: boolean;
   /** Whether the welcome of a new installation is over. */
   onboarded: boolean;
 };
@@ -111,6 +119,10 @@ export function useSettings(onError: (message: string) => void) {
         recordShortcut: "Meta+Ctrl+Alt+G",
         pauseShortcut: "Meta+Ctrl+Alt+P",
         dictateShortcut: "Meta+Ctrl+Alt+D",
+        obsidianVault: null,
+        obsidianFolder: "Griska",
+        obsidianTemplate: null,
+        obsidianAuto: true,
         onboarded: true,
       });
   }, []);

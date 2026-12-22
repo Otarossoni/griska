@@ -1,4 +1,7 @@
-use std::{io, path::Path};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -136,6 +139,14 @@ pub struct Settings {
     /// For the recording or the dictation in progress.
     pub pause_shortcut: Option<String>,
     pub dictate_shortcut: Option<String>,
+    /// Where the transcripts become notes. `None` when Obsidian is not connected.
+    pub obsidian_vault: Option<PathBuf>,
+    /// Inside the vault, and never the vault itself.
+    pub obsidian_folder: String,
+    /// Markdown file that the notes follow. `None` for the ones of the app.
+    pub obsidian_template: Option<PathBuf>,
+    /// Whether a transcript is sent as soon as it is ready.
+    pub obsidian_auto: bool,
     /// Whether the welcome of a new installation is over. A file from before it existed belongs to
     /// someone who already knows the app.
     #[serde(default = "already")]
@@ -169,6 +180,10 @@ impl Default for Settings {
             record_shortcut: Some(default_shortcut('G')),
             pause_shortcut: Some(default_shortcut('P')),
             dictate_shortcut: Some(default_shortcut('D')),
+            obsidian_vault: None,
+            obsidian_folder: "Griska".to_owned(),
+            obsidian_template: None,
+            obsidian_auto: true,
             onboarded: false,
         }
     }
@@ -233,6 +248,10 @@ mod tests {
             record_shortcut: Some("Ctrl+Alt+F9".to_owned()),
             pause_shortcut: Some("F8".to_owned()),
             dictate_shortcut: None,
+            obsidian_vault: Some("/notes".into()),
+            obsidian_folder: "Work/Meetings".to_owned(),
+            obsidian_template: Some("/notes/T/Meeting.md".into()),
+            obsidian_auto: false,
             onboarded: true,
         };
 
@@ -281,6 +300,10 @@ mod tests {
             record_shortcut: keys('G'),
             pause_shortcut: keys('P'),
             dictate_shortcut: keys('D'),
+            obsidian_vault: None,
+            obsidian_folder: "Griska".to_owned(),
+            obsidian_template: None,
+            obsidian_auto: true,
             onboarded: false,
         };
         assert_eq!(Settings::default(), expected);

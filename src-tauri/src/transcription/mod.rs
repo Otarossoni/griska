@@ -81,6 +81,8 @@ pub trait TranscriptionObserver: Send + Sync {
     /// `None` when there is nothing being downloaded.
     fn model_changed(&self, download: Option<&ModelDownload>);
     fn library_changed(&self);
+    /// The transcript is saved. Must not take long, because the next ones wait.
+    fn transcribed(&self, id: &str);
     fn notice(&self, message: &str);
 }
 
@@ -306,6 +308,9 @@ impl Shared {
             self.count_attempts(&id, |attempts| attempts + 1);
             let result = catch_unwind(AssertUnwindSafe(|| self.transcribe(&id, &mut engine)))
                 .unwrap_or_else(|_| Err(Failure::Engine("unexpected failure".to_owned())));
+            if result.is_ok() {
+                self.observer.transcribed(&id);
+            }
             if let Err(failure) = result {
                 engine = None;
                 if !can_download {
@@ -617,6 +622,7 @@ mod tests {
         phases: Mutex<Vec<Option<Phase>>>,
         notices: Mutex<Vec<String>>,
         downloads: Mutex<Vec<Option<ModelDownload>>>,
+        transcribed: Mutex<Vec<String>>,
     }
 
     impl TranscriptionObserver for Log {
@@ -630,6 +636,10 @@ mod tests {
         }
 
         fn library_changed(&self) {}
+
+        fn transcribed(&self, id: &str) {
+            self.transcribed.lock().unwrap().push(id.to_owned());
+        }
 
         fn notice(&self, message: &str) {
             self.notices.lock().unwrap().push(message.to_owned());
@@ -847,6 +857,7 @@ mod tests {
         use TranscriptionState::{Done, None};
         assert_eq!(states, [None, None, Done]);
         assert_eq!(setup.notices().len(), 2);
+        assert_eq!(*setup.log.transcribed.lock().unwrap(), ids[2..]);
         assert_eq!(setup.repairs.load(Ordering::SeqCst), 2);
     }
 

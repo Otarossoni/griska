@@ -15,6 +15,9 @@ pub const CATALOG: Catalog = Catalog {
     months: [
         "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",
     ],
+    full_months: ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
+    weekdays: ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"],
+    ordinal: "{day}-е",
     usual_clock: Clock::TwentyFourHour,
 
     settings_not_saved: "Не удалось сохранить настройки: {error}",
@@ -110,6 +113,15 @@ pub const CATALOG: Catalog = Catalog {
     transcript_filter_text: "Текст",
     transcript_saved: "Расшифровка сохранена: {file}.",
     transcript_not_saved: "Не удалось сохранить расшифровку: {error}.",
+    obsidian_choose_vault: "Выберите хранилище Obsidian",
+    obsidian_choose_folder: "Выберите папку для заметок",
+    obsidian_choose_template: "Выберите шаблон для заметок",
+    obsidian_template_unreadable: "Не удалось прочитать этот файл. Выберите файл Markdown (.md).",
+    obsidian_template_missing: "Шаблон для заметок не найден. Заметка сохранена в стандартном формате Griska.",
+    obsidian_not_a_vault: "Эта папка не является хранилищем Obsidian.",
+    obsidian_vault_missing: "Хранилище Obsidian не найдено. Проверьте, что папка существует и диск подключён.",
+    obsidian_folder_invalid: "Папка для заметок должна находиться внутри хранилища. Это не может быть само хранилище или скрытая папка.",
+    obsidian_not_sent: "Не удалось сохранить заметку в Obsidian: {error}",
 
     recording_while_dictating: "Завершите текущую диктовку, чтобы начать запись.",
     shortcuts_not_available: "Глобальные сочетания клавиш недоступны в этой системе.",
