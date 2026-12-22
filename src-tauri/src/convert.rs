@@ -3,7 +3,7 @@
 use std::{
     fs::{self, File},
     io::{self, BufReader, BufWriter},
-    path::Path,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -15,7 +15,7 @@ use hound::WavReader;
 
 use crate::i18n::tr;
 use crate::{
-    library::{Library, LibraryError, Metadata, RecordingState, Track},
+    library::{Library, LibraryError, Metadata, RecordingState, Track, TrackKind},
     settings::AudioFormat,
     wav::SAMPLE_RATE,
 };
@@ -28,46 +28,55 @@ const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(3),
 ];
 
+/// Tells how many bytes can still be written next to a file.
+type FreeSpace<'a> = &'a (dyn Fn(&Path) -> io::Result<u64> + Sync);
+
+/// A track to be converted.
+struct Conversion {
+    kind: TrackKind,
+    wav: PathBuf,
+    flac: PathBuf,
+    /// Name of the FLAC in the metadata.
+    file: String,
+}
+
 /// Converts every WAV track, then marks the recording as ready. A track that cannot be
 /// converted stays in WAV and adds a warning.
 pub fn convert_recording(
     library: &Library,
     id: &str,
-    free_space: &dyn Fn(&Path) -> io::Result<u64>,
+    free_space: FreeSpace,
 ) -> Result<(), LibraryError> {
     let dir = library.dir(id)?;
     let mut warning = None;
 
-    for track in library.load(id)?.tracks {
-        let Some(stem) = track.file.strip_suffix(".wav") else {
-            continue;
-        };
-        let wav = dir.join(&track.file);
-        let file = format!("{stem}.flac");
+    let conversions: Vec<_> = library
+        .load(id)?
+        .tracks
+        .iter()
+        .filter_map(|track| {
+            let file = format!("{}.flac", track.file.strip_suffix(".wav")?);
+            Some(Conversion {
+                kind: track.kind,
+                wav: dir.join(&track.file),
+                flac: dir.join(&file),
+                file,
+            })
+        })
+        .collect();
 
-        match convert_track(&wav, &dir.join(&file), free_space) {
-            Ok(Outcome::Converted) => {
-                update_with_retries(library, id, |metadata| {
-                    for saved in &mut metadata.tracks {
-                        if saved.kind == track.kind {
-                            saved.file.clone_from(&file);
-                        }
-                    }
-                })?;
-                // Only now is the FLAC the official copy. A leftover WAV is harmless and
-                // gets removed the next time the app opens.
-                if let Err(error) = fs::remove_file(&wav) {
-                    eprintln!("Could not remove {}: {error}", wav.display());
-                }
-            }
-            Ok(Outcome::Empty) => {}
-            Ok(Outcome::NoSpace) => {
-                warning = Some(tr().no_space_to_convert);
-            }
-            Err(error) => {
-                eprintln!("Could not convert {}: {error}", wav.display());
-                warning = Some(tr().conversion_failed);
-            }
+    if fit_together(&conversions, free_space) {
+        for (conversion, result) in conversions
+            .iter()
+            .zip(convert_all(&conversions, free_space))
+        {
+            warning = register(library, id, conversion, result)?.or(warning);
+        }
+    } else {
+        // Each WAV has to be gone before the next track, which may need its space.
+        for conversion in &conversions {
+            let result = convert_track(&conversion.wav, &conversion.flac, free_space);
+            warning = register(library, id, conversion, result)?.or(warning);
         }
     }
 
@@ -83,13 +92,74 @@ pub fn convert_recording(
     })
 }
 
-/// Converts and tells the user if the recording could not be updated.
-pub fn convert_or_warn(
+/// Whether there is more than one track, and space for all of them before any WAV is removed.
+fn fit_together(conversions: &[Conversion], free_space: FreeSpace) -> bool {
+    let [first, _, ..] = conversions else {
+        return false;
+    };
+    let needed: io::Result<u64> = conversions
+        .iter()
+        .map(|conversion| Ok(fs::metadata(&conversion.wav)?.len()))
+        .sum();
+    matches!((free_space(&first.wav), needed), (Ok(free), Ok(needed)) if free >= needed)
+}
+
+/// Converts the tracks at the same time. The results are in the same order.
+fn convert_all(conversions: &[Conversion], free_space: FreeSpace) -> Vec<io::Result<Outcome>> {
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = conversions
+            .iter()
+            .map(|Conversion { wav, flac, .. }| {
+                scope.spawn(move || convert_track(wav, flac, free_space))
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    })
+}
+
+/// Makes the FLAC the official copy, if there is one. Returns what to tell the user.
+fn register(
     library: &Library,
     id: &str,
-    free_space: &dyn Fn(&Path) -> io::Result<u64>,
-    warn: &dyn Fn(&str),
-) {
+    Conversion {
+        kind, wav, file, ..
+    }: &Conversion,
+    result: io::Result<Outcome>,
+) -> Result<Option<&'static str>, LibraryError> {
+    match result {
+        Ok(Outcome::Converted) => {
+            update_with_retries(library, id, |metadata| {
+                for saved in &mut metadata.tracks {
+                    if saved.kind == *kind {
+                        saved.file.clone_from(file);
+                    }
+                }
+            })?;
+            // Only now is the FLAC the official copy. A leftover WAV is harmless and
+            // gets removed the next time the app opens.
+            if let Err(error) = fs::remove_file(wav) {
+                eprintln!("Could not remove {}: {error}", wav.display());
+            }
+            Ok(None)
+        }
+        Ok(Outcome::Empty) => Ok(None),
+        Ok(Outcome::NoSpace) => Ok(Some(tr().no_space_to_convert)),
+        Err(error) => {
+            eprintln!("Could not convert {}: {error}", wav.display());
+            Ok(Some(tr().conversion_failed))
+        }
+    }
+}
+
+/// Converts and tells the user if the recording could not be updated.
+pub fn convert_or_warn(library: &Library, id: &str, free_space: FreeSpace, warn: &dyn Fn(&str)) {
     if let Err(error) = convert_recording(library, id, free_space) {
         eprintln!("Could not convert {id}: {error}");
         warn(tr().conversion_not_finished);
@@ -130,11 +200,7 @@ enum Outcome {
     NoSpace,
 }
 
-fn convert_track(
-    wav: &Path,
-    flac: &Path,
-    free_space: &dyn Fn(&Path) -> io::Result<u64>,
-) -> io::Result<Outcome> {
+fn convert_track(wav: &Path, flac: &Path, free_space: FreeSpace) -> io::Result<Outcome> {
     if open_wav(wav)?.len() == 0 {
         return Ok(Outcome::Empty);
     }
@@ -208,7 +274,7 @@ mod tests {
     use chrono::Local;
 
     use super::*;
-    use crate::{library::TrackKind, wav::test_support::write};
+    use crate::wav::test_support::write;
 
     const PLENTY: u64 = u64::MAX;
 
@@ -351,6 +417,104 @@ mod tests {
         assert_eq!(metadata.tracks[1].file, "system.flac");
         assert!(metadata.warnings.is_empty());
         assert_eq!(read_flac(&folder.join("microphone.flac")), audio);
+    }
+
+    /// Converts two tracks. Returns their audio and in which threads the space was asked.
+    fn convert_two(free: u64) -> (Library, String, tempfile::TempDir, [Vec<i16>; 2], Vec<bool>) {
+        let audios = [noise(100_000), noise(60_000)];
+        let (dir, library, id) = recording(&[
+            (TrackKind::Microphone, &audios[0]),
+            (TrackKind::System, &audios[1]),
+        ]);
+        let caller = std::thread::current().id();
+        let asked = std::sync::Mutex::new(Vec::new());
+
+        convert_recording(&library, &id, &|path| {
+            let is_caller = std::thread::current().id() == caller;
+            asked.lock().unwrap().push(is_caller);
+            // Without space for both, the first WAV must be gone before the second track.
+            let is_second = path.ends_with("system.wav");
+            let first = path.with_file_name("microphone.wav");
+            assert!(!is_caller || !is_second || !first.exists());
+            Ok(free)
+        })
+        .unwrap();
+        (library, id, dir, audios, asked.into_inner().unwrap())
+    }
+
+    fn assert_both_converted(library: &Library, id: &str, audios: &[Vec<i16>; 2]) {
+        let folder = library.dir(id).unwrap();
+        let metadata = library.load(id).unwrap();
+        assert_eq!(metadata.state, RecordingState::Ready);
+        assert_eq!(metadata.format, AudioFormat::Flac);
+        assert!(metadata.warnings.is_empty());
+        assert_eq!(read_flac(&folder.join("microphone.flac")), audios[0]);
+        assert_eq!(read_flac(&folder.join("system.flac")), audios[1]);
+        // No WAV and nothing temporary.
+        assert_eq!(
+            files(&folder),
+            ["metadata.json", "microphone.flac", "system.flac"]
+        );
+    }
+
+    fn files(folder: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn converts_both_tracks_at_the_same_time() {
+        let (library, id, _dir, audios, asked) = convert_two(PLENTY);
+        assert_eq!(asked, [true, false, false]);
+        assert_both_converted(&library, &id, &audios);
+    }
+
+    #[test]
+    fn converts_one_track_at_a_time_without_space_for_both() {
+        // The WAV files have 200,044 and 120,044 bytes.
+        let (library, id, _dir, audios, asked) = convert_two(200_044 + 120_043);
+        assert_eq!(asked, [true, true, true]);
+        assert_both_converted(&library, &id, &audios);
+    }
+
+    #[test]
+    fn an_unreadable_track_does_not_stop_the_other() {
+        let audio = noise(5_000);
+        for bad in ["microphone", "system"] {
+            let (_dir, library, id) =
+                recording(&[(TrackKind::Microphone, &audio), (TrackKind::System, &audio)]);
+            let folder = library.dir(&id).unwrap();
+            fs::write(folder.join(format!("{bad}.wav")), "not audio").unwrap();
+
+            convert_recording(&library, &id, &|_| Ok(PLENTY)).unwrap();
+
+            let metadata = library.load(&id).unwrap();
+            assert_eq!(metadata.state, RecordingState::Ready);
+            assert_eq!(metadata.format, AudioFormat::Wav);
+            assert_eq!(metadata.warnings, [tr().conversion_failed]);
+            for track in &metadata.tracks {
+                let stem = track.kind.file_stem();
+                let extension = if stem == bad { "wav" } else { "flac" };
+                assert_eq!(track.file, format!("{stem}.{extension}"));
+            }
+            let good = if bad == "system" {
+                "microphone"
+            } else {
+                "system"
+            };
+            assert_eq!(read_flac(&folder.join(format!("{good}.flac"))), audio);
+            let mut expected = [
+                "metadata.json".into(),
+                format!("{bad}.wav"),
+                format!("{good}.flac"),
+            ];
+            expected.sort();
+            assert_eq!(files(&folder), expected);
+        }
     }
 
     /// Makes every change to the metadata fail while the returned folder exists.
