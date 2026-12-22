@@ -150,8 +150,11 @@ Do protótipo, ainda não feitas.
 - [ ] **Testar o Claude com uma chave real**
   - O quê: trocar da OpenAI para o Claude e voltar, com as duas chaves. Se der, usar também uma conta sem crédito. Conectar e gerar resumos já foram testados.
   - Por quê: os testes automáticos usam respostas de exemplo, e a documentação da Anthropic não diz o código do erro de falta de crédito.
+- [ ] **Testar a DeepSeek com uma chave real**
+  - O quê: conectar, gerar resumos de uma gravação curta e de uma longa com cada modelo, e trocar de provedor. Se der, usar também uma conta sem saldo.
+  - Por quê: os testes automáticos usam respostas de exemplo, e a documentação não promete que a resposta siga sempre o formato pedido.
 - [ ] **Conectar outros provedores de IA**
-  - O quê: um por vez, na mesma janela da OpenAI e do Claude, que já estão prontos.
+  - O quê: um por vez, na mesma janela da OpenAI, do Claude e da DeepSeek, que já estão prontos.
   - Por quê: cada pessoa usa a conta que já tem.
 
 ## Modelo
