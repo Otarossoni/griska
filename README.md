@@ -14,6 +14,7 @@ Tudo acontece no seu computador: o áudio e os textos não são enviados para ne
 
 - 🔴 **Grava** o microfone e o som do computador
 - 📝 **Transcreve** as gravações
+- 🗒️ **Obsidian**: salva as transcrições como notas no seu vault, se você conectar um
 - 🎤 **Ditado**: você fala e o texto aparece na tela, pronto para copiar
 - ⌨️ **Atalhos globais**: grave, pause e dite de qualquer programa, com as teclas que você escolher
 
