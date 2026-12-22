@@ -593,7 +593,7 @@ export const en: Messages = {
         openai: "OpenAI may keep the text for up to 30 days. ChatGPT subscriptions don't include the API.",
         anthropic: "Anthropic deletes the text within 30 days, but may keep it for longer if it is flagged for breaking its usage policy. The Max, Ultra and Team plans of Claude include monthly API credits, which must be claimed on claude.ai.",
         deepseek: "DeepSeek processes and stores data in China. Its policy allows it to use what is sent to train its models, with no stated exception for the API.",
-        openrouter: "OpenRouter passes the text to the company that runs the model. Griska only allows the ones that don't collect data, so some models may not work. When you buy credits, OpenRouter charges a fee: 5.5% by card, with a minimum of $0.80.",
+        openrouter: "OpenRouter passes the text to the company that runs the model. Griska only allows the ones that don't collect data, so some models may not work.",
       },
       continue: "Continue",
       back: "Back",

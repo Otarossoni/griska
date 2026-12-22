@@ -39,7 +39,7 @@ O texto de um erro nunca é mostrado nem vai para o log.
 
 **Menu de modelos.** Com mais de 12 modelos, de qualquer provedor, um campo de busca aparece no topo. Cada palavra digitada precisa estar no nome. Enter escolhe o primeiro, e as setas passam do campo para a lista e voltam. Passar o mouse não tira o foco do campo.
 
-**Aviso.** O OpenRouter repassa o texto a quem roda o modelo. O app só usa empresas que não coletam dados, então alguns modelos podem não funcionar. Há uma taxa na compra de créditos: 5,5% no cartão, com mínimo de US$ 0,80.
+**Aviso.** O OpenRouter repassa o texto a quem roda o modelo. O app só usa empresas que não coletam dados, então alguns modelos podem não funcionar.
 
 ## Testes
 
@@ -48,4 +48,4 @@ O texto de um erro nunca é mostrado nem vai para o log.
 
 ## Fontes
 
-Consultadas em 22/12/2026: [formato da resposta](https://openrouter.ai/docs/features/structured-outputs), [escolha de empresas](https://openrouter.ai/docs/features/provider-routing), [erros](https://openrouter.ai/docs/api-reference/errors), [raciocínio](https://openrouter.ai/docs/use-cases/reasoning-tokens), [variantes](https://openrouter.ai/docs/guides/routing/model-variants/overview.md) e [taxas](https://openrouter.ai/docs/faq).
+Consultadas em 22/12/2026: [formato da resposta](https://openrouter.ai/docs/features/structured-outputs), [escolha de empresas](https://openrouter.ai/docs/features/provider-routing), [erros](https://openrouter.ai/docs/api-reference/errors), [raciocínio](https://openrouter.ai/docs/use-cases/reasoning-tokens) e [variantes](https://openrouter.ai/docs/guides/routing/model-variants/overview.md).

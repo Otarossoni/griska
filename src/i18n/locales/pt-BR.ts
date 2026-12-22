@@ -604,7 +604,7 @@ export const ptBR = {
         openai: "A OpenAI pode guardar o texto por até 30 dias. Assinaturas do ChatGPT não incluem a API.",
         anthropic: "A Anthropic apaga o texto em até 30 dias, mas pode guardá-lo por mais tempo se ele for sinalizado por violar as regras de uso. Os planos Max, Ultra e Team do Claude incluem créditos mensais de API, que precisam ser resgatados no claude.ai.",
         deepseek: "A DeepSeek trata e guarda os dados na China. A política dela permite usar o que é enviado para treinar os modelos, sem indicar exceção para a API.",
-        openrouter: "A OpenRouter repassa o texto à empresa que roda o modelo. O Griska só aceita as que não coletam dados, então alguns modelos podem não funcionar. Na compra de créditos, a OpenRouter cobra uma taxa: 5,5% no cartão, com mínimo de US$ 0,80.",
+        openrouter: "A OpenRouter repassa o texto à empresa que roda o modelo. O Griska só aceita as que não coletam dados, então alguns modelos podem não funcionar.",
       },
       continue: "Continuar",
       back: "Voltar",
