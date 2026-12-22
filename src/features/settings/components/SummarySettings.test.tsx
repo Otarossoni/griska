@@ -339,6 +339,48 @@ it("connects DeepSeek, after telling where the text goes", async () => {
   expect(save).toHaveBeenCalledWith({ summaryProvider: "deepseek", summaryModel: "m-2" });
 });
 
+it("connects OpenRouter, and searches in its long list", async () => {
+  const many = Array.from({ length: 13 }, (_, n) => ({ id: `a/m-${n}`, shutdownDate: null }));
+  await show({}, { check_provider: many });
+  await click("Connect");
+  await pick("OpenRouter", "Provider");
+  expect(dialog()!.textContent).toContain("sent to OpenRouter");
+  expect(dialog()!.textContent).toContain("don't collect data");
+  await click("Create a key");
+  await typeKey("sk-or-a");
+  await click("Continue");
+  await click("See prices");
+  await pick("a/m-12");
+  await click("Connect", dialog()!);
+
+  expect(called("open_link").map(([, { link }]) => link)).toEqual([
+    "openrouterkeys",
+    "openrouterpricing",
+  ]);
+  expect(called("connect_provider")).toEqual([
+    ["connect_provider", { provider: "openrouter", key: "sk-or-a" }],
+  ]);
+  expect(save).toHaveBeenCalledWith({ summaryProvider: "openrouter", summaryModel: "a/m-12" });
+});
+
+it("only a long list has a search", async () => {
+  for (const [length, hasSearch] of [
+    [12, false],
+    [13, true],
+  ] as const) {
+    const list = Array.from({ length }, (_, n) => ({ id: `m-${n}`, shutdownDate: null }));
+    await show(connected, { list_provider_models: list });
+    await act(async () => {
+      container
+        .querySelector('button[aria-label^="Model:"]')!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(document.querySelector("[role=menu] input") !== null).toBe(hasSearch);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+  }
+});
+
 it("a key is never sent to another provider", async () => {
   await show();
   await click("Connect");

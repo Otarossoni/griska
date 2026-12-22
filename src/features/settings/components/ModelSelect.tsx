@@ -12,6 +12,9 @@ type ModelSelectProps = {
   onOpenChange?: (isOpen: boolean) => void;
 };
 
+/** From how many models on it is easier to search than to look for one. */
+const LONG_LIST = 13;
+
 /** The models that the account can use, and until when. */
 export function ModelSelect({ models, ...props }: ModelSelectProps) {
   const texts = useI18n().t.settings.summaries;
@@ -19,5 +22,7 @@ export function ModelSelect({ models, ...props }: ModelSelectProps) {
     value: id,
     label: shutdownDate ? `${id} (${texts.leaves(formatDayInput(shutdownDate))})` : id,
   }));
-  return <Select label={texts.model} options={options} {...props} />;
+  const search =
+    models.length >= LONG_LIST ? { label: texts.searchModel, empty: texts.noModels } : undefined;
+  return <Select label={texts.model} options={options} search={search} {...props} />;
 }
