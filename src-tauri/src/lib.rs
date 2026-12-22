@@ -21,6 +21,7 @@ mod pulse_cookie;
 mod recorder;
 mod recovery;
 mod resample;
+mod secrets;
 mod settings;
 mod shortcuts;
 mod startup;
@@ -158,6 +159,16 @@ pub fn run() {
             commands::check_for_updates,
             commands::export_recordings,
             commands::save_transcript,
+            commands::save_summary,
+            commands::check_provider,
+            commands::check_model,
+            commands::connect_provider,
+            commands::disconnect_provider,
+            commands::list_provider_models,
+            commands::summarize_recording,
+            commands::cancel_summary,
+            commands::get_summary,
+            commands::get_summary_state,
             commands::list_obsidian_vaults,
             commands::choose_obsidian_vault,
             commands::choose_obsidian_folder,

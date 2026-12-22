@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     i18n::{Clock, Language},
     json_file,
+    summary::Provider,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +148,13 @@ pub struct Settings {
     pub obsidian_template: Option<PathBuf>,
     /// Whether a transcript is sent as soon as it is ready.
     pub obsidian_auto: bool,
+    /// Who writes the summaries. `None` when no one is connected. The key is not here, but in the
+    /// vault of the system.
+    pub summary_provider: Option<Provider>,
+    /// Always chosen by the user, because models come and go.
+    pub summary_model: Option<String>,
+    /// Whether a summary is made as soon as a transcript is ready. Each one costs money.
+    pub summary_auto: bool,
     /// Whether the welcome of a new installation is over. A file from before it existed belongs to
     /// someone who already knows the app.
     #[serde(default = "already")]
@@ -184,6 +192,9 @@ impl Default for Settings {
             obsidian_folder: "Griska".to_owned(),
             obsidian_template: None,
             obsidian_auto: true,
+            summary_provider: None,
+            summary_model: None,
+            summary_auto: false,
             onboarded: false,
         }
     }
@@ -252,6 +263,9 @@ mod tests {
             obsidian_folder: "Work/Meetings".to_owned(),
             obsidian_template: Some("/notes/T/Meeting.md".into()),
             obsidian_auto: false,
+            summary_provider: Some(Provider::OpenAi),
+            summary_model: Some("m-1".to_owned()),
+            summary_auto: true,
             onboarded: true,
         };
 
@@ -304,8 +318,24 @@ mod tests {
             obsidian_folder: "Griska".to_owned(),
             obsidian_template: None,
             obsidian_auto: true,
+            summary_provider: None,
+            summary_model: None,
+            summary_auto: false,
             onboarded: false,
         };
         assert_eq!(Settings::default(), expected);
+    }
+
+    #[test]
+    fn an_old_file_has_no_summaries() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{"obsidianAuto":false}"#).unwrap();
+
+        let settings = load(&path);
+
+        assert_eq!(settings.summary_provider, None);
+        assert_eq!(settings.summary_model, None);
+        assert!(!settings.summary_auto);
     }
 }

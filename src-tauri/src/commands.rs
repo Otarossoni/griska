@@ -38,9 +38,13 @@ use crate::{
         capture::open_sources, session::Levels, Ending, Recorder, RecorderObserver, RecorderState,
         Request,
     },
-    recovery,
+    recovery, secrets,
     settings::{self, CloseAction, Settings, TranscriptionMode},
     storage::{available_bytes, storage_dir},
+    summary::{
+        openai, Backend, Options, Provider, ProviderModel, Summarizer, Summary, SummaryError,
+        SummaryObserver, SummaryState,
+    },
     transcription::{
         engine::{wait_unloaded, Engine, Parakeet},
         model::{self, ModelError},
@@ -61,6 +65,7 @@ pub struct AppState {
     recorder: Recorder,
     player: Arc<Player>,
     transcriber: Arc<Transcriber>,
+    summarizer: Summarizer,
     dictation: Arc<Dictation>,
     dictation_history: History,
     device_test: Arc<DeviceTest>,
@@ -193,6 +198,18 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         recording_test.stop();
         open_sources(request, events)
     };
+    let options_path = settings_path.clone();
+    let summarizer = Summarizer::new(
+        library.clone(),
+        Arc::new(SummaryEvents(app.clone())),
+        Backend {
+            options: Box::new(move || summary_options(settings::load(&options_path))),
+            key: Box::new(secrets::load),
+            summarize: Box::new(|provider, key, model, title, lines| match provider {
+                Provider::OpenAi => openai::summarize(key, model, title, lines),
+            }),
+        },
+    );
     app.manage(AppState {
         recorder: Recorder::new(
             library.clone(),
@@ -203,6 +220,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         player,
         library,
         transcriber,
+        summarizer,
         dictation,
         dictation_history: History::new(storage_dir(app)?.join("dictations.json")),
         device_test,
@@ -561,18 +579,47 @@ impl TranscriptionObserver for TranscriptionEvents {
     }
 
     fn transcribed(&self, id: &str) {
-        let Some((library, target)) = automatic_notes(&self.0) else {
-            return;
-        };
-        match obsidian::mark_pending(&library, id, &target.vault) {
-            Ok(()) => send_notes_later(&self.0),
-            Err(error) => self.notice(&error.to_string()),
+        if let Some((library, target)) = automatic_notes(&self.0) {
+            match obsidian::mark_pending(&library, id, &target.vault) {
+                Ok(()) => send_notes_later(&self.0),
+                Err(error) => self.notice(&error.to_string()),
+            }
+        }
+        let settings = load_settings(&self.0);
+        if settings.summary_auto && summary_options(settings).is_some() {
+            if let Some(state) = self.0.try_state::<AppState>() {
+                state.summarizer.request(id, true);
+            }
         }
     }
 
     fn notice(&self, message: &str) {
         emit(&self.0, "notice", message);
     }
+}
+
+struct SummaryEvents(AppHandle);
+
+impl SummaryObserver for SummaryEvents {
+    fn state_changed(&self, state: &SummaryState) {
+        emit(&self.0, "summary-state", state);
+    }
+
+    fn saved(&self, id: &str) {
+        emit(&self.0, "summary-saved", id);
+    }
+
+    fn failed_alone(&self, message: &str) {
+        emit(&self.0, "notice", message);
+    }
+}
+
+/// `None` until there is a provider and a model.
+fn summary_options(settings: Settings) -> Option<Options> {
+    Some(Options {
+        provider: settings.summary_provider?,
+        model: settings.summary_model?,
+    })
 }
 
 impl RecorderObserver for Events {
@@ -820,6 +867,7 @@ pub fn delete_recordings(
     ids.sort_by_key(|id| Some(id) == active.as_ref());
     for id in &ids {
         state.transcriber.cancel(id);
+        state.summarizer.cancel(id);
     }
 
     let mut errors: Vec<String> = Vec::new();
@@ -961,22 +1009,8 @@ pub fn save_transcript(
     format: export::TranscriptFormat,
 ) -> Result<Option<export::Report>, String> {
     let metadata = state.library.load(id).map_err(|error| error.to_string())?;
-    let filter = match format {
-        export::TranscriptFormat::Markdown => "Markdown",
-        export::TranscriptFormat::Text => tr().transcript_filter_text,
-    };
-    let chosen = window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_title(tr().transcript_choose_file)
-        .set_file_name(export::transcript_file_name(&metadata.title, id, format))
-        .add_filter(filter, &[format.extension()])
-        .blocking_save_file()
-        .map(|file| file.into_path())
-        .transpose()
-        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))?;
-    let Some(file) = chosen else {
+    let name = export::transcript_file_name(&metadata.title, id, format);
+    let Some(file) = choose_new_file(&window, tr().transcript_choose_file, name, format)? else {
         return Ok(None);
     };
     export::save_transcript(&state.library, id, format, &file).map_err(|error| match error {
@@ -987,6 +1021,121 @@ pub fn save_transcript(
         message: fill(tr().transcript_saved, &[("file", &file.display())]),
         is_complete: true,
     }))
+}
+
+/// Like `save_transcript`, for the summary.
+#[tauri::command(async)]
+pub fn save_summary(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    id: &str,
+    format: export::TranscriptFormat,
+) -> Result<Option<export::Report>, String> {
+    let metadata = state.library.load(id).map_err(|error| error.to_string())?;
+    let name = export::summary_file_name(&metadata.title, id, format);
+    let Some(file) = choose_new_file(&window, tr().summary_choose_file, name, format)? else {
+        return Ok(None);
+    };
+    export::save_summary(&state.library, id, format, &file).map_err(|error| match error {
+        LibraryError::Io(error) => fill(tr().summary_not_saved, &[("error", &error)]),
+        other => other.to_string(),
+    })?;
+    Ok(Some(export::Report {
+        message: fill(tr().summary_saved, &[("file", &file.display())]),
+        is_complete: true,
+    }))
+}
+
+/// Waits for the user. `None` when they give up.
+fn choose_new_file(
+    window: &WebviewWindow,
+    title: &str,
+    name: String,
+    format: export::TranscriptFormat,
+) -> Result<Option<PathBuf>, String> {
+    let filter = match format {
+        export::TranscriptFormat::Markdown => "Markdown",
+        export::TranscriptFormat::Text => tr().transcript_filter_text,
+    };
+    window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_title(title)
+        .set_file_name(name)
+        .add_filter(filter, &[format.extension()])
+        .blocking_save_file()
+        .map(|file| file.into_path())
+        .transpose()
+        .map_err(|error| fill(tr().folder_not_opened, &[("error", &error)]))
+}
+
+/// The models that a key can use. Saves nothing.
+#[tauri::command(async)]
+pub fn check_provider(provider: Provider, key: &str) -> Result<Vec<ProviderModel>, String> {
+    secrets::clean_key(key)
+        .and_then(|key| match provider {
+            Provider::OpenAi => openai::list_models(key),
+        })
+        .map_err(|error| error.message(""))
+}
+
+/// Whether `model` can make a summary. Without `key`, uses the one that is saved.
+#[tauri::command(async)]
+pub fn check_model(provider: Provider, key: Option<&str>, model: &str) -> Result<(), String> {
+    let check = || {
+        let key = match key {
+            Some(key) => secrets::clean_key(key)?.to_owned(),
+            None => secrets::load(provider)?,
+        };
+        match provider {
+            Provider::OpenAi => openai::check_model(&key, model),
+        }
+    };
+    check().map_err(|error: SummaryError| error.message(model))
+}
+
+/// Keeps the key. The interface then saves the provider in the settings.
+#[tauri::command(async)]
+pub fn connect_provider(provider: Provider, key: &str) -> Result<(), String> {
+    secrets::clean_key(key)
+        .and_then(|key| secrets::save(provider, key))
+        .map_err(|error| error.message(""))
+}
+
+#[tauri::command(async)]
+pub fn disconnect_provider(provider: Provider) -> Result<(), String> {
+    secrets::delete(provider).map_err(|error| error.message(""))
+}
+
+/// With the key that is saved.
+#[tauri::command(async)]
+pub fn list_provider_models(provider: Provider) -> Result<Vec<ProviderModel>, String> {
+    secrets::load(provider)
+        .and_then(|key| match provider {
+            Provider::OpenAi => openai::list_models(&key),
+        })
+        .map_err(|error| error.message(""))
+}
+
+#[tauri::command]
+pub fn summarize_recording(state: State<'_, AppState>, id: &str) {
+    state.summarizer.request(id, false);
+}
+
+#[tauri::command]
+pub fn cancel_summary(state: State<'_, AppState>, id: &str) {
+    state.summarizer.cancel(id);
+}
+
+#[tauri::command(async)]
+pub fn get_summary(state: State<'_, AppState>, id: &str) -> Option<Summary> {
+    state.library.load_summary(id)
+}
+
+#[tauri::command]
+pub fn get_summary_state(state: State<'_, AppState>) -> SummaryState {
+    state.summarizer.state()
 }
 
 /// Where the notes go. `None` when Obsidian is not connected.
@@ -1235,6 +1384,8 @@ fn open_outside(target: &OsStr) -> std::io::Result<()> {
 pub enum Link {
     Repository,
     Releases,
+    OpenAiKeys,
+    OpenAiPricing,
 }
 
 #[tauri::command(async)]
@@ -1242,6 +1393,8 @@ pub fn open_link(link: Link) -> Result<(), String> {
     let address = match link {
         Link::Repository => "https://github.com/Otarossoni/griska",
         Link::Releases => "https://github.com/Otarossoni/griska/releases",
+        Link::OpenAiKeys => "https://platform.openai.com/api-keys",
+        Link::OpenAiPricing => "https://developers.openai.com/api/docs/pricing",
     };
     open_outside(OsStr::new(address))
         .map_err(|error| fill(tr().link_not_opened, &[("error", &error)]))

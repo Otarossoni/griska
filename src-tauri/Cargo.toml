@@ -23,6 +23,7 @@ cpal = { version = "0.18.2", features = ["pulseaudio"] }
 flac-codec = "1.3"
 fs4 = "1.1.1"
 hound = "3.5"
+keyring = "4"
 # The last versions that share `zbus` with `ashpd` and `ksni`.
 notify-rust = "~4.18.2"
 rubato = "5"
