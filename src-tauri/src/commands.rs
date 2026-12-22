@@ -579,12 +579,7 @@ impl TranscriptionObserver for TranscriptionEvents {
     }
 
     fn transcribed(&self, id: &str) {
-        if let Some((library, target)) = automatic_notes(&self.0) {
-            match obsidian::mark_pending(&library, id, &target.vault) {
-                Ok(()) => send_notes_later(&self.0),
-                Err(error) => self.notice(&error.to_string()),
-            }
-        }
+        send_by_itself(&self.0, NoteKind::Transcript, id);
         let settings = load_settings(&self.0);
         if settings.summary_auto && summary_options(settings).is_some() {
             if let Some(state) = self.0.try_state::<AppState>() {
@@ -607,6 +602,7 @@ impl SummaryObserver for SummaryEvents {
 
     fn saved(&self, id: &str) {
         emit(&self.0, "summary-saved", id);
+        send_by_itself(&self.0, NoteKind::Summary, id);
     }
 
     fn failed_alone(&self, message: &str) {
@@ -1144,18 +1140,39 @@ fn notes_target(settings: Settings) -> Option<obsidian::Target> {
         vault: settings.obsidian_vault?,
         folder: settings.obsidian_folder,
         template: settings.obsidian_template,
-        summary_template: None,
+        summary_template: settings.obsidian_summary_template,
     })
 }
 
-/// What sends notes without being asked to. `None` when the user does not want it.
-fn automatic_notes(app: &AppHandle) -> Option<(Library, obsidian::Target)> {
+/// The notes that are sent without being asked to. `None` when the user does not want any.
+fn automatic_notes(app: &AppHandle) -> Option<(Library, obsidian::Target, Vec<NoteKind>)> {
     let settings = load_settings(app);
-    if !settings.obsidian_auto {
+    let kinds: Vec<_> = [
+        (NoteKind::Transcript, settings.obsidian_auto),
+        (NoteKind::Summary, settings.obsidian_summary_auto),
+    ]
+    .into_iter()
+    .filter_map(|(kind, is_wanted)| is_wanted.then_some(kind))
+    .collect();
+    if kinds.is_empty() {
         return None;
     }
     let library = app.try_state::<AppState>()?.library.clone();
-    Some((library, notes_target(settings)?))
+    Some((library, notes_target(settings)?, kinds))
+}
+
+/// Of something that is ready now. Does nothing when the user wants to send it by hand.
+fn send_by_itself(app: &AppHandle, kind: NoteKind, id: &str) {
+    let Some((library, target, kinds)) = automatic_notes(app) else {
+        return;
+    };
+    if !kinds.contains(&kind) {
+        return;
+    }
+    match obsidian::mark_pending(&library, kind, id, &target.vault) {
+        Ok(()) => send_notes_later(app),
+        Err(error) => emit(app, "notice", error.to_string()),
+    }
 }
 
 /// Without waiting: the vault may be in a slow disk.
@@ -1251,16 +1268,17 @@ pub fn choose_obsidian_template(
     }
 }
 
-/// Writes the note of a recording. Without `replace`, only says when there is one already.
+/// Writes a note of a recording. Without `replace`, only says when there is one already.
 #[tauri::command(async)]
 pub fn send_to_obsidian(
     app: AppHandle,
     state: State<'_, AppState>,
     id: &str,
+    kind: NoteKind,
     replace: bool,
 ) -> Result<obsidian::Sending, String> {
     let target = notes_target(load_settings(&app)).ok_or(tr().obsidian_vault_missing)?;
-    let result = obsidian::send(&state.library, &target, NoteKind::Transcript, id, replace);
+    let result = obsidian::send(&state.library, &target, kind, id, replace);
     // Also after an error, which may have been a lost transcript.
     notify_library(&app);
     if matches!(result, Ok(obsidian::Sending::Sent { .. })) {
@@ -1274,23 +1292,27 @@ pub fn send_to_obsidian(
 /// what went wrong.
 #[tauri::command(async)]
 pub fn send_pending_notes(app: AppHandle) -> Option<String> {
-    let (library, target) = automatic_notes(&app)?;
-    let failure = obsidian::send_pending(&library, &target);
+    let (library, target, kinds) = automatic_notes(&app)?;
+    let failure = obsidian::send_pending(&library, &target, &kinds);
     notify_library(&app);
     failure
 }
 
 /// `false` when the note is no longer there.
 #[tauri::command(async)]
-pub fn open_in_obsidian(state: State<'_, AppState>, id: &str) -> Result<bool, String> {
+pub fn open_in_obsidian(
+    state: State<'_, AppState>,
+    id: &str,
+    kind: NoteKind,
+) -> Result<bool, String> {
     let metadata = state.library.load(id).map_err(|error| error.to_string())?;
     // Otherwise it would seem that the user deleted the note.
-    if let Some(ObsidianNote::Sent { vault, .. }) = &metadata.obsidian {
+    if let Some(ObsidianNote::Sent { vault, .. }) = metadata.note(kind) {
         if !obsidian::is_vault(vault) {
             return Err(obsidian::SendError::VaultMissing.to_string());
         }
     }
-    let Some(note) = obsidian::existing_note(&metadata, NoteKind::Transcript) else {
+    let Some(note) = obsidian::existing_note(&metadata, kind) else {
         return Ok(false);
     };
     open_address(&obsidian::open_url(&note))

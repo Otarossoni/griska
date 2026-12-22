@@ -481,47 +481,64 @@ fn escape(text: &str) -> String {
 }
 
 /// Does nothing when it was already sent to this vault.
-pub fn mark_pending(library: &Library, id: &str, vault: &Path) -> Result<(), LibraryError> {
+pub fn mark_pending(
+    library: &Library,
+    kind: NoteKind,
+    id: &str,
+    vault: &Path,
+) -> Result<(), LibraryError> {
     library.update(id, |metadata| {
         let is_sent = matches!(
-            &metadata.obsidian,
+            metadata.note(kind),
             Some(ObsidianNote::Sent { vault: sent, .. }) if sent == vault
         );
         if !is_sent {
-            metadata.obsidian = Some(ObsidianNote::Pending);
+            *metadata.note_mut(kind) = Some(ObsidianNote::Pending);
         }
     })?;
     Ok(())
 }
 
-/// Sends everything that waits. Gives what to tell the user about what was not sent, which goes on
-/// waiting. `None` when nothing failed.
-pub fn send_pending(library: &Library, target: &Target) -> Option<String> {
+/// Sends what waits, but only of `kinds`, the ones that the user wants to send without asking.
+/// Gives what to tell the user about what was not sent, which goes on waiting. `None` when nothing
+/// failed.
+pub fn send_pending(library: &Library, target: &Target, kinds: &[NoteKind]) -> Option<String> {
     let mut failure = None;
     for recording in library.list().into_iter().rev() {
         let metadata = recording.metadata;
-        // One that lost its transcript waits for the next one.
-        if metadata.obsidian != Some(ObsidianNote::Pending)
-            || metadata.transcription != TranscriptionState::Done
-        {
-            continue;
-        }
-        match send(library, target, NoteKind::Transcript, &metadata.id, false) {
-            Ok(Sending::Sent { warning }) => {
-                failure = failure.or(warning.map(str::to_owned));
+        // The transcript goes first, for the summary to have a link to it.
+        for kind in [NoteKind::Transcript, NoteKind::Summary] {
+            if !kinds.contains(&kind)
+                || metadata.note(kind) != Some(&ObsidianNote::Pending)
+                || !is_ready(library, &metadata, kind)
+            {
+                continue;
             }
-            Ok(Sending::Exists { .. }) => {}
-            // The others would fail in the same way.
-            Err(error @ (SendError::VaultMissing | SendError::InvalidFolder)) => {
-                return Some(error.to_string());
-            }
-            Err(error) => {
-                eprintln!("Could not send {} to Obsidian: {error}", metadata.id);
-                failure = Some(error.to_string());
+            match send(library, target, kind, &metadata.id, false) {
+                Ok(Sending::Sent { warning }) => {
+                    failure = failure.or(warning.map(str::to_owned));
+                }
+                Ok(Sending::Exists { .. }) => {}
+                // The others would fail in the same way.
+                Err(error @ (SendError::VaultMissing | SendError::InvalidFolder)) => {
+                    return Some(error.to_string());
+                }
+                Err(error) => {
+                    eprintln!("Could not send {} to Obsidian: {error}", metadata.id);
+                    failure = Some(error.to_string());
+                }
             }
         }
     }
     failure
+}
+
+/// One that lost its text waits for the next one.
+fn is_ready(library: &Library, metadata: &Metadata, kind: NoteKind) -> bool {
+    match kind {
+        NoteKind::Transcript => metadata.transcription == TranscriptionState::Done,
+        NoteKind::Summary => library.load_summary(&metadata.id).is_some(),
+    }
 }
 
 /// The address that opens the note in Obsidian.
@@ -551,6 +568,8 @@ mod tests {
     };
 
     const SENT: Sending = Sending::Sent { warning: None };
+
+    const BOTH: [NoteKind; 2] = [NoteKind::Transcript, NoteKind::Summary];
 
     struct Setup {
         dir: tempfile::TempDir,
@@ -874,7 +893,7 @@ mod tests {
             })
             .unwrap();
 
-        assert_eq!(send_pending(&setup.library, &setup.target), None);
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
 
         assert_eq!(
             names(&setup.folder()),
@@ -1022,16 +1041,22 @@ mod tests {
         let mut setup = setup();
         let id = add(&setup.library, "Pauta", 0);
         setup.target.template = Some(setup.dir.path().join("deleted.md"));
-        mark_pending(&setup.library, &id, &setup.target.vault).unwrap();
+        mark_pending(
+            &setup.library,
+            NoteKind::Transcript,
+            &id,
+            &setup.target.vault,
+        )
+        .unwrap();
 
         assert_eq!(
-            send_pending(&setup.library, &setup.target).as_deref(),
+            send_pending(&setup.library, &setup.target, &BOTH).as_deref(),
             Some(tr().obsidian_template_missing)
         );
 
         let text = fs::read_to_string(setup.note("2026-12-22 Pauta.md")).unwrap();
         assert!(text.contains("title: \"Pauta\""), "{text}");
-        assert_eq!(send_pending(&setup.library, &setup.target), None);
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
     }
 
     #[test]
@@ -1040,10 +1065,16 @@ mod tests {
         let ids = [add(&setup.library, "A", 0), add(&setup.library, "B", 1)];
         add(&setup.library, "C", 2);
         for id in &ids {
-            mark_pending(&setup.library, id, &setup.target.vault).unwrap();
+            mark_pending(
+                &setup.library,
+                NoteKind::Transcript,
+                id,
+                &setup.target.vault,
+            )
+            .unwrap();
         }
 
-        assert_eq!(send_pending(&setup.library, &setup.target), None);
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
 
         assert_eq!(
             names(&setup.folder()),
@@ -1056,12 +1087,18 @@ mod tests {
         let setup = setup();
         let ids = [add(&setup.library, "A", 0), add(&setup.library, "B", 1)];
         for id in &ids {
-            mark_pending(&setup.library, id, &setup.target.vault).unwrap();
+            mark_pending(
+                &setup.library,
+                NoteKind::Transcript,
+                id,
+                &setup.target.vault,
+            )
+            .unwrap();
         }
         setup.disconnect();
 
         assert_eq!(
-            send_pending(&setup.library, &setup.target).as_deref(),
+            send_pending(&setup.library, &setup.target, &BOTH).as_deref(),
             Some(tr().obsidian_vault_missing)
         );
         for id in &ids {
@@ -1070,7 +1107,7 @@ mod tests {
         }
 
         setup.reconnect();
-        assert_eq!(send_pending(&setup.library, &setup.target), None);
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
         assert_eq!(names(&setup.folder()).len(), 2);
     }
 
@@ -1079,12 +1116,18 @@ mod tests {
         let setup = setup();
         let ids = [add(&setup.library, "A", 0), add(&setup.library, "B", 1)];
         for id in &ids {
-            mark_pending(&setup.library, id, &setup.target.vault).unwrap();
+            mark_pending(
+                &setup.library,
+                NoteKind::Transcript,
+                id,
+                &setup.target.vault,
+            )
+            .unwrap();
         }
         let dir = setup.library.dir(&ids[0]).unwrap();
         fs::remove_file(dir.join("transcript.json")).unwrap();
 
-        assert!(send_pending(&setup.library, &setup.target).is_some());
+        assert!(send_pending(&setup.library, &setup.target, &BOTH).is_some());
 
         assert_eq!(names(&setup.folder()), ["2026-12-22 B.md"]);
     }
@@ -1096,10 +1139,22 @@ mod tests {
         setup.send(&id, false).unwrap();
         let sent = setup.library.load(&id).unwrap().obsidian;
 
-        mark_pending(&setup.library, &id, &setup.target.vault).unwrap();
+        mark_pending(
+            &setup.library,
+            NoteKind::Transcript,
+            &id,
+            &setup.target.vault,
+        )
+        .unwrap();
         assert_eq!(setup.library.load(&id).unwrap().obsidian, sent);
 
-        mark_pending(&setup.library, &id, Path::new("/another")).unwrap();
+        mark_pending(
+            &setup.library,
+            NoteKind::Transcript,
+            &id,
+            Path::new("/another"),
+        )
+        .unwrap();
         assert_eq!(
             setup.library.load(&id).unwrap().obsidian,
             Some(ObsidianNote::Pending)
@@ -1327,6 +1382,96 @@ mod tests {
                  # Pauta\n\nTexto \\$1.\n\n## Decisões\n\n- Lançar\n\nFim\n"
             )
         );
+    }
+
+    /// Both notes of a recording wait.
+    fn add_pending(setup: &Setup) -> String {
+        let id = add_summary(setup, "Pauta", 0);
+        for kind in BOTH {
+            mark_pending(&setup.library, kind, &id, &setup.target.vault).unwrap();
+        }
+        id
+    }
+
+    #[test]
+    fn sends_only_the_kinds_that_the_user_wants() {
+        for (kind, other, name) in [
+            (NoteKind::Summary, NoteKind::Transcript, SUMMARY_NOTE),
+            (
+                NoteKind::Transcript,
+                NoteKind::Summary,
+                "2026-12-22 Pauta.md",
+            ),
+        ] {
+            let setup = setup();
+            let id = add_pending(&setup);
+
+            assert_eq!(send_pending(&setup.library, &setup.target, &[kind]), None);
+
+            assert_eq!(names(&setup.folder()), [name]);
+            let metadata = setup.library.load(&id).unwrap();
+            assert_eq!(metadata.note(other), Some(&ObsidianNote::Pending));
+        }
+    }
+
+    #[test]
+    fn the_transcript_goes_before_its_summary() {
+        let setup = setup();
+        add_pending(&setup);
+
+        let kinds = [NoteKind::Summary, NoteKind::Transcript];
+        assert_eq!(send_pending(&setup.library, &setup.target, &kinds), None);
+
+        let note = fs::read_to_string(setup.note(SUMMARY_NOTE)).unwrap();
+        assert!(note.contains("transcript: \"[[Griska/"), "{note}");
+    }
+
+    #[test]
+    fn a_new_summary_does_not_touch_a_note_already_sent() {
+        let setup = setup();
+        let id = add_summary(&setup, "Pauta", 0);
+        setup.send_summary(&id, false).unwrap();
+        let note = setup.note(SUMMARY_NOTE);
+        let edited = format!("{}\nMinha\n", fs::read_to_string(&note).unwrap());
+        fs::write(&note, &edited).unwrap();
+        let mut summary = setup.library.load_summary(&id).unwrap();
+        summary.content.overview = "Outro".into();
+        setup.library.save_summary(&id, &summary).unwrap();
+
+        mark_pending(&setup.library, NoteKind::Summary, &id, &setup.target.vault).unwrap();
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
+
+        assert_eq!(fs::read_to_string(&note).unwrap(), edited);
+        assert_eq!(names(&setup.folder()), [SUMMARY_NOTE]);
+    }
+
+    #[test]
+    fn a_pending_summary_that_is_gone_waits() {
+        let setup = setup();
+        let id = add_pending(&setup);
+        fs::remove_file(setup.library.dir(&id).unwrap().join("summary.json")).unwrap();
+
+        let kinds = [NoteKind::Summary];
+        assert_eq!(send_pending(&setup.library, &setup.target, &kinds), None);
+
+        assert!(!setup.folder().exists());
+    }
+
+    #[test]
+    fn a_summary_waits_for_the_vault() {
+        let setup = setup();
+        add_pending(&setup);
+        let kinds = [NoteKind::Summary];
+        setup.disconnect();
+        assert_eq!(
+            send_pending(&setup.library, &setup.target, &kinds).as_deref(),
+            Some(tr().obsidian_vault_missing)
+        );
+
+        setup.reconnect();
+        assert_eq!(send_pending(&setup.library, &setup.target, &kinds), None);
+
+        assert_eq!(names(&setup.folder()), [SUMMARY_NOTE]);
     }
 
     #[test]

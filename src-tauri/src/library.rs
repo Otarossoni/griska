@@ -860,18 +860,24 @@ mod tests {
     }
 
     #[test]
-    fn old_metadata_has_no_transcription() {
+    fn old_metadata_has_no_transcription_nor_notes() {
         let (_dir, library) = library();
         let id = create_ready(&library, at(16, 5));
         let path = library.dir(&id).unwrap().join(METADATA_FILE);
         let mut old: serde_json::Value = json_file::read(&path).unwrap();
-        old.as_object_mut().unwrap().remove("transcription");
+        for name in ["transcription", "obsidian", "obsidianSummary"] {
+            assert!(
+                old.as_object_mut().unwrap().remove(name).is_some(),
+                "{name}"
+            );
+        }
         json_file::write(&path, &old).unwrap();
 
         let metadata = &library.list()[0].metadata;
 
         assert_eq!(metadata.state, RecordingState::Ready);
         assert_eq!(metadata.transcription, TranscriptionState::None);
+        assert_eq!(metadata.obsidian_summary, None);
     }
 
     #[test]
