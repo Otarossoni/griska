@@ -124,7 +124,7 @@ Os provedores desligam modelos e mudam os nomes com frequência. O usuário não
 
 1. `GET /v1/models` diz quais modelos a conta pode usar, e a data de desligamento, quando anunciada.
 2. O `https://models.dev/api.json`, um catálogo público com vários provedores, diz preço, lançamento e capacidades.
-3. Entre os que estão nas duas listas, saem os lançados há mais de 12 meses, os obsoletos ou com desligamento anunciado, e os que não têm entrada e saída só de texto, resposta estruturada, preço ou contexto de pelo menos 200 mil tokens.
+3. Entre os que estão nas duas listas, saem os lançados há mais de 12 meses, os obsoletos ou com desligamento anunciado, e os que não aceitam texto, respondem com algo além de texto, ou não têm resposta estruturada, preço e contexto de pelo menos 200 mil tokens.
 4. Fica o de menor custo estimado para 15 mil tokens de entrada e 3 mil de saída. No empate, o lançado primeiro, porque as variantes especializadas saem depois do modelo original.
 
 A escolha é refeita ao gerar um resumo, no máximo uma vez por dia. Se o modelo não existir mais na hora do pedido, o app refaz a consulta e tenta o próximo. Outros erros não trocam de modelo.
