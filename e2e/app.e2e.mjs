@@ -338,7 +338,7 @@ describe("Obsidian", () => {
     );
     await goTo("Settings");
     await click("Integrations");
-    await waitText("Save your transcripts as notes in your vault.");
+    await waitText("Save your transcripts and summaries as notes in your vault.");
     await click("Connect");
     await click(vault, { within: '[role="dialog"]' });
     await waitText("Disconnect");
@@ -365,16 +365,16 @@ describe("Obsidian", () => {
     assert.equal(decodeURIComponent(opened().trim().split("path=")[1]), note);
 
     writeFileSync(note, `${written}\nMine\n`);
-    assert.deepEqual(await app.invoke("send_to_obsidian", { id, replace: false }), { status: "exists", renames: false });
+    assert.deepEqual(await app.invoke("send_to_obsidian", { id, kind: "transcript", replace: false }), { status: "exists", renames: false });
     assert.ok(readFileSync(note, "utf8").endsWith("Mine\n"));
-    assert.deepEqual(await app.invoke("send_to_obsidian", { id, replace: true }), { status: "sent" });
+    assert.deepEqual(await app.invoke("send_to_obsidian", { id, kind: "transcript", replace: true }), { status: "sent" });
     assert.equal(readFileSync(note, "utf8"), written);
 
     const template = `${RUN}/Meeting.md`;
     writeFileSync(template, "**When**: {{date:YYYY}}\n\n{{transcript}}\n\n## Decisions\n");
     const settings = await app.invoke("get_settings");
     await app.invoke("save_settings", { settings: { ...settings, obsidianTemplate: template } });
-    await app.invoke("send_to_obsidian", { id, replace: true });
+    await app.invoke("send_to_obsidian", { id, kind: "transcript", replace: true });
     const followed = readFileSync(note, "utf8");
     assert.match(followed, /^---\ngriska_id: "[^"]+"\n---\n\*\*When\*\*: \d{4}\n\n\*\*\[0:0\d\] You:\*\* .+/);
     assert.ok(followed.endsWith("\n\n## Decisions\n"), followed);
@@ -389,7 +389,7 @@ describe("Obsidian", () => {
     // Sending any other by hand shows that it is back.
     renameSync(`${vault}-away`, vault);
     const planning = (await recordings()).find(({ title }) => title === "Planning: #1");
-    await app.invoke("send_to_obsidian", { id: planning.id, replace: true });
+    await app.invoke("send_to_obsidian", { id: planning.id, kind: "transcript", replace: true });
     await until(() => notes().length === 2, "the note that was waiting");
 
     renameSync(vault, `${vault}-away`);
