@@ -12,9 +12,6 @@ import { SettingRow } from "./SettingsCard";
 import { VaultDialog } from "./VaultDialog";
 
 const DEFAULT_FOLDER = "Griska";
-/** The name of the recording is the name of the file, which Obsidian shows as the title. */
-const variables = ["date", "transcript"] as const;
-
 type IntegrationSettingsProps = {
   /** `undefined` while loading. */
   settings: Settings | undefined;
@@ -26,7 +23,6 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
   const texts = useI18n().t.settings.obsidian;
   const [isPicking, setIsPicking] = useState(false);
   const vault = settings?.obsidianVault;
-  const template = settings?.obsidianTemplate;
   const vaultName = vault && splitPath(vault).name;
 
   /** Asks for a folder. `undefined` when the user gives up or it is not a good one. */
@@ -47,10 +43,7 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
     if (path) connect(path);
   }
 
-  async function chooseTemplate() {
-    const file = await choose("choose_obsidian_template", { vault });
-    if (file) save({ obsidianTemplate: file });
-  }
+  const chooseTemplate = () => choose("choose_obsidian_template", { vault });
 
   async function chooseFolder() {
     const folder = await choose("choose_obsidian_folder", { vault });
@@ -114,43 +107,40 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
           >
             <Button onClick={() => void chooseFolder()}>{texts.choose}</Button>
           </SettingRow>
-          <SettingRow
+          <TemplateRow
             label={texts.template}
-            labelAction={
-              <InfoPopover label={texts.templateAbout}>
-                <span>{texts.templateHelp}</span>
-                <span className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2">
-                  {variables.map((name) => (
-                    <Fragment key={name}>
-                      <code className="text-primary select-text">{`{{${name}}}`}</code>
-                      <span className="text-soft">{texts.variables[name]}</span>
-                    </Fragment>
-                  ))}
-                </span>
-              </InfoPopover>
-            }
-            help={
-              <span title={template ?? undefined} className="block truncate">
-                {template ? splitPath(template).name : texts.templateDefault}
-              </span>
-            }
-          >
-            <div className="flex gap-2">
-              {template && (
-                <Button variant="ghost" onClick={() => save({ obsidianTemplate: null })}>
-                  {texts.templateReset}
-                </Button>
-              )}
-              <Button onClick={() => void chooseTemplate()}>
-                {template ? texts.change : texts.templateChoose}
-              </Button>
-            </div>
-          </SettingRow>
+            about={texts.templateAbout}
+            content="transcript"
+            file={settings.obsidianTemplate}
+            onChoose={async () => {
+              const file = await chooseTemplate();
+              if (file) save({ obsidianTemplate: file });
+            }}
+            onReset={() => save({ obsidianTemplate: null })}
+          />
+          <TemplateRow
+            label={texts.summaryTemplate}
+            about={texts.summaryTemplateAbout}
+            content="summary"
+            file={settings.obsidianSummaryTemplate}
+            onChoose={async () => {
+              const file = await chooseTemplate();
+              if (file) save({ obsidianSummaryTemplate: file });
+            }}
+            onReset={() => save({ obsidianSummaryTemplate: null })}
+          />
           <SettingRow label={texts.auto} help={texts.autoHelp}>
             <Switch
               label={texts.auto}
               isOn={settings.obsidianAuto}
               onChange={(obsidianAuto) => save({ obsidianAuto })}
+            />
+          </SettingRow>
+          <SettingRow label={texts.summaryAuto} help={texts.summaryAutoHelp}>
+            <Switch
+              label={texts.summaryAuto}
+              isOn={settings.obsidianSummaryAuto}
+              onChange={(obsidianSummaryAuto) => save({ obsidianSummaryAuto })}
             />
           </SettingRow>
         </div>
@@ -163,5 +153,58 @@ export function IntegrationSettings({ settings, save, onError }: IntegrationSett
         onChoose={() => void chooseVault()}
       />
     </section>
+  );
+}
+
+type TemplateRowProps = {
+  label: string;
+  /** Names the button that explains the tags. */
+  about: string;
+  /** The tag that the text of the note takes the place of. */
+  content: "transcript" | "summary";
+  /** `null` for the one of the app. */
+  file: string | null;
+  onChoose: () => Promise<void>;
+  onReset: () => void;
+};
+
+function TemplateRow({ label, about, content, file, onChoose, onReset }: TemplateRowProps) {
+  const texts = useI18n().t.settings.obsidian;
+  /** The name of the recording is the name of the file, which Obsidian shows as the title. */
+  const variables = ["date", content] as const;
+
+  return (
+    <SettingRow
+      label={label}
+      labelAction={
+        <InfoPopover label={about}>
+          <span>{texts.templateHelp}</span>
+          <span className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2">
+            {variables.map((name) => (
+              <Fragment key={name}>
+                <code className="text-primary select-text">{`{{${name}}}`}</code>
+                <span className="text-soft">{texts.variables[name]}</span>
+              </Fragment>
+            ))}
+          </span>
+        </InfoPopover>
+      }
+      help={
+        <span title={file ?? undefined} className="block truncate">
+          {file ? splitPath(file).name : texts.templateDefault}
+        </span>
+      }
+    >
+      <div className="flex gap-2">
+        {file && (
+          <Button variant="ghost" onClick={onReset}>
+            {texts.templateReset}
+          </Button>
+        )}
+        <Button onClick={() => void onChoose()}>
+          {file ? texts.change : texts.templateChoose}
+        </Button>
+      </div>
+    </SettingRow>
   );
 }

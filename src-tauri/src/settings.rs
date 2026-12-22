@@ -140,7 +140,7 @@ pub struct Settings {
     /// For the recording or the dictation in progress.
     pub pause_shortcut: Option<String>,
     pub dictate_shortcut: Option<String>,
-    /// Where the transcripts become notes. `None` when Obsidian is not connected.
+    /// Where the transcripts and the summaries become notes. `None` when Obsidian is not connected.
     pub obsidian_vault: Option<PathBuf>,
     /// Inside the vault, and never the vault itself.
     pub obsidian_folder: String,

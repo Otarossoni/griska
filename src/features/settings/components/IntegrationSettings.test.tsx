@@ -24,6 +24,7 @@ async function show(changes: Partial<Settings>, answers: Record<string, unknown>
     obsidianVault: null,
     obsidianFolder: "Griska",
     obsidianAuto: true,
+    obsidianSummaryAuto: false,
     ...changes,
   } as Settings;
   await act(async () =>
@@ -145,12 +146,37 @@ it("chooses the folder of the notes", async () => {
   expect(save).toHaveBeenCalledWith({ obsidianFolder: "Work" });
 });
 
-it("turns the automatic notes off", async () => {
+it("each kind is sent alone or not", async () => {
   await show({ obsidianVault: "/v" });
 
-  await click("Send automatically");
+  await click("Send transcripts automatically");
+  await click("Send summaries automatically");
 
-  expect(save).toHaveBeenCalledWith({ obsidianAuto: false });
+  expect(save.mock.calls).toEqual([[{ obsidianAuto: false }], [{ obsidianSummaryAuto: true }]]);
+});
+
+it("the summary has its own template", async () => {
+  const buttons = (text: string) =>
+    [...container.querySelectorAll("button")].filter((button) => button.textContent === text);
+  await show({ obsidianVault: "/v" }, { choose_obsidian_template: "/v/T/Summary.md" });
+
+  await act(async () => buttons("Choose file")[1]!.click());
+  expect(save.mock.calls).toEqual([[{ obsidianSummaryTemplate: "/v/T/Summary.md" }]]);
+
+  await show({ obsidianVault: "/v", obsidianSummaryTemplate: "/v/T/Summary.md" });
+  expect(container.textContent).toContain("Summary.md");
+  expect(buttons("Use default")).toHaveLength(1);
+  await click("Use default");
+  expect(save).toHaveBeenLastCalledWith({ obsidianSummaryTemplate: null });
+});
+
+it("explains the tag of the summary in its template", async () => {
+  await show({ obsidianVault: "/v" });
+
+  await click("Tags of the summary template");
+
+  expect(dialog()!.textContent).toContain("{{summary}}");
+  expect(dialog()!.textContent).not.toContain("{{transcript}}");
 });
 
 it("chooses a file as the template, and goes back to the default", async () => {
@@ -167,14 +193,18 @@ it("chooses a file as the template, and goes back to the default", async () => {
   expect(save).toHaveBeenCalledWith({ obsidianTemplate: null });
 });
 
-it("explains the tags and the cloud only when asked to", async () => {
+it("explains the tags only when asked to", async () => {
   await show({ obsidianVault: "/v" });
   expect(document.body.textContent).not.toContain("{{transcript}}");
+
+  await click("Tags of the transcript template");
+  expect(dialog()!.textContent).toContain("{{transcript}}");
+});
+
+it("explains the cloud only when asked to", async () => {
+  await show({ obsidianVault: "/v" });
   expect(document.body.textContent).not.toContain("syncs with the cloud");
 
-  await click("Template tags");
-  expect(dialog()!.textContent).toContain("{{transcript}}");
-  await click("Template tags");
   await click("Vault and cloud");
   expect(dialog()!.textContent).toContain("syncs with the cloud");
 });

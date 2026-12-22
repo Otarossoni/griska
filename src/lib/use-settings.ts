@@ -65,14 +65,18 @@ export type Settings = {
   /** For the recording or the dictation in progress. */
   pauseShortcut: string | null;
   dictateShortcut: string | null;
-  /** Where the transcripts become notes. `null` when Obsidian is not connected. */
+  /** Where the transcripts and the summaries become notes. `null` when Obsidian is not connected. */
   obsidianVault: string | null;
   /** Inside the vault. */
   obsidianFolder: string;
-  /** Markdown file that the notes follow. `null` for the ones of the app. */
+  /** Markdown file that the notes of the transcripts follow. `null` for the ones of the app. */
   obsidianTemplate: string | null;
   /** Whether a transcript is sent as soon as it is ready. */
   obsidianAuto: boolean;
+  /** As `obsidianTemplate`, for the summaries. */
+  obsidianSummaryTemplate: string | null;
+  /** Whether a summary is sent as soon as it is ready. Has nothing to do with the transcripts. */
+  obsidianSummaryAuto: boolean;
   /** Who writes the summaries. `null` when no one is connected. */
   summaryProvider: Provider | null;
   summaryModel: string | null;
@@ -129,6 +133,8 @@ export function useSettings(onError: (message: string) => void) {
         obsidianFolder: "Griska",
         obsidianTemplate: null,
         obsidianAuto: true,
+        obsidianSummaryTemplate: null,
+        obsidianSummaryAuto: false,
         summaryProvider: null,
         summaryModel: null,
         summaryAuto: false,
