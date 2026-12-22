@@ -22,7 +22,7 @@ Complementa `2026-12-22-resumo-ia-design.md`, que continua valendo no que não �
 
 **Lista de modelos.** `GET /v1/models?limit=1000`, na ordem da API, que já traz os mais novos primeiro. Saem os que declaram não aceitar o formato de resposta (`capabilities.structured_outputs`). A data de `retires_at` aparece quando é futura.
 
-**Resumo.** `POST /v1/messages`, com as mesmas instruções, o mesmo texto e o mesmo formato JSON da OpenAI. Só uma resposta com `stop_reason: "end_turn"` vale.
+**Resumo.** `POST /v1/messages`, com as mesmas instruções, o mesmo texto e o mesmo formato JSON da OpenAI. Só uma resposta com `stop_reason: "end_turn"` vale. No formato, o título de cada seção vem antes do conteúdo: com os tópicos primeiro, o `claude-opus-5-5` às vezes deixava a seção vazia, e uma decisão se perdia.
 
 **Erros:**
 

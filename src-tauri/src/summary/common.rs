@@ -66,7 +66,8 @@ pub fn input(title: &str, lines: &[Line]) -> String {
     format!("Title: {title}\n\nTranscript:\n{}", said.join("\n"))
 }
 
-/// Of `Content`.
+/// Of `Content`. A model writes in this order, which `serde_json` only keeps with `preserve_order`:
+/// one that starts a section before its title may leave it empty.
 pub fn schema() -> Value {
     let texts = json!({ "type": "array", "items": { "type": "string" } });
     json!({
@@ -120,6 +121,16 @@ pub fn name_of(value: &Value) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_title_of_a_section_comes_first() {
+        let sent = schema().to_string();
+        let place = |name: &str| sent.find(&format!("\"{name}\":{{")).unwrap();
+
+        assert!(place("overview") < place("sections"));
+        assert!(place("title") < place("paragraphs"));
+        assert!(place("paragraphs") < place("bullets"));
+    }
 
     #[test]
     fn the_log_has_only_names_of_errors() {

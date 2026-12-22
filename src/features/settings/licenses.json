@@ -1,5 +1,5 @@
 {
- "lockHash": "a711c06b3b98b483beef8e4d2a9fe935330266071f4e719f4591385ed7757c56",
+ "lockHash": "f834d36d4657fbf8192289507a65884a7bc773346f1ade2ac65e242e82d73a0e",
  "featured": [
   {
    "name": "Griska",
@@ -1297,6 +1297,14 @@
   {
    "name": "foldhash",
    "version": "0.1.5",
+   "license": "Zlib",
+   "texts": [
+    88
+   ]
+  },
+  {
+   "name": "foldhash",
+   "version": "0.2.0",
    "license": "Zlib",
    "texts": [
     88

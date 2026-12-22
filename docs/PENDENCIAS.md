@@ -148,7 +148,7 @@ Do protótipo, ainda não feitas.
   - O quê: o resumo vira uma nota própria, com link para a da transcrição. Cada um pode ser enviado sozinho, à mão ou automaticamente.
   - Por quê: o resumo é o que mais se consulta depois, e juntar os dois mexeria em uma nota que a pessoa pode ter editado.
 - [ ] **Testar o Claude com uma chave real**
-  - O quê: conectar, gerar um resumo, trocar da OpenAI para o Claude e voltar. Se der, usar também uma conta sem crédito.
+  - O quê: trocar da OpenAI para o Claude e voltar, com as duas chaves. Se der, usar também uma conta sem crédito. Conectar e gerar resumos já foram testados.
   - Por quê: os testes automáticos usam respostas de exemplo, e a documentação da Anthropic não diz o código do erro de falta de crédito.
 - [ ] **Conectar outros provedores de IA**
   - O quê: um por vez, na mesma janela da OpenAI e do Claude, que já estão prontos.
