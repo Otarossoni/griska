@@ -13,12 +13,34 @@ const MIN_FRAMES: usize = 800;
 /// Loudness (RMS) below which there is no speech.
 pub const SILENCE: f32 = 0.003;
 
+/// Loudness around a word below which the model made it up. Much lower than `SILENCE`, because the
+/// words of someone who speaks low fall below that one.
+const MUTE: f32 = 0.0003;
+/// Seconds around a word that count as part of it, because its times are not exact.
+const WORD_MARGIN: f64 = 0.5;
+
 pub struct Chunk {
     /// In seconds, from the start of the recording.
     pub start: f64,
     pub samples: Vec<f32>,
     /// Whether there is nothing to transcribe.
     pub is_silent: bool,
+}
+
+impl Chunk {
+    /// Whether there is any sound around these times, in seconds from the start of the piece. The
+    /// model may invent words in a silence that comes after speech.
+    pub fn has_sound(&self, start: f64, end: f64) -> bool {
+        let at = |seconds: f64| {
+            let sample = seconds.max(0.0) * f64::from(MODEL_RATE);
+            (sample as usize).min(self.samples.len())
+        };
+        let from = at(start - WORD_MARGIN);
+        let to = at(end + WORD_MARGIN).max(from);
+        self.samples[from..to]
+            .chunks(FRAME)
+            .any(|frame| loudness(frame) > MUTE)
+    }
 }
 
 /// `read` gives mono audio at the rate of the recordings, and 0 at the end.
@@ -177,6 +199,28 @@ mod tests {
             .unwrap();
         let at = first.start + loud as f64 / f64::from(MODEL_RATE);
         assert!((at - 60.0).abs() < 0.05, "{at}");
+    }
+
+    #[test]
+    fn finds_words_without_sound() {
+        let chunk = |amplitude: f32| Chunk {
+            start: 60.0,
+            samples: (0..10 * MODEL_RATE)
+                .map(|at| if at < 5 * MODEL_RATE { amplitude } else { 0.0 })
+                .collect(),
+            is_silent: false,
+        };
+        // Lower than what counts as speech in a whole piece.
+        for amplitude in [0.3, 0.001] {
+            let chunk = chunk(amplitude);
+            assert!(chunk.has_sound(1.0, 1.4));
+            // The times of the model are not exact.
+            assert!(chunk.has_sound(5.2, 5.6));
+            assert!(!chunk.has_sound(7.0, 7.4));
+            // Up to a second after the end, for the last word.
+            assert!(!chunk.has_sound(9.9, 10.9));
+            assert!(!chunk.has_sound(12.0, 13.0));
+        }
     }
 
     #[test]

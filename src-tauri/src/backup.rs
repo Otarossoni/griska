@@ -170,6 +170,7 @@ mod tests {
             kind: TrackKind::Microphone,
             file: "microphone.flac".into(),
             device_name: "mic".into(),
+            was_muted: false,
         };
         library
             .update(&id, |metadata| {

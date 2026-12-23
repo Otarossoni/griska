@@ -24,7 +24,7 @@ use crate::{
 pub const MIN_FREE_TO_START: u64 = 1024 * 1024 * 1024;
 pub const MIN_FREE_TO_CONTINUE: u64 = 500 * 1024 * 1024;
 /// Shorter recordings may end before a device sends anything.
-const MIN_DURATION_TO_JUDGE_SILENCE: Duration = Duration::from_secs(1);
+pub const MIN_DURATION_TO_JUDGE_SILENCE: Duration = Duration::from_secs(1);
 /// From here on, the waveform comes from the peaks found while recording, and not from the files.
 /// These are read in an instant when they are shorter, and show more detail.
 const MIN_DURATION_FOR_PEAKS: Duration = Duration::from_secs(60);
@@ -56,7 +56,7 @@ impl StopReason {
 }
 
 /// Text for the user about a track with nothing but zeros.
-fn silence_message(kind: TrackKind, is_macos: bool) -> Option<&'static str> {
+pub fn silence_message(kind: TrackKind, is_macos: bool) -> Option<&'static str> {
     match kind {
         TrackKind::Microphone => Some(tr().microphone_silent),
         // Zeros are normal when nothing plays. On macOS, they may also mean a missing permission.
@@ -158,6 +158,7 @@ impl Session {
                 kind: source.kind,
                 file,
                 device_name: source.device_name.clone(),
+                was_muted: false,
             });
         }
 
@@ -209,12 +210,20 @@ impl Session {
             return;
         };
         track.status.is_muted = muted;
-        if muted {
-            track.was_muted = true;
-            track.heard.pause(at);
-        } else {
+        if !muted {
             track.heard.resume(at);
+            return;
         }
+        track.heard.pause(at);
+        if std::mem::replace(&mut track.was_muted, true) {
+            return;
+        }
+        // Only matters if the app is killed, so failing to save it is not worth stopping.
+        let _ = self.library.update(&self.id, |metadata| {
+            for track in &mut metadata.tracks {
+                track.was_muted |= track.kind == kind;
+            }
+        });
     }
 
     /// Replaces with zeros what was heard while the source was turned off, even if it only arrives
@@ -754,6 +763,17 @@ mod tests {
             session.set_muted(microphone, false, Instant::now());
         });
         assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn saves_which_source_was_turned_off() {
+        // Recovery depends on this if the app is killed.
+        let (_dir, library, id, mut session) = session(AudioFormat::Wav, &BOTH);
+        session.set_muted(TrackKind::Microphone, true, Instant::now());
+        session.set_muted(TrackKind::Microphone, false, Instant::now());
+        let tracks = library.load(&id).unwrap().tracks;
+        let muted: Vec<_> = tracks.iter().map(|track| track.was_muted).collect();
+        assert_eq!(muted, [true, false]);
     }
 
     #[test]

@@ -1700,6 +1700,7 @@ mod tests {
                     kind: TrackKind::System,
                     file: "system.wav".into(),
                     device_name: String::new(),
+                    was_muted: false,
                 }];
             })
             .unwrap();

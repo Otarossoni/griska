@@ -473,11 +473,16 @@ impl Shared {
                     .engine(engine)?
                     .words(&chunk.samples)
                     .map_err(|error| Failure::Engine(error.to_string()))?;
-                words.extend(found.into_iter().map(|word| Word {
-                    start: word.start + chunk.start,
-                    end: word.end + chunk.start,
-                    text: word.text,
-                }));
+                words.extend(
+                    found
+                        .into_iter()
+                        .filter(|word| chunk.has_sound(word.start, word.end))
+                        .map(|word| Word {
+                            start: word.start + chunk.start,
+                            end: word.end + chunk.start,
+                            text: word.text,
+                        }),
+                );
             }
             match track.kind {
                 TrackKind::Microphone => microphone = words,
@@ -741,6 +746,7 @@ mod tests {
                             kind,
                             file,
                             device_name: "Device".to_owned(),
+                            was_muted: false,
                         });
                     }
                 })
@@ -909,6 +915,23 @@ mod tests {
     fn silent_recording_is_done_without_lines() {
         let setup = setup(|| panic!("there is nothing to transcribe"));
         let id = setup.recording(RecordingState::Ready, 0);
+
+        setup.transcriber.request(&id).unwrap();
+        setup.wait_idle();
+
+        assert_eq!(setup.transcription(&id), TranscriptionState::Done);
+        assert!(setup.lines(&id).is_empty());
+    }
+
+    #[test]
+    fn words_invented_in_silence_are_left_out() {
+        // The model always hears a word at 0.5 s.
+        let setup = setup(|| Ok("I'm not sure."));
+        let id = setup.recording_of(5, RecordingState::Ready, 0);
+        let dir = setup.library.dir(&id).unwrap();
+        let mut samples = vec![0; 5 * 48_000];
+        samples[3 * 48_000..].fill(8_000);
+        write(&dir.join("microphone.wav"), &samples);
 
         setup.transcriber.request(&id).unwrap();
         setup.wait_idle();

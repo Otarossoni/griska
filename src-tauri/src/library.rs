@@ -104,6 +104,9 @@ pub struct Track {
     /// File name inside the folder of the recording.
     pub file: String,
     pub device_name: String,
+    /// Whether the user ever turned it off while recording. Missing in older recordings.
+    #[serde(default)]
+    pub was_muted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

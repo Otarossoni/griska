@@ -297,6 +297,7 @@ mod tests {
                         kind: *kind,
                         file,
                         device_name: "Device".to_owned(),
+                        was_muted: false,
                     });
                 }
             })

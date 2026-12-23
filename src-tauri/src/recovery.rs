@@ -2,11 +2,14 @@
 
 use std::{fs, io, path::Path};
 
-use crate::i18n::tr;
+use crate::i18n::{localize_warning, tr};
 use crate::{
     convert::same_samples,
-    library::{Library, LibraryError, Metadata, RecordingState, Track},
-    recorder::track::waveform,
+    library::{Library, LibraryError, Metadata, RecordingState, Track, TrackKind},
+    recorder::{
+        session::{silence_message, MIN_DURATION_TO_JUDGE_SILENCE},
+        track::waveform,
+    },
     settings::AudioFormat,
     wav::{self, SAMPLE_RATE},
 };
@@ -55,6 +58,9 @@ pub fn recover_one(library: &Library, id: &str) -> Result<RecordingState, Librar
                     let warning = tr().track_not_recovered;
                     metadata.warnings.push(warning.to_owned());
                 }
+                metadata
+                    .warnings
+                    .extend(repaired.silent.into_iter().map(str::to_owned));
                 metadata.tracks = repaired.tracks;
                 metadata.duration_seconds = repaired.frames as f64 / f64::from(SAMPLE_RATE);
                 metadata.waveform = repaired.waveform;
@@ -86,6 +92,8 @@ struct Repaired {
     tracks: Vec<Track>,
     frames: u64,
     waveform: Vec<f32>,
+    /// Texts for the user about the tracks without any sound.
+    silent: Vec<&'static str>,
 }
 
 /// Keeps the tracks that can be read, all with the length of the longest one.
@@ -118,13 +126,46 @@ fn repair_tracks(dir: &Path, metadata: &Metadata) -> io::Result<Repaired> {
             eprintln!("Could not pad {}: {error}", path.display());
         }
     }
+    let is_long_enough =
+        frames as f64 / f64::from(SAMPLE_RATE) >= MIN_DURATION_TO_JUDGE_SILENCE.as_secs_f64();
+    let silent = tracks
+        .iter()
+        .zip(&paths)
+        .filter(|(track, _)| is_long_enough && !track.was_muted && !was_lost(metadata, track.kind))
+        .filter_map(|(track, path)| {
+            let message = silence_message(track.kind, cfg!(target_os = "macos"))?;
+            is_silent(path).then_some(message)
+        })
+        .collect();
     Ok(Repaired {
+        silent,
         waveform: waveform(&paths, WAVEFORM_BARS).unwrap_or_else(|error| {
             eprintln!("Could not draw the waveform: {error}");
             vec![0.0; WAVEFORM_BARS]
         }),
         tracks,
         frames,
+    })
+}
+
+/// Whether the loss of the source was already explained, maybe in another language.
+fn was_lost(metadata: &Metadata, kind: TrackKind) -> bool {
+    let lost = match kind {
+        TrackKind::Microphone => tr().microphone_lost,
+        TrackKind::System => tr().system_audio_lost,
+    };
+    metadata
+        .warnings
+        .iter()
+        .any(|warning| localize_warning(warning) == lost)
+}
+
+/// Whether the file has nothing but zeros. Stops at the first sound. When in doubt it is not.
+fn is_silent(path: &Path) -> bool {
+    hound::WavReader::open(path).is_ok_and(|mut reader| {
+        reader
+            .samples::<i16>()
+            .all(|sample| sample.is_ok_and(|sample| sample == 0))
     })
 }
 
@@ -174,6 +215,7 @@ mod tests {
                         kind: *kind,
                         file: format!("{}.wav", kind.file_stem()),
                         device_name: "Device".to_owned(),
+                        was_muted: false,
                     })
                     .collect();
             })
@@ -221,6 +263,36 @@ mod tests {
             };
             assert_eq!(pending, expected);
         }
+    }
+
+    /// Recovers a microphone that recorded these samples, and returns the warnings.
+    fn warnings_after(samples: &[i16], prepare: impl FnOnce(&mut Metadata)) -> Vec<String> {
+        let (_dir, library) = library();
+        let id = create(&library, AudioFormat::Wav, &[TrackKind::Microphone]);
+        write(&library.dir(&id).unwrap().join("microphone.wav"), samples);
+        library.update(&id, prepare).unwrap();
+        recover(&library);
+        library.load(&id).unwrap().warnings
+    }
+
+    #[test]
+    fn a_silent_microphone_is_explained() {
+        let silence = vec![0; 2 * SECOND];
+        assert_eq!(warnings_after(&silence, |_| {}), [tr().microphone_silent]);
+
+        let mut noise = silence.clone();
+        noise[SECOND] = 1;
+        assert!(warnings_after(&noise, |_| {}).is_empty());
+        // Too short to tell.
+        assert!(warnings_after(&silence[..SECOND / 2], |_| {}).is_empty());
+        // The user turned it off.
+        assert!(
+            warnings_after(&silence, |metadata| metadata.tracks[0].was_muted = true).is_empty()
+        );
+        let lost = warnings_after(&silence, |metadata| {
+            metadata.warnings.push(tr().microphone_lost.to_owned());
+        });
+        assert_eq!(lost, [tr().microphone_lost]);
     }
 
     #[test]
