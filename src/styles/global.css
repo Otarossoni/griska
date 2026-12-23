@@ -20,6 +20,8 @@
     color: var(--color-foreground);
     font-size: var(--text-base);
     -webkit-font-smoothing: antialiased;
+    /* WebKit only knows the prefixed one, which the build adds but development does not. */
+    -webkit-user-select: none;
     user-select: none;
     cursor: default;
   }
