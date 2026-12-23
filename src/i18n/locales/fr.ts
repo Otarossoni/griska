@@ -570,7 +570,7 @@ export const fr: Messages = {
     },
     about: {
       preRelease: "Préversion",
-      tagline: "Enregistreur de réunions pour Windows et Linux",
+      tagline: "Enregistreur de réunions pour Windows, macOS et Linux",
       local: "Tout reste sur cet ordinateur",
       localHelp:
         "Les enregistrements, transcriptions et dictées ne sortent d’ici que si vous connectez un fournisseur d’IA. Il reçoit alors le titre et le texte de la transcription de chaque résumé. Sinon, Griska n’utilise internet que pour télécharger le modèle de transcription et, à votre demande, pour rechercher des mises à jour.",

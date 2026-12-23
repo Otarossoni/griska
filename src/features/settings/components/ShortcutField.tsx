@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/cn";
-import { isMetaKey, isModifier, shortcutOf } from "@/lib/shortcut-keys";
+import { isMetaKey, isModifier, nameModifiers, shortcutOf } from "@/lib/shortcut-keys";
 import type { ShortcutAction } from "@/lib/use-shortcuts";
 import { useTauriEvent } from "@/lib/use-tauri-event";
 
@@ -59,7 +59,7 @@ export function ShortcutField({ action, name, label, onChange, onError, disabled
       <button
         type="button"
         aria-label={`${name}: ${isCapturing ? texts.press : (label ?? texts.none)}`}
-        title={isCapturing ? texts.pressHelp : undefined}
+        title={isCapturing ? nameModifiers(texts.pressHelp) : undefined}
         disabled={disabled}
         onClick={() => setIsCapturing(true)}
         onBlur={() => setIsCapturing(false)}
@@ -84,7 +84,7 @@ export function ShortcutField({ action, name, label, onChange, onError, disabled
           if (!isMissingKey.current || isHeld) return;
           isMissingKey.current = false;
           // The system gives the keys of another program only to it.
-          onError(texts.notReceived);
+          onError(nameModifiers(texts.notReceived));
         }}
         className={cn(
           "h-8.5 min-w-44 rounded-md border bg-surface px-3 text-center text-md transition-colors duration-120 disabled:opacity-50",

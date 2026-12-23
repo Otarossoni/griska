@@ -556,7 +556,7 @@ export const en: Messages = {
     },
     about: {
       preRelease: "Pre-release",
-      tagline: "Meeting recorder for Windows and Linux",
+      tagline: "Meeting recorder for Windows, macOS and Linux",
       local: "Everything stays on this computer",
       localHelp:
         "Recordings, transcripts and dictations only leave this computer if you connect an AI provider. It then gets the title and the text of the transcript for each summary. Other than that, Griska only uses the internet to download the transcription model and, when you ask, to check for updates.",

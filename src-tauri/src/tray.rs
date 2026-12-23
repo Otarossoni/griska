@@ -160,7 +160,6 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     };
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon(app))
-        .title("Griska")
         .menu(&created.menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -186,8 +185,10 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
                 show_window(tray.app_handle());
             }
         });
-    // Linux shows the title when hovering, and would repeat the name.
-    if cfg!(target_os = "windows") {
+    // Linux shows the title when hovering, and macOS writes it beside the icon, all the time.
+    if cfg!(target_os = "linux") {
+        tray = tray.title("Griska");
+    } else {
         tray = tray.tooltip("Griska");
     }
     tray.build(app)?;

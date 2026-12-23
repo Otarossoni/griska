@@ -570,7 +570,7 @@ export const de: Messages = {
     },
     about: {
       preRelease: "Vorabversion",
-      tagline: "Besprechungsrekorder für Windows und Linux",
+      tagline: "Besprechungsrekorder für Windows, macOS und Linux",
       local: "Alles bleibt auf diesem Computer",
       localHelp:
         "Aufnahmen, Transkripte und Diktate verlassen diesen Computer nur, wenn Sie einen KI-Anbieter verbinden. Er erhält dann für jede Zusammenfassung Titel und Text des Transkripts. Ansonsten nutzt Griska das Internet nur, um das Transkriptionsmodell herunterzuladen und, wenn Sie es möchten, um nach Updates zu suchen.",

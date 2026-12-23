@@ -567,7 +567,7 @@ export const ptBR = {
     },
     about: {
       preRelease: "Pré-lançamento",
-      tagline: "Gravador de reuniões para Windows e Linux",
+      tagline: "Gravador de reuniões para Windows, macOS e Linux",
       local: "Tudo fica neste computador",
       localHelp:
         "Gravações, transcrições e ditados só saem daqui se você conectar um provedor de IA. Nesse caso, ele recebe o título e o texto da transcrição de cada resumo. Fora isso, o Griska só usa a internet para baixar o modelo de transcrição e, quando você pede, para verificar atualizações.",

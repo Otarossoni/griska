@@ -429,7 +429,7 @@ pub fn change_shortcut(
     let wanted = match trigger {
         Some(text) => Some(
             text.parse::<Trigger>()
-                .map_err(|()| tr().shortcut_not_allowed.to_owned())?,
+                .map_err(|()| trigger::name_modifiers(tr().shortcut_not_allowed))?,
         ),
         None => None,
     };

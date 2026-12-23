@@ -14,6 +14,15 @@ const namedKeys: Record<string, string> = {
   PageDown: "PageDown",
 };
 
+/** Names the modifiers of a text as the keyboards of this system do: on macOS, with symbols. */
+export function nameModifiers(text: string): string {
+  if (!navigator.userAgent.includes("Macintosh")) return text;
+  return text
+    .replace(/\b(Ctrl|Strg)\b/g, "⌃")
+    .replace(/\bAlt\b/g, "⌥")
+    .replace(/\bMeta\b/g, "⌘");
+}
+
 type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 
 /** Linux calls it by several names, and may not say in the other keys that it is held. */

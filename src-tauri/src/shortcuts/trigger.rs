@@ -52,6 +52,23 @@ const NAMED: [NamedKey; 12] = [
     named("PageDown", "Page_Down", 0x0100_0017),
 ];
 
+/// Names the modifiers of a text for the user as the keyboards of this system do.
+pub fn name_modifiers(text: &str) -> String {
+    if cfg!(target_os = "macos") {
+        with_mac_symbols(text)
+    } else {
+        text.to_owned()
+    }
+}
+
+fn with_mac_symbols(text: &str) -> String {
+    [("Ctrl", "⌃"), ("Strg", "⌃"), ("Alt", "⌥"), ("Meta", "⌘")]
+        .iter()
+        .fold(text.to_owned(), |text, (name, symbol)| {
+            text.replace(name, symbol)
+        })
+}
+
 impl FromStr for Trigger {
     type Err = ();
 
@@ -117,11 +134,29 @@ impl fmt::Display for Trigger {
 impl Trigger {
     /// For the user.
     pub fn label(&self) -> String {
+        if cfg!(target_os = "macos") {
+            return self.mac_label();
+        }
         let meta = if cfg!(windows) { "Win" } else { "Meta" };
         self.join([meta, "Ctrl", "Alt", "Shift"]) + &self.key_name()
     }
 
-    /// For the library used on X11 and on Windows.
+    /// As in the menus of macOS, in the order that Apple uses.
+    fn mac_label(&self) -> String {
+        [
+            (self.ctrl, '⌃'),
+            (self.alt, '⌥'),
+            (self.shift, '⇧'),
+            (self.meta, '⌘'),
+        ]
+        .into_iter()
+        .filter(|(is_held, _)| *is_held)
+        .map(|(_, symbol)| symbol)
+        .collect::<String>()
+            + &self.key_name()
+    }
+
+    /// For the library used on X11, on Windows and on macOS.
     pub fn hotkey(&self) -> String {
         self.join(["Super", "Ctrl", "Alt", "Shift"]) + &self.key_name()
     }
@@ -195,6 +230,17 @@ mod tests {
             assert_eq!(trigger(text).to_string(), text);
         }
         assert_eq!(trigger("Shift+Alt+Meta+R").to_string(), "Meta+Alt+Shift+R");
+    }
+
+    #[test]
+    fn follows_the_symbols_of_macos() {
+        assert_eq!(trigger("Meta+Ctrl+Alt+G").mac_label(), "⌃⌥⌘G");
+        assert_eq!(trigger("Meta+Shift+F5").mac_label(), "⇧⌘F5");
+        assert_eq!(trigger("Pause").mac_label(), "Pause");
+        assert_eq!(
+            with_mac_symbols("Use Ctrl, Alt or Meta with a letter."),
+            "Use ⌃, ⌥ or ⌘ with a letter."
+        );
     }
 
     #[test]

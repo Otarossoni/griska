@@ -569,7 +569,7 @@ export const it: Messages = {
     },
     about: {
       preRelease: "Versione preliminare",
-      tagline: "Registratore di riunioni per Windows e Linux",
+      tagline: "Registratore di riunioni per Windows, macOS e Linux",
       local: "Tutto resta su questo computer",
       localHelp:
         "Registrazioni, trascrizioni e dettature escono da qui solo se colleghi un provider di IA. In tal caso riceve il titolo e il testo della trascrizione di ogni riassunto. Per il resto, Griska usa internet solo per scaricare il modello di trascrizione e, quando lo chiedi tu, per cercare aggiornamenti.",

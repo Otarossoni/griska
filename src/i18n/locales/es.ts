@@ -565,7 +565,7 @@ export const es: Messages = {
     },
     about: {
       preRelease: "Versión preliminar",
-      tagline: "Grabadora de reuniones para Windows y Linux",
+      tagline: "Grabadora de reuniones para Windows, macOS y Linux",
       local: "Todo se queda en este equipo",
       localHelp:
         "Las grabaciones, transcripciones y dictados solo salen de aquí si conectas un proveedor de IA. En ese caso, recibe el título y el texto de la transcripción de cada resumen. Aparte de eso, Griska solo usa internet para descargar el modelo de transcripción y, cuando tú lo pides, para buscar actualizaciones.",

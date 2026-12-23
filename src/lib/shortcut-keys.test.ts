@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isMetaKey, shortcutOf } from "./shortcut-keys";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isMetaKey, nameModifiers, shortcutOf } from "./shortcut-keys";
 
 const press = (key: string, code: string, held = "") => ({
   key,
@@ -42,5 +42,18 @@ describe("shortcutOf", () => {
   it("accepts function keys alone", () => {
     expect(shortcutOf(press("F9", "F9"), false)).toBe("F9");
     expect(shortcutOf(press("PageUp", "PageUp", "m"), false)).toBe("Meta+PageUp");
+  });
+});
+
+describe("nameModifiers", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("uses the symbols of the keyboard only on macOS", () => {
+    const agent = vi.spyOn(navigator, "userAgent", "get");
+    agent.mockReturnValue("Mozilla/5.0 (X11; Linux x86_64)");
+    expect(nameModifiers("Ctrl, Alt or Meta")).toBe("Ctrl, Alt or Meta");
+    agent.mockReturnValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)");
+    expect(nameModifiers("Ctrl, Alt or Meta")).toBe("⌃, ⌥ or ⌘");
+    expect(nameModifiers("Strg, Alt oder Meta")).toBe("⌃, ⌥ oder ⌘");
   });
 });
