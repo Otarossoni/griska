@@ -2,7 +2,7 @@
   "name": "griska",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "packageManager": "pnpm@10.18.3",
   "scripts": {

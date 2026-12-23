@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "griska"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "ashpd",
  "chrono",
