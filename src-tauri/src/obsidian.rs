@@ -539,14 +539,26 @@ fn escape(text: &str) -> String {
     escaped
 }
 
-/// Does nothing when it was already sent to this vault.
+/// Does nothing when it was already sent to this vault. A transcript without speech does not wait: it
+/// is only sent by hand.
 pub fn mark_pending(
     library: &Library,
     kind: NoteKind,
     id: &str,
     vault: &Path,
 ) -> Result<(), LibraryError> {
+    let has_no_speech = kind == NoteKind::Transcript
+        && library
+            .load_transcript(id)
+            .is_ok_and(|transcript| transcript.lines.is_empty());
     library.update(id, |metadata| {
+        if has_no_speech {
+            // Of an earlier transcript, which had speech.
+            if metadata.note(kind) == Some(&ObsidianNote::Pending) {
+                *metadata.note_mut(kind) = None;
+            }
+            return;
+        }
         let is_sent = matches!(
             metadata.note(kind),
             Some(ObsidianNote::Sent { vault: sent, .. }) if sent == vault
@@ -1139,6 +1151,36 @@ mod tests {
             names(&setup.folder()),
             ["2026-12-22 A.md", "2026-12-22 B.md"]
         );
+    }
+
+    #[test]
+    fn does_not_send_one_without_speech_by_itself() {
+        let setup = setup();
+        let id = add(&setup.library, "Pauta", 0);
+        let mark = || {
+            mark_pending(
+                &setup.library,
+                NoteKind::Transcript,
+                &id,
+                &setup.target.vault,
+            )
+            .unwrap();
+        };
+        // It was waiting for the vault when it was transcribed again.
+        mark();
+        setup
+            .library
+            .save_transcript(&id, &transcript(&[]))
+            .unwrap();
+        mark();
+
+        assert_eq!(setup.library.load(&id).unwrap().obsidian, None);
+        assert_eq!(send_pending(&setup.library, &setup.target, &BOTH), None);
+        assert!(!setup.folder().exists());
+
+        // Only by hand.
+        assert_eq!(setup.send(&id, false).unwrap(), SENT);
+        assert_eq!(names(&setup.folder()), ["2026-12-22 Pauta.md"]);
     }
 
     #[test]
