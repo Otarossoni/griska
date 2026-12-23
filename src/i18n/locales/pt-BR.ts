@@ -40,6 +40,8 @@ export const ptBR = {
     delete: "Excluir",
     clear: "Limpar",
     copy: "Copiar",
+    cut: "Recortar",
+    paste: "Colar",
     saving: "Salvando…",
     searching: "Procurando…",
     disconnected: "Desconectado",

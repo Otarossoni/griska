@@ -1631,6 +1631,12 @@ pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
     })
 }
 
+/// Empty when what was copied is not a text.
+#[tauri::command(async)]
+pub fn read_copied_text(app: AppHandle) -> String {
+    app.clipboard().read_text().unwrap_or_default()
+}
+
 #[tauri::command(async)]
 pub fn list_dictated_texts(state: State<'_, AppState>) -> Result<Vec<DictatedText>, String> {
     state.dictation_history.list()

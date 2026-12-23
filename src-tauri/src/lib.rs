@@ -191,6 +191,7 @@ pub fn run() {
             commands::finish_dictation,
             commands::get_dictation_state,
             commands::copy_text,
+            commands::read_copied_text,
             commands::list_dictated_texts,
             commands::save_dictated_text,
             commands::pin_dictated_text,

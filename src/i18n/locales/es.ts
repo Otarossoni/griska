@@ -37,6 +37,8 @@ export const es: Messages = {
     delete: "Eliminar",
     clear: "Borrar",
     copy: "Copiar",
+    cut: "Cortar",
+    paste: "Pegar",
     saving: "Guardando…",
     searching: "Buscando…",
     disconnected: "Desconectado",

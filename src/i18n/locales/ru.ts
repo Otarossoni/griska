@@ -46,6 +46,8 @@ export const ru: Messages = {
     delete: "Удалить",
     clear: "Очистить",
     copy: "Копировать",
+    cut: "Вырезать",
+    paste: "Вставить",
     saving: "Сохранение…",
     searching: "Поиск…",
     disconnected: "Отключено",

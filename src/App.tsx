@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { WindowFrame } from "@/components/layout/WindowFrame";
+import { TextMenu } from "@/components/ui/TextMenu";
 import { Dictation } from "@/features/dictation/Dictation";
 import { Home } from "@/features/home/Home";
 import { Onboarding } from "@/features/onboarding/Onboarding";
@@ -138,6 +139,7 @@ export function App() {
             onError={notify}
           />
         )}
+        <TextMenu onFailure={notify} />
       </WindowFrame>
     );
   }
@@ -206,6 +208,7 @@ export function App() {
           onError={notify}
         />
       )}
+      <TextMenu onFailure={notify} />
     </AppShell>
   );
 }

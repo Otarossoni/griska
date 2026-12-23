@@ -38,6 +38,8 @@ export const de: Messages = {
     delete: "Löschen",
     clear: "Leeren",
     copy: "Kopieren",
+    cut: "Ausschneiden",
+    paste: "Einfügen",
     saving: "Wird gespeichert…",
     searching: "Wird gesucht…",
     disconnected: "Getrennt",
