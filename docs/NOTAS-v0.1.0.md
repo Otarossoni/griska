@@ -55,7 +55,7 @@ When it first opens, Griska downloads the transcription model (about 670 MB). Ot
 
 - This is the first version for everyone, so some bugs are to be expected. It is used mostly on Linux with KDE, and was also tested on Windows and on a Mac.
 - GNOME, the default desktop of Ubuntu, has not been tested. The pill that shows the recording on the screen does not appear there, and global shortcuts and notifications may not work.
-- Obsidian and AI summaries have only been tested on Linux.
+- Obsidian and AI summaries have been tested on Linux and Windows, but not on macOS.
 - macOS blocks the app the first time, because Apple has not verified it: allow it in System Settings, under Privacy & Security.
 - Windows may show a SmartScreen warning, because the installer is not signed.
 - The Linux files are built on Ubuntu 24.04 and may not open on older distributions.

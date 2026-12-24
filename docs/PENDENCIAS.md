@@ -140,13 +140,15 @@ Do protótipo, ainda não feitas.
 - [x] **Enviar transcrições para o Obsidian**
   - O quê: salvar a transcrição como nota em Markdown, em uma pasta dentro do vault escolhido pela pessoa. A nota é criada quando a transcrição termina, ou pelo botão na tela da gravação.
   - Por quê: quem organiza as reuniões em notas não precisa copiar o texto à mão.
-- [ ] **Testar a integração com o Obsidian no Windows e no macOS**
+- [x] Testar a integração com o Obsidian no Windows
+- [ ] **Testar a integração com o Obsidian no macOS**
   - O quê: conectar um vault detectado e um escolhido à mão, transcrever, gerar um resumo, abrir as duas notas pelos botões e reenviar. Conferir se o link do resumo abre a transcrição. No Linux, repetir com o Obsidian do Flatpak e do Snap.
   - Por quê: a lista de vaults fica em outra pasta em cada sistema, e o link que abre a nota depende de como o Obsidian foi instalado.
 - [x] **Resumir transcrições com modelos de IA**
   - O quê: gerar um resumo da gravação a partir da transcrição, com a conta da pessoa na OpenAI e o modelo que ela escolher.
   - Por quê: ler a transcrição inteira demora. O texto sai do computador, e o app avisa disso antes de conectar.
-- [ ] **Testar os resumos no Windows e no macOS**
+- [x] Testar os resumos no Windows
+- [ ] **Testar os resumos no macOS**
   - O quê: conectar, gerar um resumo, fechar e abrir o app, gerar outro e desconectar.
   - Por quê: a chave fica no cofre de senhas do sistema, que é diferente em cada um.
 - [x] **Enviar o resumo ao Obsidian**
