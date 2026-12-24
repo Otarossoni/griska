@@ -39,6 +39,11 @@ it("shows the version and does not use the internet on its own", () => {
   expect(invoke).not.toHaveBeenCalled();
 });
 
+it("only calls a version with a suffix a pre-release", () => {
+  const isPreRelease = version.includes("-");
+  expect(isShown((messages) => messages.settings.about.preRelease)).toBe(isPreRelease);
+});
+
 it("says when there is nothing newer, and checks once at a time", async () => {
   let finish = (_: null) => {};
   invoke.mockReturnValue(new Promise<null>((resolve) => (finish = resolve)));

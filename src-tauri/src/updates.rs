@@ -4,7 +4,7 @@ use std::{cmp::Ordering, io, time::Duration};
 
 use serde::Deserialize;
 
-/// All of them, because `/latest` leaves out the pre-releases, as every `0.x` is.
+/// All of them, because `/latest` leaves out the pre-releases.
 const RELEASES: &str = "https://api.github.com/repos/Otarossoni/griska/releases";
 const TIMEOUT: Duration = Duration::from_secs(15);
 

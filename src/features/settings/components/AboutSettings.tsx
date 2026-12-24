@@ -42,7 +42,7 @@ export function AboutSettings({ onError }: { onError: (message: string) => void 
         <div className="flex min-w-0 flex-col gap-0.75">
           <span className="flex flex-wrap items-center gap-x-2 text-3xl font-bold tracking-[-0.02em]">
             Griska <span className="text-hero-title">{version}</span>
-            {version.startsWith("0.") && (
+            {version.includes("-") && (
               <span className="rounded-xs border border-line-control px-1.5 py-px text-2xs font-medium tracking-normal text-hero-eyebrow">
                 {texts.preRelease}
               </span>

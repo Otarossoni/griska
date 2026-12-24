@@ -5,6 +5,7 @@ Griska is a desktop app that records meetings and turns speech into text. Everyt
 | System | File |
 | --- | --- |
 | **Windows** | `Griska_0.1.0_x64-setup.exe` (or the `.msi`) |
+| **macOS** 14.6 or newer, Apple Silicon | `Griska_0.1.0_aarch64.dmg` |
 | **Ubuntu, Debian** | `Griska_0.1.0_amd64.deb` |
 | **Fedora** | `Griska-0.1.0-1.x86_64.rpm` |
 | **Arch Linux** | `Griska_0.1.0_x86_64.tar.gz` and `PKGBUILD`, in the same folder. Then run `makepkg -si`. |
@@ -20,7 +21,7 @@ When it first opens, Griska downloads the transcription model (about 670 MB). Ot
 - Turn the microphone or the computer's sound off for a while, and keep recording the other
 - Unplug a device by accident and plug it back in: it is recorded again
 - Recover recordings that were interrupted
-- Start and stop from the system tray
+- Start and stop from the system tray, or from any program with global shortcuts
 
 ### First run
 - See the transcription model download while you choose and test your microphone and speakers
@@ -44,9 +45,18 @@ When it first opens, Griska downloads the transcription model (about 670 MB). Ot
 - Seven languages: English, Portuguese, Spanish, French, German, Italian and Russian
 - 12-hour or 24-hour clock
 
+## Fixed since the test versions
+
+- Words that the transcription model invented during complete silence are left out. It may still invent one over background noise.
+- A recording recovered after the app closed unexpectedly tells you when the microphone picked up no sound.
+- On macOS, the menu bar shows only the icon, and shortcuts appear with the symbols of the Mac keyboard.
+
 ## Good to know
 
-- This is an early version, used mostly on Linux with KDE. On Windows, recording, playback and dictation worked in a first test. GNOME has not been tested.
+- This is the first version for everyone, so some bugs are to be expected. It is used mostly on Linux with KDE, and was also tested on Windows and on a Mac.
+- GNOME, the default desktop of Ubuntu, has not been tested. The pill that shows the recording on the screen does not appear there, and global shortcuts and notifications may not work.
+- Obsidian and AI summaries have only been tested on Linux.
+- macOS blocks the app the first time, because Apple has not verified it: allow it in System Settings, under Privacy & Security.
 - Windows may show a SmartScreen warning, because the installer is not signed.
 - The Linux files are built on Ubuntu 24.04 and may not open on older distributions.
 - Transcribing uses about 2 GB of memory.

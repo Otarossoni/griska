@@ -32,7 +32,7 @@ Quando ele pedir:
 6. Acompanhe a execução até o fim.
 7. Reescreva as notas do rascunho, como explicado abaixo, salve sem publicar e entregue o link.
 
-Quem publica o rascunho é o usuário, depois de testar os instaladores. Versões `0.x` saem marcadas como pre-release.
+Quem publica o rascunho é o usuário, depois de testar os instaladores. Só versões com sufixo, como `v0.2.0-beta`, saem marcadas como pre-release.
 
 ### Notas da versão
 
